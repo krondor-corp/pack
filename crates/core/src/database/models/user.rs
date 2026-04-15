@@ -1,0 +1,134 @@
+use chrono::{DateTime, Utc};
+use serde::{Deserialize, Serialize};
+use struct_patch::Patch;
+use uuid::Uuid;
+
+use crate::database::Database;
+
+#[derive(Debug, Clone, Serialize, sqlx::FromRow, Patch)]
+#[patch(attribute(derive(Debug, Default, Deserialize)))]
+pub struct User {
+    #[patch(skip)]
+    id: Uuid,
+    email: String,
+    name: String,
+    is_admin: bool,
+    #[patch(skip)]
+    created_at: DateTime<Utc>,
+    #[patch(skip)]
+    updated_at: DateTime<Utc>,
+}
+
+#[derive(Debug, Clone, Serialize, sqlx::FromRow)]
+pub struct UserListItem {
+    id: Uuid,
+    email: String,
+    name: String,
+    is_admin: bool,
+    created_at: DateTime<Utc>,
+    updated_at: DateTime<Utc>,
+}
+
+impl UserListItem {
+    pub fn id(&self) -> Uuid {
+        self.id
+    }
+
+    pub fn email(&self) -> &str {
+        &self.email
+    }
+
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+
+    pub fn is_admin(&self) -> bool {
+        self.is_admin
+    }
+
+    pub fn created_at(&self) -> &DateTime<Utc> {
+        &self.created_at
+    }
+
+    pub fn updated_at(&self) -> &DateTime<Utc> {
+        &self.updated_at
+    }
+}
+
+impl User {
+    pub fn id(&self) -> Uuid {
+        self.id
+    }
+
+    pub fn email(&self) -> &str {
+        &self.email
+    }
+
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+
+    pub fn is_admin(&self) -> bool {
+        self.is_admin
+    }
+
+    pub fn created_at(&self) -> &DateTime<Utc> {
+        &self.created_at
+    }
+
+    pub fn updated_at(&self) -> &DateTime<Utc> {
+        &self.updated_at
+    }
+
+    pub async fn create(email: &str, name: &str, db: &Database) -> Result<Self, sqlx::Error> {
+        sqlx::query_as::<_, User>("INSERT INTO users (email, name) VALUES ($1, $2) RETURNING *")
+            .bind(email)
+            .bind(name)
+            .fetch_one(&**db)
+            .await
+    }
+
+    pub async fn patch(mut self, patch: UserPatch, db: &Database) -> Result<Self, sqlx::Error> {
+        self.apply(patch);
+        sqlx::query_as::<_, User>(
+            r#"
+            UPDATE users SET email = $1, name = $2, is_admin = $3, updated_at = NOW()
+            WHERE id = $4
+            RETURNING *
+            "#,
+        )
+        .bind(&self.email)
+        .bind(&self.name)
+        .bind(self.is_admin)
+        .bind(self.id)
+        .fetch_one(&**db)
+        .await
+    }
+
+    pub async fn find_by_email(email: &str, db: &Database) -> Result<Option<Self>, sqlx::Error> {
+        sqlx::query_as::<_, User>("SELECT * FROM users WHERE email = $1")
+            .bind(email)
+            .fetch_optional(&**db)
+            .await
+    }
+
+    pub async fn find_by_id(id: Uuid, db: &Database) -> Result<Option<Self>, sqlx::Error> {
+        sqlx::query_as::<_, User>("SELECT * FROM users WHERE id = $1")
+            .bind(id)
+            .fetch_optional(&**db)
+            .await
+    }
+
+    pub async fn list(db: &Database) -> Result<Vec<UserListItem>, sqlx::Error> {
+        sqlx::query_as::<_, UserListItem>("SELECT * FROM users ORDER BY created_at DESC")
+            .fetch_all(&**db)
+            .await
+    }
+
+    pub async fn count(db: &Database) -> Result<i64, sqlx::Error> {
+        let row: (i64,) = sqlx::query_as("SELECT COUNT(*) FROM users")
+            .fetch_one(&**db)
+            .await?;
+        Ok(row.0)
+    }
+}

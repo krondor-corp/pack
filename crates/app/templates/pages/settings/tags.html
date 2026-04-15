@@ -1,0 +1,156 @@
+{% extends "layouts/settings.html" %}
+
+{% block subnav %}
+<div class="settings-nav__section">
+    <span class="settings-nav__heading">Settings</span>
+    <a href="/settings" hx-get="/settings" hx-target="#main-content" hx-push-url="true"
+       class="settings-nav__link">
+        <uk-icon icon="settings" ratio="0.75"></uk-icon>
+        General
+    </a>
+    <a href="/settings/tags" hx-get="/settings/tags" hx-target="#main-content" hx-push-url="true"
+       class="settings-nav__link settings-nav__link--active">
+        <uk-icon icon="tag" ratio="0.75"></uk-icon>
+        Tags
+    </a>
+    <a href="/settings/jobs" hx-get="/settings/jobs" hx-target="#main-content" hx-push-url="true"
+       class="settings-nav__link">
+        <uk-icon icon="activity" ratio="0.75"></uk-icon>
+        Jobs
+    </a>
+</div>
+{% endblock %}
+
+{% block settings_content %}
+<h1 class="text-2xl font-light mb-2">Tags</h1>
+<p class="text-muted-foreground text-sm mb-6">
+    You own the namespace. Tags are never hard-deleted — archive instead. Archiving frees the name for reuse.
+</p>
+
+{% match error %}
+{% when Some with (msg) %}
+<div class="tags-error" role="alert">{{ msg }}</div>
+{% when None %}
+{% endmatch %}
+
+<section class="tags-card">
+    <h3 class="tags-card__title">Create tag</h3>
+    <form class="tags-form"
+          hx-post="/settings/tags"
+          hx-target="#main-content"
+          hx-swap="innerHTML"
+          hx-on::after-request="if(event.detail.successful) this.reset()">
+        <div class="tags-form__row">
+            <label class="tags-form__field tags-form__field--grow">
+                <span class="tags-form__label">Name</span>
+                <input name="name" type="text" required maxlength="64"
+                       placeholder="e.g. brand-voice"
+                       class="tags-form__input" />
+            </label>
+            <fieldset class="tags-form__field">
+                <legend class="tags-form__label">Color</legend>
+                <div class="tags-swatches">
+                    {% for c in color_choices %}
+                    <label class="tags-swatch" style="--swatch: {{ c.value }}">
+                        <input type="radio" name="color" value="{{ c.value }}"
+                               {% if c.selected %}checked{% endif %} />
+                        <span class="tags-swatch__chip" aria-label="{{ c.value }}"></span>
+                    </label>
+                    {% endfor %}
+                </div>
+            </fieldset>
+        </div>
+        <label class="tags-form__field">
+            <span class="tags-form__label">Description <span class="tags-form__hint">(optional)</span></span>
+            <input name="description" type="text" maxlength="200"
+                   placeholder="What this tag is for"
+                   class="tags-form__input" />
+        </label>
+        <div class="tags-form__actions">
+            <button type="submit" class="uk-button uk-button-primary uk-button-small">
+                Create tag
+            </button>
+        </div>
+    </form>
+</section>
+
+<section class="tags-card">
+    <header class="tags-card__header">
+        <h3 class="tags-card__title">Active ({{ active.len() }})</h3>
+    </header>
+    {% if active.is_empty() %}
+    <p class="tags-empty">No tags yet. Create one above.</p>
+    {% else %}
+    <table class="tags-table">
+        <thead>
+            <tr>
+                <th class="tags-table__col-name">Tag</th>
+                <th>Description</th>
+                <th class="tags-table__col-date">Created</th>
+                <th class="tags-table__col-actions">Actions</th>
+            </tr>
+        </thead>
+        <tbody id="active-tags">
+            {% for tag in active %}
+            {% include "partials/tag_row.html" %}
+            {% endfor %}
+        </tbody>
+    </table>
+    {% endif %}
+</section>
+
+{% if !archived.is_empty() %}
+<section class="tags-card tags-card--muted">
+    <header class="tags-card__header">
+        <h3 class="tags-card__title">Archived ({{ archived.len() }})</h3>
+    </header>
+    <table class="tags-table">
+        <thead>
+            <tr>
+                <th class="tags-table__col-name">Tag</th>
+                <th>Description</th>
+                <th class="tags-table__col-date">Archived</th>
+                <th class="tags-table__col-actions">Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for tag in archived %}
+            <tr class="tags-row tags-row--archived">
+                <td>
+                    <span class="tag-chip">
+                        <span class="tag-chip__dot" style="background: {{ tag.color() }}"></span>
+                        <span class="tag-chip__name">{{ tag.name() }}</span>
+                    </span>
+                </td>
+                <td class="tags-row__desc">
+                    {% match tag.description() %}
+                        {% when Some with (d) %}{{ d }}
+                        {% when None %}<span class="tags-row__dash">—</span>
+                    {% endmatch %}
+                </td>
+                <td class="tags-row__desc">
+                    {% match tag.archived_at() %}
+                        {% when Some with (ts) %}{{ ts.format("%Y-%m-%d") }}
+                        {% when None %}—
+                    {% endmatch %}
+                </td>
+                <td>
+                    <div class="tags-row__actions">
+                        <button type="button"
+                                class="tag-action"
+                                hx-post="/settings/tags/{{ tag.id() }}/unarchive"
+                                hx-target="#main-content"
+                                hx-swap="innerHTML"
+                                title="Unarchive tag">
+                            <uk-icon icon="rotate-ccw" ratio="0.7"></uk-icon>
+                            <span>Unarchive</span>
+                        </button>
+                    </div>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</section>
+{% endif %}
+{% endblock %}

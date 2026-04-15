@@ -1,0 +1,798 @@
+/* Editor layout — pinned to the viewport, split into tree pane + editor. */
+.editor-layout {
+    display: flex;
+    flex-direction: row;
+    position: fixed;
+    top: var(--header-h);
+    left: var(--sidebar-icon-col);
+    width: calc(100vw - var(--sidebar-icon-col));
+    height: calc(100vh - var(--header-h));
+    z-index: 10;
+    background: hsl(var(--background));
+    transition: left 0.2s ease, width 0.2s ease;
+}
+
+.sidebar--pinned ~ .main-content .editor-layout,
+.main-content:has(.sidebar--pinned) .editor-layout,
+.sidebar--collapsed:hover ~ .main-content .editor-layout { left: var(--sidebar-w); width: calc(100vw - var(--sidebar-w)); }
+
+/* When the chat drawer is open, editor-layout shrinks on the right so the
+   drawer pushes content instead of overlaying it. Driven by cleanup's
+   #chat-drawer[data-state="drawer"] signal + --chat-drawer-w CSS var. */
+body:has(#chat-drawer[data-state="drawer"]:not([hidden])) .editor-layout {
+    width: calc(100vw - var(--sidebar-icon-col) - var(--chat-drawer-w));
+}
+
+body:has(.sidebar--pinned):has(#chat-drawer[data-state="drawer"]:not([hidden])) .editor-layout,
+body:has(.sidebar--collapsed:hover):has(#chat-drawer[data-state="drawer"]:not([hidden])) .editor-layout {
+    width: calc(100vw - var(--sidebar-w) - var(--chat-drawer-w));
+}
+
+/* Tree pane — file tree alongside the editor */
+.tree-pane {
+    flex-shrink: 0;
+    width: 15rem;
+    border-right: 1px solid hsl(var(--border));
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+.tree-pane__header {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.75rem 0.75rem 0.5rem;
+    flex-shrink: 0;
+}
+
+.tree-pane__title {
+    font-size: 0.75rem;
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: hsl(var(--muted-foreground));
+    flex: 1;
+}
+
+.tree-pane__action {
+    background: none;
+    border: none;
+    color: hsl(var(--muted-foreground));
+    cursor: pointer;
+    padding: 0.25rem;
+    border-radius: 0.25rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: color 0.15s, background-color 0.15s;
+}
+
+.tree-pane__action:hover {
+    color: hsl(var(--foreground));
+    background: hsl(var(--muted));
+}
+
+.tree-pane__list {
+    flex: 1;
+    overflow-y: auto;
+    padding: 0.25rem 0 1rem;
+    scrollbar-width: thin;
+}
+
+.tree-item {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.25rem 0.75rem 0.25rem 0.5rem;
+    font-size: 0.8rem;
+    color: hsl(var(--muted-foreground));
+    text-decoration: none;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    border-radius: 0.2rem;
+    margin: 0 0.25rem;
+    transition: color 0.15s, background-color 0.15s;
+}
+
+.tree-item--file:hover {
+    color: hsl(var(--foreground));
+    background: hsl(var(--muted));
+}
+
+.tree-item--active {
+    color: hsl(var(--foreground));
+    background: hsl(var(--muted));
+    font-weight: 500;
+}
+
+.tree-item--folder {
+    color: hsl(var(--muted-foreground));
+    font-weight: 500;
+    font-size: 0.75rem;
+    text-transform: none;
+    padding-top: 0.35rem;
+}
+
+.tree-item__icon { flex-shrink: 0; opacity: 0.7; }
+.tree-item__name { overflow: hidden; text-overflow: ellipsis; }
+
+.tree-item[draggable="true"] { cursor: grab; }
+.tree-item--file[draggable="true"] { cursor: pointer; }
+.tree-item--dragging { opacity: 0.4; }
+
+.tree-item--drop-target {
+    background: hsl(var(--primary) / 0.15);
+    outline: 1px dashed hsl(var(--primary) / 0.5);
+    outline-offset: -1px;
+}
+
+.tree-pane__list--drop-target {
+    background: hsl(var(--primary) / 0.08);
+    outline: 1px dashed hsl(var(--primary) / 0.3);
+    outline-offset: -2px;
+}
+
+/* Editor main (right of tree pane) */
+.editor-main {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    position: relative;
+}
+
+.editor-body {
+    flex: 1;
+    overflow-y: auto;
+    overflow-x: hidden;
+    scrollbar-width: none;
+    /* ProseMirror calls scrollIntoView after selection changes; combined
+       with the editor-container padding, each click was nudging scroll down.
+       scroll-padding matches the container padding so scrollIntoView is a
+       no-op for any caret already within the padded content area.
+       overflow-anchor:none prevents the browser from re-anchoring scroll
+       position when Crepe mounts/unmounts floating UI. */
+    overflow-anchor: none;
+    scroll-padding-block: 3.5rem 6rem;
+}
+
+.editor-body::-webkit-scrollbar { display: none; }
+
+.editor-container {
+    max-width: 44rem;
+    margin: 0 auto;
+    padding: 3rem 2rem 6rem;
+}
+
+.editor-title {
+    font-size: 2rem;
+    font-weight: 600;
+    line-height: 1.2;
+    color: hsl(var(--foreground));
+    margin: 0 0 0.5rem;
+    letter-spacing: -0.015em;
+}
+
+.editor-title-row {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    margin: 0 0 0.5rem;
+}
+
+.editor-title-row .editor-title {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+}
+
+.editor-title--input {
+    width: 100%;
+    background: transparent;
+    border: none;
+    outline: none;
+    padding: 0.1rem 0.25rem;
+    margin: -0.1rem -0.25rem;
+    font-family: inherit;
+    border-radius: 0.25rem;
+    transition: background-color 0.15s, box-shadow 0.15s;
+}
+
+.editor-title--input::placeholder { color: hsl(var(--muted-foreground) / 0.4); }
+
+.editor-title--input:hover {
+    background: hsl(var(--muted) / 0.5);
+}
+
+.editor-title--input:focus {
+    background: hsl(var(--muted) / 0.8);
+    box-shadow: inset 0 0 0 1px hsl(var(--border));
+}
+
+.editor-byline {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    font-size: 0.8rem;
+    color: hsl(var(--muted-foreground));
+    margin-bottom: 0.25rem;
+    /* Reserve space so the line doesn't collapse/grow as #save-status
+       toggles between "", "Editing…", "Saving…" — that was shoving editor
+       content down on every keystroke and every click that triggered
+       Crepe's markdownUpdated signal. */
+    line-height: 1.25;
+    height: 1.25rem;
+}
+
+.editor-byline__btn {
+    margin-left: auto;
+    background: hsl(var(--primary));
+    color: hsl(var(--primary-foreground));
+    border: none;
+    border-radius: var(--radius);
+    padding: 0.35rem 0.9rem;
+    font-size: 0.8rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: opacity 0.15s;
+}
+
+.editor-byline__btn:hover { opacity: 0.9; }
+
+.editor-byline__link {
+    margin-left: auto;
+    color: hsl(var(--muted-foreground));
+    text-decoration: none;
+    font-size: 0.75rem;
+    padding: 0.2rem 0.5rem;
+    border-radius: 0.25rem;
+    transition: color 0.15s, background-color 0.15s;
+}
+
+.editor-byline__link:hover {
+    color: hsl(var(--foreground));
+    background: hsl(var(--muted));
+}
+
+#save-status:empty { display: none; }
+
+#save-status {
+    font-variant-numeric: tabular-nums;
+    color: hsl(var(--muted-foreground));
+}
+
+.editor-metadata {
+    margin-bottom: 0.75rem;
+    padding-bottom: 0.75rem;
+    border-bottom: 1px solid hsl(var(--border));
+}
+
+/* Id selector beats .editor-metadata:has() in tags.css — keep the content snug
+   below the metadata/divider regardless of which variant is rendered. */
+#editor-metadata {
+    margin-top: 0.25rem;
+    margin-bottom: 0.5rem;
+    padding-bottom: 0.5rem;
+}
+
+.editor-metadata[hidden] { display: none; }
+
+/* Milkdown overrides — container controls width, editor fills it */
+.milkdown-wrap { overflow: visible; margin-top: 0; }
+#editor-root.milkdown-wrap { margin-top: 0; }
+.milkdown-wrap .milkdown { background: transparent; }
+.milkdown-wrap .milkdown-editor { background: transparent; }
+
+.milkdown-wrap .ProseMirror {
+    padding: 0 !important;
+    max-width: none !important;
+    margin: 0 !important;
+    font-size: 1.05rem;
+    line-height: 1.75;
+    outline: none;
+    background: transparent;
+    color: hsl(var(--foreground));
+}
+
+.milkdown-wrap .ProseMirror:focus { outline: none; }
+
+/* Crepe renders a sticky .milkdown-top-bar (44px min-height, heading-type
+   selector) that pops into the flow when the caret enters a heading — that
+   was shifting editor content downward on heading clicks. Hide it; we don't
+   use the heading-selector surface. */
+.milkdown-top-bar { display: none !important; }
+
+/* The `prosemirror-virtual-cursor` stylesheet is imported by a bare package
+   specifier that doesn't resolve at runtime, so the virtual-cursor <div>
+   renders as a plain block element with an inline `height` — pushing
+   everything after it down by 40-50px. Every click resized it and the
+   editor drifted permanently. Pin it out of flow. */
+.ProseMirror .prosemirror-virtual-cursor {
+    position: absolute;
+    pointer-events: none;
+    width: 1px;
+    background: currentColor;
+    opacity: 0.4;
+}
+
+.milkdown-wrap .ProseMirror > :first-child {
+    margin-top: 0 !important;
+    padding-top: 0 !important;
+}
+
+.milkdown-wrap .ProseMirror a {
+    color: hsl(var(--foreground));
+    text-decoration: underline;
+    text-decoration-color: hsl(var(--muted-foreground) / 0.5);
+    text-underline-offset: 0.2em;
+    text-decoration-thickness: 1px;
+    transition: text-decoration-color 0.15s;
+}
+
+.milkdown-wrap .ProseMirror a:hover {
+    text-decoration-color: hsl(var(--foreground));
+}
+
+.milkdown-wrap,
+.milkdown-wrap * {
+    --crepe-color-background: transparent !important;
+    --crepe-color-surface: hsl(var(--card)) !important;
+    --crepe-color-on-background: hsl(var(--foreground)) !important;
+    --crepe-color-on-surface: hsl(var(--foreground)) !important;
+    --crepe-color-outline: hsl(var(--border)) !important;
+    --crepe-color-primary: hsl(var(--foreground)) !important;
+    --crepe-color-on-primary: hsl(var(--background)) !important;
+    --crepe-color-secondary: hsl(var(--muted)) !important;
+    --crepe-color-inline-code: hsl(var(--muted)) !important;
+    --crepe-color-solid: hsl(var(--foreground)) !important;
+}
+
+.milkdown-wrap .milkdown {
+    outline: none !important;
+    border: none !important;
+    box-shadow: none !important;
+    max-width: none !important;
+    padding: 0 !important;
+}
+
+.milkdown-wrap .milkdown > div {
+    max-width: none !important;
+    border: none !important;
+    outline: none !important;
+    box-shadow: none !important;
+}
+
+/* Chunks panel — right sidebar within the editor layout */
+.chunks-panel {
+    flex-shrink: 0;
+    width: 22rem;
+    border-left: 1px solid hsl(var(--border));
+    background: hsl(var(--background));
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+.chunks-panel__header {
+    padding: 1rem 1rem 0.75rem;
+    border-bottom: 1px solid hsl(var(--border));
+    flex-shrink: 0;
+}
+
+.chunks-panel__title {
+    margin: 0 0 0.25rem;
+    font-size: 0.75rem;
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: hsl(var(--muted-foreground));
+}
+
+.chunks-panel__hint {
+    margin: 0;
+    font-size: 0.75rem;
+    line-height: 1.45;
+    color: hsl(var(--muted-foreground) / 0.8);
+}
+
+.chunks-panel__body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 0.75rem 1rem 2rem;
+    scrollbar-width: thin;
+}
+
+.chunks-panel__empty {
+    padding: 1.25rem;
+    border: 1px dashed hsl(var(--border));
+    border-radius: var(--radius);
+    font-size: 0.8rem;
+    color: hsl(var(--muted-foreground));
+    text-align: center;
+    line-height: 1.5;
+}
+
+.chunks-panel__section { margin-top: 1rem; }
+.chunks-panel__section:first-child { margin-top: 0; }
+
+.chunks-panel__section-title {
+    margin: 0 0 0.5rem;
+    font-size: 0.7rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: hsl(var(--muted-foreground));
+}
+
+.chunks-panel__list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+.chunk-card {
+    border: 1px solid hsl(var(--border));
+    border-radius: var(--radius);
+    padding: 0.6rem 0.75rem;
+    background: hsl(var(--card, var(--background)));
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+}
+
+.chunk-card--archived {
+    border-style: dashed;
+    opacity: 0.7;
+}
+
+.chunk-card__meta {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.7rem;
+    color: hsl(var(--muted-foreground));
+}
+
+.chunk-card__pos {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    background: hsl(var(--muted));
+    padding: 0.05rem 0.35rem;
+    border-radius: 0.2rem;
+}
+
+.chunk-card__tokens { margin-left: auto; }
+
+.chunk-card__badge {
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    font-size: 0.65rem;
+    background: hsl(var(--destructive) / 0.12);
+    color: hsl(var(--destructive));
+    padding: 0.05rem 0.35rem;
+    border-radius: 0.2rem;
+}
+
+.chunk-card__heading {
+    font-size: 0.75rem;
+    font-weight: 500;
+    color: hsl(var(--foreground));
+}
+
+.chunk-card__content {
+    margin: 0;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.72rem;
+    line-height: 1.5;
+    color: hsl(var(--muted-foreground));
+    white-space: pre-wrap;
+    word-break: break-word;
+    max-height: 10rem;
+    overflow-y: auto;
+    scrollbar-width: thin;
+}
+
+.editor-byline__link--active {
+    background: hsl(var(--muted));
+    color: hsl(var(--foreground));
+}
+
+/* View switcher tabs (Edit / Chunks / History) */
+.editor-tabs {
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.2rem;
+    padding: 0.2rem;
+    border: 1px solid hsl(var(--border));
+    border-radius: 0.45rem;
+    background: hsl(var(--muted) / 0.3);
+}
+
+.editor-tab {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.1rem;
+    height: 2.1rem;
+    border-radius: 0.3rem;
+    color: hsl(var(--muted-foreground));
+    transition: color 0.15s, background-color 0.15s;
+}
+
+.editor-tab:hover {
+    color: hsl(var(--foreground));
+    background: hsl(var(--muted));
+}
+
+.editor-tab--active {
+    color: hsl(var(--foreground));
+    background: hsl(var(--background));
+    box-shadow: 0 1px 2px hsl(0 0% 0% / 0.08);
+}
+
+/* In-editor tab content (chunks / history replacing the markdown editor) */
+.doc-view {
+    margin-top: 1.5rem;
+    padding-top: 1.25rem;
+    border-top: 1px solid hsl(var(--border));
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+
+.doc-view__hint {
+    margin: 0;
+    font-size: 0.8rem;
+    color: hsl(var(--muted-foreground));
+    line-height: 1.45;
+}
+
+.doc-view__empty {
+    padding: 1.5rem;
+    border: 1px dashed hsl(var(--border));
+    border-radius: var(--radius);
+    font-size: 0.85rem;
+    color: hsl(var(--muted-foreground));
+    text-align: center;
+    line-height: 1.5;
+}
+
+.doc-view__section { display: flex; flex-direction: column; gap: 0.6rem; }
+
+.doc-view__section-title {
+    margin: 0;
+    font-size: 0.7rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: hsl(var(--muted-foreground));
+}
+
+.chunk-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+}
+
+/* Version history list (rendered inside .chunks-panel in History view) */
+.version-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+}
+
+.version-card {
+    border: 1px solid hsl(var(--border));
+    border-radius: var(--radius);
+    padding: 0.55rem 0.7rem;
+    background: hsl(var(--card, var(--background)));
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+}
+
+.version-card__row {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.version-card__seq {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.72rem;
+    background: hsl(var(--muted));
+    padding: 0.05rem 0.35rem;
+    border-radius: 0.2rem;
+    color: hsl(var(--foreground));
+    flex-shrink: 0;
+}
+
+.version-card__author {
+    font-size: 0.78rem;
+    color: hsl(var(--foreground));
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    min-width: 0;
+    flex: 1;
+}
+
+.version-card__restore { margin-left: auto; flex-shrink: 0; }
+
+.version-card__meta {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 0.72rem;
+    color: hsl(var(--muted-foreground));
+}
+
+.version-card__dot { opacity: 0.5; }
+
+.version-card__delta {
+    font-variant-numeric: tabular-nums;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.7rem;
+}
+
+.version-card__delta--pos { color: hsl(142 60% 45%); }
+.version-card__delta--neg { color: hsl(0 65% 55%); }
+
+/* Inline reference picker (triggered by [[ in the editor) */
+.ref-picker {
+    position: fixed;
+    z-index: 9999;
+    min-width: 18rem;
+    max-width: 24rem;
+    max-height: 16rem;
+    overflow-y: auto;
+    background: hsl(var(--popover, var(--background)));
+    color: hsl(var(--popover-foreground, var(--foreground)));
+    border: 1px solid hsl(var(--border));
+    border-radius: 0.375rem;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
+    padding: 0.25rem;
+    font-size: 0.85rem;
+}
+
+.ref-picker__item {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    padding: 0.375rem 0.5rem;
+    background: transparent;
+    border: 0;
+    border-radius: 0.25rem;
+    text-align: left;
+    cursor: pointer;
+    color: inherit;
+}
+
+.ref-picker__item:hover,
+.ref-picker__item.is-active {
+    background: hsl(var(--muted));
+}
+
+.ref-picker__title {
+    font-weight: 500;
+    line-height: 1.2;
+}
+
+.ref-picker__path {
+    font-size: 0.72rem;
+    color: hsl(var(--muted-foreground));
+    line-height: 1.2;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.ref-picker__empty {
+    padding: 0.5rem;
+    font-size: 0.8rem;
+    color: hsl(var(--muted-foreground));
+}
+
+/* Inline doc references (inserted by the @ picker). Styled as a compact
+   chip so they read as a distinct entity from ordinary links and are an
+   obvious click target. `pointer-events: auto` keeps clicks addressable
+   even though the ProseMirror/Milkdown caret can't enter them (the JS
+   handler marks them contenteditable="false"). */
+.ProseMirror a.doc-ref,
+.ProseMirror a[href^="ref:"] {
+    display: inline-block;
+    padding: 0 0.35em;
+    border-radius: 0.3em;
+    background: hsl(var(--muted));
+    color: hsl(var(--foreground));
+    text-decoration: none;
+    border: 1px solid hsl(var(--border));
+    line-height: 1.4;
+    cursor: pointer;
+    user-select: none;
+}
+
+.ProseMirror a.doc-ref:hover,
+.ProseMirror a[href^="ref:"]:hover {
+    background: hsl(var(--accent));
+    color: hsl(var(--accent-foreground));
+}
+
+/* "Referenced by" panel — shown under the editor on the default doc view */
+.backlinks {
+    margin-top: 3rem;
+    padding-top: 1.25rem;
+    border-top: 1px solid hsl(var(--border));
+}
+
+.backlinks__title {
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: hsl(var(--muted-foreground));
+    margin: 0 0 0.75rem;
+}
+
+.backlinks__empty {
+    font-size: 0.875rem;
+    color: hsl(var(--muted-foreground));
+    margin: 0;
+}
+
+.backlinks__list {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.125rem;
+}
+
+.backlinks__row { margin: 0; }
+
+.backlinks__link {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.375rem 0.5rem;
+    border-radius: 6px;
+    color: hsl(var(--foreground));
+    text-decoration: none;
+    transition: background 80ms ease;
+}
+
+.backlinks__link:hover {
+    background: hsl(var(--muted));
+}
+
+.backlinks__icon {
+    color: hsl(var(--muted-foreground));
+    flex: 0 0 auto;
+}
+
+.backlinks__name {
+    font-weight: 500;
+    font-size: 0.9rem;
+}
+
+.backlinks__path {
+    font-size: 0.8rem;
+    color: hsl(var(--muted-foreground));
+    margin-left: auto;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 50%;
+}

@@ -1,0 +1,59 @@
+<div class="tags-browse">
+    <header class="tags-browse__header">
+        <h1 class="tags-browse__title">Browse by tag</h1>
+        <p class="tags-browse__hint">
+            {% match active_tag %}
+                {% when Some with (t) %}Showing documents tagged <strong>{{ t }}</strong>.
+                    <a class="tags-browse__clear" href="/tags/browse">clear</a>
+                {% when None %}Pick a tag to filter documents.
+            {% endmatch %}
+        </p>
+        <nav class="tags-browse__facets">
+            {% if facets.is_empty() %}
+            <span class="tags-browse__empty">No tags defined yet. <a href="/settings/tags">Create one</a>.</span>
+            {% else %}
+            {% for f in facets %}
+            <a href="/tags/browse?tag={{ f.name }}"
+               class="tag-chip{% if f.is_active %} tag-chip--active{% endif %}">
+                <span class="tag-chip__dot" style="background: {{ f.color }}"></span>
+                <span class="tag-chip__name">{{ f.name }}</span>
+            </a>
+            {% endfor %}
+            {% endif %}
+        </nav>
+    </header>
+
+    {% match empty_reason %}
+        {% when Some with (msg) %}
+        <p class="tags-browse__state">{{ msg }}</p>
+        {% when None %}
+    {% endmatch %}
+
+    {% if !docs.is_empty() %}
+    <ul class="tags-browse__docs">
+        {% for doc in docs %}
+        <li class="tags-browse__doc">
+            <a href="/files{{ doc.path }}"
+               hx-get="/files{{ doc.path }}"
+               hx-target="#main-content"
+               hx-push-url="true"
+               class="tags-browse__doc-link">
+                <span class="tags-browse__doc-name">{{ doc.name }}</span>
+                <span class="tags-browse__doc-path">{{ doc.path }}</span>
+            </a>
+            <div class="tags-browse__doc-meta">
+                <div class="tags-browse__doc-tags">
+                    {% for t in doc.tags %}
+                    <span class="tag-chip{% if t.is_active %} tag-chip--active{% endif %}">
+                        <span class="tag-chip__dot" style="background: {{ t.color }}"></span>
+                        <span class="tag-chip__name">{{ t.name }}</span>
+                    </span>
+                    {% endfor %}
+                </div>
+                <span class="tags-browse__doc-date">{{ doc.updated }}</span>
+            </div>
+        </li>
+        {% endfor %}
+    </ul>
+    {% endif %}
+</div>

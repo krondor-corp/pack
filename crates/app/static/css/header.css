@@ -1,0 +1,59 @@
+/* App header — full-width top bar spanning above sidebar and main. */
+
+.app-header {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: var(--header-h);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 0.75rem;
+    background: hsl(var(--background));
+    border-bottom: 1px solid hsl(var(--border));
+    z-index: 50;
+    font-size: 0.8rem;
+}
+
+.app-header__slot {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-width: 0;
+}
+
+.app-header__slot--left {
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: hsl(var(--muted-foreground));
+}
+
+.app-header__slot--left:empty::before {
+    content: "";
+}
+
+.app-header__btn {
+    background: none;
+    border: 1px solid transparent;
+    color: hsl(var(--muted-foreground));
+    cursor: pointer;
+    padding: 0.3rem 0.65rem;
+    border-radius: var(--radius);
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 0.78rem;
+    font-weight: 500;
+    transition: color 0.15s, background-color 0.15s, border-color 0.15s;
+}
+
+.app-header__btn:hover {
+    color: hsl(var(--foreground));
+    background: hsl(var(--muted));
+    border-color: hsl(var(--border));
+}
+
+.app-header__btn-label { line-height: 1; }

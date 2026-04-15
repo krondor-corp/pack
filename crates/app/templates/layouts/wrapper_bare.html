@@ -1,0 +1,9 @@
+{% extends "layouts/base.html" %}
+
+{% block title %}{{ title }} - Pack{% endblock %}
+
+{% block body %}
+<main id="main-content" class="min-h-screen py-10 px-12">
+    {{ content|safe }}
+</main>
+{% endblock %}

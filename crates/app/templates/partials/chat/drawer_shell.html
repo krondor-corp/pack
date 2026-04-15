@@ -1,0 +1,26 @@
+<aside id="chat-drawer"
+       class="chat-drawer chat-drawer--opening"
+       data-state="drawer"
+       role="dialog"
+       aria-label="Chat"
+       aria-modal="false">
+    <button type="button"
+            class="chat-drawer__ghost-btn chat-drawer__ghost-btn--expand"
+            aria-label="Toggle fullscreen"
+            data-chat-action="toggle-fullscreen">
+        <uk-icon icon="maximize-2" ratio="0.65"></uk-icon>
+    </button>
+    <button type="button"
+            class="chat-drawer__ghost-btn chat-drawer__ghost-btn--close"
+            aria-label="Close chat"
+            data-chat-action="close">
+        <uk-icon icon="x" ratio="0.75"></uk-icon>
+    </button>
+
+    <div class="chat-drawer__body chat-swap-region"
+         hx-get="/chat"
+         hx-trigger="load"
+         hx-swap="innerHTML">
+        <div class="chat-drawer__loading">Loading…</div>
+    </div>
+</aside>

@@ -1,0 +1,56 @@
+{% extends "layouts/base.html" %}
+
+{% block body %}
+<header class="flex items-center justify-between w-full px-6 py-5">
+    <a href="/" class="flex items-center gap-2.5 hover:opacity-70 transition-opacity">
+        <img src="/static/icon.svg" alt="Pack" class="h-5" />
+        <span class="text-sm font-semibold tracking-wide uppercase text-muted-foreground">pack</span>
+    </a>
+
+    <div class="flex items-center gap-5">
+        <button id="theme-toggle-compact" class="text-muted-foreground hover:text-foreground transition-colors" aria-label="Toggle theme">
+            <span class="relative block w-4 h-4">
+                <uk-icon icon="sun" class="js-sun-icon absolute inset-0 transition-all duration-300" ratio="0.8"></uk-icon>
+                <uk-icon icon="moon" class="js-moon-icon absolute inset-0 transition-all duration-300 opacity-0" ratio="0.8"></uk-icon>
+            </span>
+        </button>
+
+        {% block header_action %}
+        <a href="/files" class="text-sm text-muted-foreground hover:text-foreground transition-colors">Open &rarr;</a>
+        {% endblock %}
+    </div>
+</header>
+
+<style>
+  .js-sun-icon { transform: scale(1) rotate(0deg); opacity: 1; }
+  .js-moon-icon { transform: scale(0) rotate(-90deg); opacity: 0; }
+  .dark .js-sun-icon { transform: scale(0) rotate(90deg); opacity: 0; }
+  .dark .js-moon-icon { transform: scale(1) rotate(0deg); opacity: 1; }
+</style>
+
+<script>
+  (function() {
+    const btn = document.getElementById('theme-toggle-compact');
+    if (btn) {
+      btn.addEventListener('click', function() {
+        const isDark = document.documentElement.classList.contains('dark');
+        const data = JSON.parse(localStorage.getItem('__FRANKEN__') || '{}');
+        if (isDark) {
+          document.documentElement.classList.remove('dark');
+          data.mode = 'light';
+        } else {
+          document.documentElement.classList.add('dark');
+          data.mode = 'dark';
+        }
+        localStorage.setItem('__FRANKEN__', JSON.stringify(data));
+      });
+    }
+  })();
+</script>
+
+<main id="content" class="flex-1">
+    {% block content %}{% endblock %}
+</main>
+
+{% block home_footer %}{% endblock %}
+{% endblock %}

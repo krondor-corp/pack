@@ -1,0 +1,133 @@
+{% extends "layouts/base.html" %}
+
+{% block head %}
+<style>
+    uk-icon { display: inline-flex; vertical-align: middle; }
+</style>
+{% endblock %}
+
+{% block body %}
+<header class="app-header">
+    <div class="app-header__slot app-header__slot--left" id="header-left"></div>
+</header>
+
+<button id="chat-btn" type="button" class="chat-trigger" aria-label="Open chat">
+    <uk-icon icon="message-square" ratio="0.95"></uk-icon>
+</button>
+
+<div class="flex min-h-screen">
+    <!-- Sidebar -->
+    <aside id="sidebar" class="sidebar sidebar--collapsed">
+        <div class="sidebar__top">
+            <!-- Logo -->
+            <a href="/files" class="sidebar__link">
+                <span class="sidebar__icon"><img src="/static/icon.svg" alt="Pack" class="size-4" /></span>
+                <span class="sidebar__label text-sm font-semibold tracking-wide uppercase text-muted-foreground">pack</span>
+            </a>
+
+            <!-- Pin toggle -->
+            <button id="sidebar-pin" class="sidebar__pin" aria-label="Pin sidebar">
+                <uk-icon icon="panel-left-close" ratio="0.7" class="sidebar__pin-icon sidebar__pin-icon--pinned"></uk-icon>
+                <uk-icon icon="panel-left-open" ratio="0.7" class="sidebar__pin-icon sidebar__pin-icon--unpinned"></uk-icon>
+            </button>
+        </div>
+
+        <div class="sidebar__body">
+            <!-- Navigation -->
+            <nav class="space-y-1">
+                <a id="nav-files" href="/files"
+                   hx-get="/files" hx-target="#main-content" hx-push-url="true"
+                   class="sidebar__link">
+                    <span class="sidebar__icon"><uk-icon icon="folder" ratio="0.9"></uk-icon></span>
+                    <span class="sidebar__label">Files</span>
+                </a>
+                <a id="nav-search" href="/search"
+                   hx-get="/search" hx-target="#main-content" hx-push-url="true"
+                   class="sidebar__link">
+                    <span class="sidebar__icon"><uk-icon icon="search" ratio="0.9"></uk-icon></span>
+                    <span class="sidebar__label">Search</span>
+                </a>
+                <a id="nav-chat" href="/chat"
+                   hx-get="/chat" hx-target="#main-content" hx-push-url="true"
+                   class="sidebar__link">
+                    <span class="sidebar__icon"><uk-icon icon="message-square" ratio="0.9"></uk-icon></span>
+                    <span class="sidebar__label">Chat</span>
+                </a>
+            </nav>
+        </div>
+
+        <!-- Bottom section -->
+        <div class="sidebar__footer">
+            {% if is_admin %}
+            <a id="nav-admin" href="/_admin/"
+               class="sidebar__link">
+                <span class="sidebar__icon"><uk-icon icon="shield" ratio="0.9"></uk-icon></span>
+                <span class="sidebar__label">Admin</span>
+            </a>
+            {% endif %}
+            <a id="nav-settings" href="/settings"
+               hx-get="/settings" hx-target="#main-content" hx-push-url="true"
+               class="sidebar__link">
+                <span class="sidebar__icon"><uk-icon icon="settings" ratio="0.9"></uk-icon></span>
+                <span class="sidebar__label">Settings</span>
+            </a>
+            <a href="/auth/logout"
+               class="sidebar__link">
+                <span class="sidebar__icon"><uk-icon icon="log-out" ratio="0.9"></uk-icon></span>
+                <span class="sidebar__label">Sign out</span>
+            </a>
+        </div>
+    </aside>
+
+    <!-- Main content area -->
+    <main id="main" class="main-content">
+        <div id="main-content" class="max-w-4xl">
+            {{ content|safe }}
+        </div>
+    </main>
+</div>
+
+<script>
+    (function() {
+        const sidebar = document.getElementById('sidebar');
+        const pinBtn = document.getElementById('sidebar-pin');
+        const main = document.getElementById('main');
+        let pinned = localStorage.getItem('sidebar-pinned') === '1';
+
+        function apply() {
+            sidebar.classList.toggle('sidebar--collapsed', !pinned);
+            sidebar.classList.toggle('sidebar--pinned', pinned);
+        }
+
+        apply();
+
+        pinBtn.addEventListener('click', function() {
+            pinned = !pinned;
+            localStorage.setItem('sidebar-pinned', pinned ? '1' : '0');
+            apply();
+        });
+
+        /* Active nav state */
+        function setActiveNav() {
+            const path = window.location.pathname;
+            ["nav-files", "nav-search", "nav-chat", "nav-admin", "nav-settings"].forEach(function(id) {
+                document.getElementById(id)?.classList.remove("text-foreground", "uk-active");
+            });
+            if (path.startsWith("/files")) {
+                document.getElementById("nav-files")?.classList.add("uk-active");
+            } else if (path.startsWith("/search")) {
+                document.getElementById("nav-search")?.classList.add("uk-active");
+            } else if (path.startsWith("/chat")) {
+                document.getElementById("nav-chat")?.classList.add("uk-active");
+            } else if (path.startsWith("/_admin")) {
+                document.getElementById("nav-admin")?.classList.add("text-foreground");
+            } else if (path.startsWith("/settings")) {
+                document.getElementById("nav-settings")?.classList.add("text-foreground");
+            }
+        }
+
+        document.addEventListener("DOMContentLoaded", setActiveNav);
+        document.body.addEventListener("htmx:afterSettle", setActiveNav);
+    })();
+</script>
+{% endblock %}

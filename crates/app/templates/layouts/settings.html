@@ -1,0 +1,15 @@
+<div class="settings-layout">
+    <aside class="settings-nav">
+        <a href="/files"
+           class="settings-nav__back">
+            <uk-icon icon="arrow-left" ratio="0.7"></uk-icon>
+            Back to app
+        </a>
+
+        {% block subnav %}{% endblock %}
+    </aside>
+
+    <div class="settings-body">
+        {% block settings_content %}{% endblock %}
+    </div>
+</div>

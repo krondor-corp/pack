@@ -1,0 +1,11 @@
+<ol class="chat-msg-list" id="chat-msg-list">
+    {% if messages.is_empty() %}
+    <li class="chat-empty">
+        <p>No messages yet. Say hi below.</p>
+    </li>
+    {% else %}
+    {% for m in messages %}
+    {% include "partials/chat/message.html" %}
+    {% endfor %}
+    {% endif %}
+</ol>

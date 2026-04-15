@@ -1,0 +1,84 @@
+{% extends "layouts/settings.html" %}
+
+{% block subnav %}
+<div class="settings-nav__section">
+    <span class="settings-nav__heading">Settings</span>
+    <a href="/settings" hx-get="/settings" hx-target="#main-content" hx-push-url="true"
+       class="settings-nav__link settings-nav__link--active">
+        <uk-icon icon="settings" ratio="0.75"></uk-icon>
+        General
+    </a>
+    <a href="/settings/tags" hx-get="/settings/tags" hx-target="#main-content" hx-push-url="true"
+       class="settings-nav__link">
+        <uk-icon icon="tag" ratio="0.75"></uk-icon>
+        Tags
+    </a>
+    <a href="/settings/jobs" hx-get="/settings/jobs" hx-target="#main-content" hx-push-url="true"
+       class="settings-nav__link">
+        <uk-icon icon="activity" ratio="0.75"></uk-icon>
+        Jobs
+    </a>
+</div>
+{% endblock %}
+
+{% block settings_content %}
+<h1 class="text-2xl font-light mb-2">General Settings</h1>
+<p class="text-muted-foreground text-sm mb-8">Manage your account preferences.</p>
+
+<div class="uk-card uk-card-default uk-card-body space-y-1">
+    <h3 class="text-sm font-medium">Appearance</h3>
+    <p class="text-muted-foreground text-xs mb-4">Choose your preferred theme.</p>
+
+    <div class="flex gap-3 mt-3" id="theme-picker">
+        <button data-theme="light" class="theme-option" aria-label="Light mode">
+            <div class="theme-option__preview theme-option__preview--light">
+                <uk-icon icon="sun" ratio="0.8"></uk-icon>
+            </div>
+            <span class="text-xs mt-1.5">Light</span>
+        </button>
+        <button data-theme="dark" class="theme-option" aria-label="Dark mode">
+            <div class="theme-option__preview theme-option__preview--dark">
+                <uk-icon icon="moon" ratio="0.8"></uk-icon>
+            </div>
+            <span class="text-xs mt-1.5">Dark</span>
+        </button>
+        <button data-theme="system" class="theme-option" aria-label="System preference">
+            <div class="theme-option__preview theme-option__preview--system">
+                <uk-icon icon="monitor" ratio="0.8"></uk-icon>
+            </div>
+            <span class="text-xs mt-1.5">System</span>
+        </button>
+    </div>
+</div>
+
+<script>
+(function() {
+    const picker = document.getElementById('theme-picker');
+    const buttons = picker.querySelectorAll('[data-theme]');
+    const data = JSON.parse(localStorage.getItem('__FRANKEN__') || '{}');
+    const current = data.mode || 'dark';
+
+    function apply(mode) {
+        data.mode = mode;
+        localStorage.setItem('__FRANKEN__', JSON.stringify(data));
+
+        if (mode === 'system') {
+            const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+            document.documentElement.classList.toggle('dark', prefersDark);
+        } else {
+            document.documentElement.classList.toggle('dark', mode === 'dark');
+        }
+
+        buttons.forEach(function(btn) {
+            btn.classList.toggle('theme-option--active', btn.dataset.theme === mode);
+        });
+    }
+
+    buttons.forEach(function(btn) {
+        btn.addEventListener('click', function() { apply(btn.dataset.theme); });
+    });
+
+    apply(current);
+})();
+</script>
+{% endblock %}

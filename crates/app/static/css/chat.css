@@ -1,0 +1,1299 @@
+/* Chat drawer — right-edge slide-out with three states:
+   closed (no drawer DOM), drawer (~420px), fullscreen (covers viewport).
+   States are driven by [data-state] on #chat-drawer. */
+
+:root {
+    --chat-drawer-w: min(420px, 100vw);
+    --chat-chrome-h: 2.5rem;
+    --chat-icon-top: 0.5rem;         /* shared y-axis for all floating chat icons */
+    --chat-icon-size: 2rem;          /* uniform square size for every ghost icon button */
+    --chat-icon-gap: 0.35rem;        /* visual gap between stacked ghost icons */
+}
+
+/* The app-header only ever held the (now-removed) chat button + an empty
+   breadcrumb slot nobody writes to. Remove it entirely and reclaim the
+   vertical space reserved by .main-content / .sidebar for its height. */
+.app-header { display: none !important; }
+.sidebar { top: 0 !important; height: 100vh !important; }
+.main-content { padding-top: 2.5rem !important; }
+.editor-layout { top: 0 !important; height: 100vh !important; }
+
+/* Floating chat trigger — top-right of the viewport, light icon only. */
+.chat-trigger {
+    position: fixed;
+    top: var(--chat-icon-top);
+    right: var(--chat-icon-top);
+    z-index: 30;                     /* below drawer (45) so drawer covers it when open */
+    width: var(--chat-icon-size);
+    height: var(--chat-icon-size);
+    padding: 0;
+    background: none;
+    border: none;
+    cursor: pointer;
+    border-radius: var(--radius);
+    color: hsl(var(--muted-foreground));
+    opacity: 0.55;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: opacity 0.15s, color 0.15s, background-color 0.15s;
+}
+
+.chat-trigger:hover,
+.chat-trigger:focus-visible {
+    opacity: 1;
+    color: hsl(var(--foreground));
+    background: hsl(var(--muted));
+}
+
+.chat-trigger[aria-expanded="true"] {
+    opacity: 1;
+    color: hsl(var(--foreground));
+}
+
+/* --- Drawer shell ----------------------------------------------------- */
+
+.chat-drawer {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: var(--chat-drawer-w);
+    display: flex;
+    flex-direction: column;
+    background: hsl(var(--background));
+    border-left: 1px solid hsl(var(--border));
+    box-shadow: -8px 0 24px -12px hsl(var(--foreground) / 0.15);
+    z-index: 45;                          /* below header (50), above sidebar (40) */
+    transform: translateX(0);
+    transition: transform 0.15s ease, width 0.2s ease, top 0.15s ease, right 0.2s ease, left 0.2s ease;
+}
+
+.chat-drawer[hidden] { display: none; }
+
+/* While actively dragging the resize handle, kill transitions so width tracks
+   the cursor 1:1 instead of lagging through a 150ms tween. */
+.chat-drawer--resizing,
+.chat-drawer--resizing ~ * { transition: none !important; }
+
+/* Left-edge drag handle — narrow hit area, visible tint on hover/drag only. */
+.chat-drawer__resize {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: -3px;
+    width: 6px;
+    cursor: ew-resize;
+    z-index: 4;
+    background: transparent;
+    transition: background-color 0.15s;
+}
+
+.chat-drawer__resize:hover,
+.chat-drawer--resizing .chat-drawer__resize {
+    background: hsl(var(--primary) / 0.35);
+}
+
+/* Hide handle in fullscreen (no meaningful resize target). */
+.chat-drawer[data-state="fullscreen"] .chat-drawer__resize { display: none; }
+
+/* Opening animation — applied for one frame then removed by JS. */
+.chat-drawer.chat-drawer--opening { transform: translateX(100%); }
+
+/* Fullscreen expands only to the sidebar edge — never covers it. */
+.chat-drawer[data-state="fullscreen"] {
+    left: var(--sidebar-icon-col);
+    width: calc(100vw - var(--sidebar-icon-col));
+    border-left: 1px solid hsl(var(--border));
+    box-shadow: none;
+}
+
+body:has(.sidebar--pinned) .chat-drawer[data-state="fullscreen"] {
+    left: var(--sidebar-w);
+    width: calc(100vw - var(--sidebar-w));
+}
+
+/* When the collapsed sidebar hover-expands, keep the drawer clear of it in
+   both states: the side drawer shifts left by the sidebar delta so content
+   stays behind it; the fullscreen drawer slides its left edge out to the new
+   sidebar width so the hover-expanded menu isn't covered. Transition timing
+   matches shell.css's main-content rule (0.2s). */
+body:has(.sidebar--collapsed:hover) .chat-drawer[data-state="drawer"] {
+    right: calc(var(--sidebar-w) - var(--sidebar-icon-col));
+}
+body:has(.sidebar--collapsed:hover) .chat-drawer[data-state="fullscreen"] {
+    left: var(--sidebar-w);
+    width: calc(100vw - var(--sidebar-w));
+}
+
+html.chat-fullscreen { overflow: hidden; }
+
+/* Mobile: drawer becomes fullscreen; hide expand button. */
+@media (max-width: 600px) {
+    .chat-drawer { width: 100vw; border-left: none; }
+    .chat-drawer__ghost-btn--expand { display: none; }
+}
+
+/* --- Floating ghost controls (no chrome bar) -------------------------- */
+
+.chat-drawer__ghost-btn {
+    position: absolute;
+    top: var(--chat-icon-top);
+    width: var(--chat-icon-size);
+    height: var(--chat-icon-size);
+    padding: 0;
+    background: none;
+    border: none;
+    color: hsl(var(--muted-foreground));
+    cursor: pointer;
+    border-radius: var(--radius);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0.55;
+    transition: opacity 0.15s, color 0.15s, background-color 0.15s;
+    z-index: 5;
+}
+
+.chat-drawer:hover .chat-drawer__ghost-btn,
+.chat-drawer__ghost-btn:focus-visible {
+    opacity: 1;
+}
+
+.chat-drawer__ghost-btn:hover {
+    color: hsl(var(--foreground));
+    background: hsl(var(--muted));
+}
+
+.chat-drawer__ghost-btn--close  { right: var(--chat-icon-top); }
+.chat-drawer__ghost-btn--expand {
+    right: calc(var(--chat-icon-top) + var(--chat-icon-size) + var(--chat-icon-gap));
+}
+
+/* New-thread form in drawer chrome — form provides no box. */
+.chat-drawer__ghost-form--new {
+    display: contents;
+}
+.chat-drawer__ghost-btn--new {
+    left: var(--chat-icon-top);
+    right: auto;
+}
+
+/* Recent-chats details in drawer chrome — must be absolute so the panel escapes the drawer flow. */
+.chat-drawer__ghost-details--recent {
+    position: absolute;
+    top: var(--chat-icon-top);
+    right: calc(var(--chat-icon-top) + 2 * (var(--chat-icon-size) + var(--chat-icon-gap)));
+    width: var(--chat-icon-size);
+    height: var(--chat-icon-size);
+    z-index: 6;
+}
+.chat-drawer__ghost-btn--recent {
+    position: static;        /* override absolute from .chat-drawer__ghost-btn */
+    width: 100%;
+    height: 100%;
+    list-style: none;
+    cursor: pointer;
+}
+.chat-drawer__ghost-btn--recent::-webkit-details-marker { display: none; }
+.chat-drawer__ghost-btn--recent::marker { content: ""; }
+
+.chat-drawer__ghost-details--recent .chat-recent__panel {
+    position: absolute;
+    top: calc(100% + 0.35rem);
+    right: 0;
+    min-width: 16rem;
+    max-width: 20rem;
+    max-height: 22rem;
+    overflow-y: auto;
+    background: hsl(var(--card));
+    border: 1px solid hsl(var(--border));
+    border-radius: var(--radius);
+    box-shadow: 0 12px 32px -16px hsl(var(--foreground) / 0.35);
+    padding: 0.25rem;
+    display: flex;
+    flex-direction: column;
+}
+
+/* Swap expand/shrink icon based on drawer state. */
+.chat-drawer[data-state="drawer"]     .chat-drawer__icon-shrink { display: none; }
+.chat-drawer[data-state="fullscreen"] .chat-drawer__icon-expand { display: none; }
+
+/* --- Body (HTMX swap target) ----------------------------------------- */
+
+.chat-drawer__body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 0;   /* no top pad — ghost icons in drawer chrome and chat-view must share y-origin */
+}
+
+.chat-drawer__loading {
+    padding: 1.25rem;
+    font-size: 0.8rem;
+    color: hsl(var(--muted-foreground));
+    text-align: center;
+    position: relative;
+}
+
+/* Subtle shimmer sweep while the drawer body is fetching. */
+@keyframes chatLoadShimmer {
+    0%   { transform: translateX(-100%); }
+    100% { transform: translateX(300%); }
+}
+
+.chat-drawer__loading::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 2.4rem;
+    height: 1px;
+    background: linear-gradient(
+        90deg,
+        transparent,
+        hsl(var(--primary) / 0.45),
+        transparent
+    );
+    animation: chatLoadShimmer 1.6s ease-in-out infinite;
+    transform-origin: left;
+    opacity: 0.9;
+}
+
+/* Thin custom scrollbars — only style when the element scrolls. */
+.chat-msg-list,
+.chat-drawer__body,
+.chat-msg__tool-input,
+.chat-msg__tool-output,
+.chat-recent__panel {
+    scrollbar-width: thin;
+    scrollbar-color: hsl(var(--muted-foreground) / 0.25) transparent;
+}
+.chat-msg-list::-webkit-scrollbar,
+.chat-drawer__body::-webkit-scrollbar,
+.chat-msg__tool-input::-webkit-scrollbar,
+.chat-msg__tool-output::-webkit-scrollbar,
+.chat-recent__panel::-webkit-scrollbar { width: 6px; height: 6px; }
+
+.chat-msg-list::-webkit-scrollbar-track,
+.chat-drawer__body::-webkit-scrollbar-track,
+.chat-msg__tool-input::-webkit-scrollbar-track,
+.chat-msg__tool-output::-webkit-scrollbar-track,
+.chat-recent__panel::-webkit-scrollbar-track { background: transparent; }
+
+.chat-msg-list::-webkit-scrollbar-thumb,
+.chat-drawer__body::-webkit-scrollbar-thumb,
+.chat-msg__tool-input::-webkit-scrollbar-thumb,
+.chat-msg__tool-output::-webkit-scrollbar-thumb,
+.chat-recent__panel::-webkit-scrollbar-thumb {
+    background: hsl(var(--muted-foreground) / 0.2);
+    border-radius: 999px;
+}
+
+.chat-msg-list:hover::-webkit-scrollbar-thumb,
+.chat-drawer__body:hover::-webkit-scrollbar-thumb {
+    background: hsl(var(--muted-foreground) / 0.4);
+}
+
+/* Drawer chrome title — sits in the row between the new-thread button (left)
+   and the recent/expand/close stack (right). Empty when no thread is active. */
+.chat-drawer__title {
+    position: absolute;
+    top: var(--chat-icon-top);
+    left: calc(var(--chat-icon-top) + var(--chat-icon-size) + var(--chat-icon-gap));
+    right: calc(var(--chat-icon-top) + 3 * (var(--chat-icon-size) + var(--chat-icon-gap)));
+    height: var(--chat-icon-size);
+    display: flex;
+    align-items: center;
+    font-size: 0.78rem;
+    font-weight: 500;
+    color: hsl(var(--muted-foreground));
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    pointer-events: none;       /* keep clicks passing through to the drawer body */
+    z-index: 4;                 /* above sticky msg-list mask (z:2), below icons (z:5) */
+}
+.chat-drawer__title[data-empty="1"] { display: none; }
+
+/* Fullscreen centres the body content instead of stretching edge-to-edge. */
+.chat-drawer[data-state="fullscreen"] .chat-drawer__body {
+    padding: 1rem 0;
+}
+
+.chat-drawer[data-state="fullscreen"] .chat-drawer__body > * {
+    max-width: 52rem;
+    margin: 0 auto;
+}
+
+/* --- Reduced motion -------------------------------------------------- */
+
+@media (prefers-reduced-motion: reduce) {
+    .chat-drawer,
+    .chat-drawer.chat-drawer--opening { transition: none; }
+
+    .chat-pulse,
+    .chat-view--thread[data-chat-state="running"] .chat-msg:last-child .chat-msg__tool-use:last-child::after,
+    .chat-view--thread[data-chat-state="running"] .chat-msg--user:last-child::after,
+    .chat-drawer__loading::after,
+    .chat-msg--assistant.chat-msg--fresh,
+    .chat-msg--user.chat-msg--fresh { animation: none !important; }
+
+    .chat-msg-list { scroll-behavior: auto; }
+    .chat-thread-row:hover { transform: none; }
+}
+
+/* ====================================================================
+   Chat views — shared by drawer body AND /chat page (same markup).
+   `chat-view--index` | `chat-view--thread`
+   ==================================================================== */
+
+.chat-view {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
+    gap: 0.5rem;
+}
+
+/* --- Buttons --------------------------------------------------------- */
+
+.chat-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.3rem 0.55rem;
+    border-radius: var(--radius);
+    border: 1px solid hsl(var(--border));
+    background: hsl(var(--background));
+    color: hsl(var(--foreground));
+    font-size: 0.78rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background-color 0.15s, border-color 0.15s, color 0.15s;
+}
+
+.chat-btn:hover {
+    background: hsl(var(--muted));
+    border-color: hsl(var(--ring));
+}
+
+.chat-btn--primary {
+    background: hsl(var(--primary));
+    color: hsl(var(--primary-foreground));
+    border-color: hsl(var(--primary));
+}
+
+.chat-btn--primary:hover {
+    background: hsl(var(--primary) / 0.9);
+    border-color: hsl(var(--primary));
+}
+
+/* --- Recent threads dropdown ---------------------------------------- */
+
+.chat-recent {
+    position: absolute;
+    top: var(--chat-icon-top);
+    right: var(--chat-icon-top);
+    width: var(--chat-icon-size);
+    height: var(--chat-icon-size);
+    z-index: 3;
+}
+
+/* When rendered inside the drawer, shift left past close (right: top) +
+   expand (right: top + size + gap) so all three stack on the same row. */
+.chat-drawer .chat-recent {
+    right: calc(var(--chat-icon-top) + 2 * (var(--chat-icon-size) + var(--chat-icon-gap)));
+}
+
+.chat-recent__trigger {
+    list-style: none;
+    width: 100%;
+    height: 100%;
+    padding: 0;
+    cursor: pointer;
+    background: none;
+    border: none;
+    color: hsl(var(--muted-foreground));
+    border-radius: var(--radius);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0.55;
+    transition: opacity 0.15s, color 0.15s, background-color 0.15s;
+}
+
+.chat-recent__trigger::-webkit-details-marker { display: none; }
+.chat-recent__trigger::marker { content: ""; }
+
+.chat-view:hover .chat-recent__trigger,
+.chat-recent[open] .chat-recent__trigger,
+.chat-recent__trigger:focus-visible {
+    opacity: 1;
+}
+
+.chat-recent__trigger:hover {
+    color: hsl(var(--foreground));
+    background: hsl(var(--muted));
+}
+
+.chat-recent[open] .chat-recent__trigger {
+    color: hsl(var(--foreground));
+    background: hsl(var(--muted));
+}
+
+.chat-recent__panel {
+    position: absolute;
+    top: calc(100% + 0.35rem);
+    right: 0;
+    min-width: 16rem;
+    max-width: 20rem;
+    max-height: 18rem;
+    overflow-y: auto;
+    background: hsl(var(--card));
+    border: 1px solid hsl(var(--border));
+    border-radius: var(--radius);
+    box-shadow: 0 12px 32px -16px hsl(var(--foreground) / 0.35);
+    padding: 0.25rem;
+    display: flex;
+    flex-direction: column;
+}
+
+/* --- Welcome (empty index body) ------------------------------------- */
+
+.chat-welcome {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.65rem;
+    color: hsl(var(--muted-foreground));
+    font-size: 0.88rem;
+    text-align: center;
+    padding: 2rem 1rem;
+    opacity: 0.9;
+}
+
+.chat-welcome p { margin: 0; line-height: 1.5; max-width: 22rem; }
+
+/* Quiet mark above the welcome copy — decorative, kept subtle. Pure CSS,
+   no icon dep. */
+.chat-welcome::before {
+    content: '';
+    width: 2.25rem;
+    height: 2.25rem;
+    border: 1.5px solid hsl(var(--muted-foreground) / 0.35);
+    border-radius: 50% 50% 50% 4px;
+    transform: rotate(-6deg);
+    margin-bottom: 0.35rem;
+}
+
+
+/* --- Thread row ----------------------------------------------------- */
+
+.chat-thread-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.5rem 0.6rem;
+    border-radius: var(--radius);
+    color: hsl(var(--foreground));
+    text-decoration: none;
+    cursor: pointer;
+    transition: background-color 0.1s;
+}
+
+.chat-thread-row:hover {
+    background: hsl(var(--muted));
+    transform: translateX(1px);
+}
+
+.chat-thread-row:focus-visible {
+    outline: none;
+    background: hsl(var(--muted));
+    box-shadow: 0 0 0 2px hsl(var(--ring) / 0.35);
+}
+
+/* Quiet chevron on hover — signals "clickable into thread" without adding
+   persistent visual weight. */
+.chat-thread-row::after {
+    content: '';
+    width: 0.45rem;
+    height: 0.45rem;
+    margin-left: 0.25rem;
+    border-right: 1.5px solid hsl(var(--muted-foreground));
+    border-top: 1.5px solid hsl(var(--muted-foreground));
+    transform: rotate(45deg);
+    opacity: 0;
+    transition: opacity 0.15s, transform 0.15s;
+    flex-shrink: 0;
+}
+
+.chat-thread-row:hover::after { opacity: 0.6; transform: rotate(45deg) translate(1px, -1px); }
+
+/* Discrete + button, top-left of the view (mirrors drawer ghost icons on the right). */
+.chat-new-form {
+    display: contents;   /* form provides no box — button is positioned directly */
+}
+
+.chat-new-btn {
+    position: absolute;
+    top: var(--chat-icon-top);
+    left: var(--chat-icon-top);
+    width: var(--chat-icon-size);
+    height: var(--chat-icon-size);
+    padding: 0;
+    margin: 0;
+    background: none;
+    border: none;
+    color: hsl(var(--muted-foreground));
+    cursor: pointer;
+    border-radius: var(--radius);
+    z-index: 3;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0.55;
+    transition: opacity 0.15s, color 0.15s, background-color 0.15s;
+}
+
+.chat-view:hover .chat-new-btn,
+.chat-new-btn:focus-visible {
+    opacity: 1;
+}
+
+.chat-new-btn:hover {
+    color: hsl(var(--foreground));
+    background: hsl(var(--muted));
+}
+
+.chat-thread-row__title {
+    flex: 1;
+    font-size: 0.82rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
+}
+
+.chat-thread-row__time {
+    font-size: 0.7rem;
+    color: hsl(var(--muted-foreground));
+    flex-shrink: 0;
+}
+
+/* Index list — rendered inside the drawer body or standalone /chat page.
+   Top padding clears the floating + button (left) and drawer chrome icons
+   (right). Rows use the shared .chat-thread-row styling; this container
+   just lays them out and adds subtle dividers for scannability. */
+.chat-thread-list {
+    display: flex;
+    flex-direction: column;
+    padding: calc(var(--chat-icon-top) + var(--chat-icon-size) + 0.5rem) 0.45rem 0.5rem;
+    gap: 0.1rem;
+}
+
+.chat-thread-list .chat-thread-row + .chat-thread-row {
+    border-top: 1px solid hsl(var(--border) / 0.6);
+    border-radius: 0;
+}
+
+.chat-thread-list .chat-thread-row:first-child { border-top-left-radius: var(--radius); border-top-right-radius: var(--radius); }
+.chat-thread-list .chat-thread-row:last-child  { border-bottom-left-radius: var(--radius); border-bottom-right-radius: var(--radius); }
+
+/* Welcome-state inside the index view also needs top clearance for chrome. */
+.chat-view--index .chat-welcome {
+    padding-top: calc(var(--chat-icon-top) + var(--chat-icon-size) + 1rem);
+}
+
+/* Filter input at the top of the chat index. Quiet, borderless-on-rest,
+   subtle outline on focus. Sits below the + button / chrome icons. */
+.chat-index__search {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    margin: calc(var(--chat-icon-top) + var(--chat-icon-size) + 0.25rem) 0.6rem 0;
+    padding: 0.35rem 0.55rem;
+    border-radius: var(--radius);
+    background: hsl(var(--muted) / 0.5);
+    color: hsl(var(--muted-foreground));
+    transition: background-color 0.15s, color 0.15s, box-shadow 0.15s;
+}
+.chat-index__search:focus-within {
+    background: hsl(var(--background));
+    color: hsl(var(--foreground));
+    box-shadow: 0 0 0 1px hsl(var(--border));
+}
+.chat-index__search-icon { flex-shrink: 0; }
+.chat-index__search-input {
+    flex: 1;
+    min-width: 0;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-size: 0.82rem;
+    padding: 0;
+}
+.chat-index__search-input::placeholder { color: hsl(var(--muted-foreground) / 0.6); }
+
+/* Trim the list's top padding when a search bar is present — the search bar
+   already reserved clearance for chrome icons. Applies when the index has
+   both the search and the list (else-branch keeps original padding). */
+.chat-view--index:has(.chat-index__search) .chat-thread-list {
+    padding-top: 0.35rem;
+}
+
+/* Hide rows filtered out by the search. Keep them in DOM so clearing the
+   filter is instant, no re-render. */
+.chat-thread-row.is-filtered { display: none; }
+
+.chat-index__empty-filter {
+    margin: 0.5rem 0.6rem;
+    padding: 0.75rem;
+    text-align: center;
+    font-size: 0.8rem;
+    color: hsl(var(--muted-foreground));
+}
+.chat-index__empty-filter[hidden] { display: none; }
+
+/* Standalone thread title — quiet, matches file/tag-page typography. Sits
+   above the message list; on the standalone /chat/:id page it also has to
+   clear the ghost chrome icons that float at the top. */
+.chat-thread__title {
+    margin: 0;
+    padding: calc(var(--chat-icon-top) + var(--chat-icon-size) + 0.25rem) 0.6rem 0.35rem;
+    font-size: 0.95rem;
+    font-weight: 500;
+    color: hsl(var(--muted-foreground));
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    letter-spacing: 0.01em;
+}
+
+/* Inside the drawer chrome already shows the title — hide the in-body one
+   to avoid duplication and reclaim the vertical space. */
+.chat-drawer__body .chat-thread__title { display: none; }
+
+/* Drawer chrome already has a dedicated new-chat ghost button (top-left);
+   the in-body floating + would overlap it. Hide the body one in-drawer. */
+.chat-drawer__body .chat-new-form,
+.chat-drawer__body .chat-new-btn { display: none; }
+
+/* Without the body + button, the index list doesn't need left-edge clearance.
+   Keep the top clearance for chrome icons but pull it in toward the edges. */
+.chat-drawer__body .chat-thread-list {
+    padding-left: 0.25rem;
+    padding-right: 0.25rem;
+}
+
+/* --- Empty state ----------------------------------------------------- */
+
+.chat-empty {
+    padding: 2rem 1rem;
+    text-align: center;
+    color: hsl(var(--muted-foreground));
+    font-size: 0.85rem;
+}
+
+.chat-empty p { margin: 0.25rem 0; }
+
+.chat-empty__hint {
+    font-size: 0.78rem;
+    opacity: 0.8;
+}
+
+/* --- Message list ---------------------------------------------------- */
+
+/* Wrapper (mcp) sits between .chat-view and .chat-msg-list for SSE swap.
+   Must grow so the composer is pinned to the bottom, not clumped with the list. */
+#chat-msg-list-wrapper {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+.chat-msg-list {
+    flex: 1;
+    list-style: none;
+    margin: 0;
+    padding: 0 0.75rem 0.5rem;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    scroll-behavior: smooth;
+    position: relative;
+}
+
+/* Sticky opaque header bar at the top of the scrolling list — masks messages
+   that scroll up under the drawer chrome icons. Takes real flex space so the
+   first message naturally sits below it; sticky keeps it pinned as the user
+   scrolls. Subtle bottom hairline grounds it visually. */
+.chat-msg-list::before {
+    content: '';
+    position: sticky;
+    top: 0;
+    display: block;
+    flex-shrink: 0;
+    /* Symmetric padding above + below the icons so they read as vertically centered. */
+    height: calc(2 * var(--chat-icon-top) + var(--chat-icon-size));
+    margin: 0 -0.75rem 0;
+    background: hsl(var(--background));
+    border-bottom: 1px solid hsl(var(--border) / 0.6);
+    z-index: 2;
+    pointer-events: none;
+}
+
+/* Breathing room between the header bar and the first bubble — more than the
+   inter-message gap so the top doesn't feel crammed. */
+.chat-msg-list > .chat-msg:first-of-type,
+.chat-msg-list > .chat-empty:first-of-type {
+    margin-top: 0.85rem;
+}
+
+/* Standalone /chat/:id page (under #main-content) renders the visible h1
+   title outside the scroll container, so the list's sticky bar is redundant
+   there. In-drawer it stays. Scoping via #main-content avoids matching the
+   identical chat-view--thread markup rendered inside the drawer body. */
+#main-content .chat-msg-list::before { display: none; }
+
+.chat-msg {
+    position: relative;       /* anchor for the hover-reveal copy button */
+    display: block;
+    flex: 0 0 auto;           /* don't grow/shrink on the column main axis */
+    height: auto;
+    width: fit-content;
+    max-width: min(34rem, 85%);
+    padding: 0.5rem 0.75rem;
+    font-size: 0.85rem;
+    line-height: 1.45;
+    word-wrap: break-word;
+    /* Asymmetric radius gives each role a visual tail — user leans right-bottom,
+       assistant leans left-bottom. Calm, no spike. */
+    --msg-radius-lg: calc(var(--radius) + 0.6rem);
+    border-radius: var(--msg-radius-lg);
+}
+
+.chat-msg--user {
+    align-self: flex-end;
+    background: hsl(var(--primary));
+    color: hsl(var(--primary-foreground));
+    border-bottom-right-radius: var(--radius);
+    box-shadow: 0 1px 2px hsl(var(--foreground) / 0.06);
+}
+
+.chat-msg--assistant {
+    align-self: flex-start;
+    background: hsl(var(--card));
+    color: hsl(var(--card-foreground));
+    border: 1px solid hsl(var(--border));
+    border-bottom-left-radius: var(--radius);
+    box-shadow: 0 1px 2px hsl(var(--foreground) / 0.04);
+}
+
+.chat-msg--tool {
+    align-self: flex-start;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.78rem;
+    background: hsl(var(--muted));
+    border: 1px solid hsl(var(--border));
+}
+
+.chat-msg__parts {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+}
+
+.chat-msg__text:empty { display: none; }
+
+/* Rendered markdown children inside assistant/user bubbles. The Askama `md`
+   filter emits real HTML, so pre-wrap is off here — markdown handles its own
+   whitespace via block tags. Sizing is a step calmer than body copy — chat is
+   a conversation, not a document. */
+.chat-msg__text > :first-child { margin-top: 0; }
+.chat-msg__text > :last-child { margin-bottom: 0; }
+
+.chat-msg__text p {
+    margin: 0 0 0.5rem;
+    line-height: 1.45;
+}
+
+.chat-msg__text ul,
+.chat-msg__text ol {
+    margin: 0 0 0.5rem;
+    padding-left: 1.25rem;
+}
+
+.chat-msg__text li { margin: 0.15rem 0; }
+.chat-msg__text li > p { margin: 0; }
+
+.chat-msg__text h1,
+.chat-msg__text h2,
+.chat-msg__text h3,
+.chat-msg__text h4 {
+    margin: 0.6rem 0 0.35rem;
+    font-weight: 600;
+    line-height: 1.25;
+}
+.chat-msg__text h1 { font-size: 1.05rem; }
+.chat-msg__text h2 { font-size: 1rem; }
+.chat-msg__text h3 { font-size: 0.95rem; }
+.chat-msg__text h4 { font-size: 0.9rem; }
+
+.chat-msg__text code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.85em;
+    padding: 0.08rem 0.3rem;
+    border-radius: calc(var(--radius) - 2px);
+    background: hsl(var(--muted));
+    color: hsl(var(--foreground));
+}
+
+.chat-msg__text pre {
+    position: relative;       /* anchor for the hover-reveal copy-code button */
+    margin: 0 0 0.5rem;
+    padding: 0.55rem 0.7rem;
+    border-radius: var(--radius);
+    background: hsl(var(--muted));
+    overflow-x: auto;
+    font-size: 0.82rem;
+    line-height: 1.4;
+}
+
+.chat-msg__text pre code {
+    padding: 0;
+    background: none;
+    font-size: inherit;
+}
+
+.chat-msg__text blockquote {
+    margin: 0 0 0.5rem;
+    padding: 0.1rem 0 0.1rem 0.6rem;
+    border-left: 2px solid hsl(var(--border));
+    color: hsl(var(--muted-foreground));
+}
+
+.chat-msg__text a {
+    color: inherit;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+}
+
+.chat-msg__text hr {
+    margin: 0.6rem 0;
+    border: 0;
+    border-top: 1px solid hsl(var(--border));
+}
+
+/* User bubble is on --primary background, so invert the muted surfaces so
+   inline code + pre + quote stay legible. */
+.chat-msg--user .chat-msg__text code,
+.chat-msg--user .chat-msg__text pre {
+    background: hsl(var(--primary-foreground) / 0.15);
+    color: inherit;
+}
+.chat-msg--user .chat-msg__text blockquote {
+    border-left-color: hsl(var(--primary-foreground) / 0.35);
+    color: hsl(var(--primary-foreground) / 0.85);
+}
+
+.chat-msg__tool-use,
+.chat-msg__tool-result {
+    position: relative;
+    font-size: 0.78rem;
+    border: 1px solid hsl(var(--border));
+    border-radius: calc(var(--radius) + 0.15rem);
+    background: hsl(var(--muted) / 0.6);
+    padding: 0.3rem 0.5rem 0.3rem 0.6rem;
+    transition: background-color 0.15s, border-color 0.15s;
+}
+
+/* Left accent strip — subtle kind indicator (call vs. return vs. error). */
+.chat-msg__tool-use::before,
+.chat-msg__tool-result::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 0.35rem;
+    bottom: 0.35rem;
+    width: 2px;
+    border-radius: 2px;
+    background: hsl(var(--primary) / 0.5);
+}
+
+.chat-msg__tool-result::before {
+    background: hsl(var(--muted-foreground) / 0.4);
+}
+
+.chat-msg__tool-result--error::before {
+    background: hsl(var(--destructive, 0 70% 45%) / 0.8);
+}
+
+.chat-msg__tool-use:hover,
+.chat-msg__tool-result:hover {
+    background: hsl(var(--muted) / 0.9);
+}
+
+.chat-msg__tool-use summary,
+.chat-msg__tool-result summary {
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    list-style: none;
+    color: hsl(var(--muted-foreground));
+    font-weight: 500;
+}
+
+.chat-msg__tool-use summary code {
+    background: none;
+    padding: 0;
+    font-size: 0.78rem;
+    color: hsl(var(--foreground));
+}
+
+.chat-msg__tool-use[open] summary,
+.chat-msg__tool-result[open] summary {
+    color: hsl(var(--foreground));
+}
+
+.chat-msg__tool-use summary::-webkit-details-marker,
+.chat-msg__tool-result summary::-webkit-details-marker { display: none; }
+
+/* Chevron — rotates when the details block is open. */
+.chat-msg__tool-use summary::after,
+.chat-msg__tool-result summary::after {
+    content: '';
+    width: 0.5rem;
+    height: 0.5rem;
+    border-right: 1.5px solid currentColor;
+    border-bottom: 1.5px solid currentColor;
+    transform: rotate(-45deg) translate(-1px, 1px);
+    opacity: 0.5;
+    margin-left: 0.15rem;
+    transition: transform 0.15s;
+}
+
+.chat-msg__tool-use[open] summary::after,
+.chat-msg__tool-result[open] summary::after {
+    transform: rotate(45deg) translate(-1px, -1px);
+}
+
+.chat-msg__tool-input,
+.chat-msg__tool-output {
+    margin: 0.4rem 0 0;
+    padding: 0.45rem 0.55rem;
+    font-size: 0.72rem;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    white-space: pre-wrap;
+    word-wrap: break-word;
+    background: hsl(var(--background));
+    border: 1px solid hsl(var(--border));
+    border-radius: var(--radius);
+    max-height: 16rem;
+    overflow: auto;
+    color: hsl(var(--foreground));
+}
+
+.chat-msg__tool-result--error {
+    background: hsl(var(--destructive) / 0.08);
+    border-color: hsl(var(--destructive) / 0.35);
+}
+
+/* --- Composer -------------------------------------------------------- */
+
+.chat-composer {
+    display: flex;
+    align-items: flex-end;
+    gap: 0.35rem;
+    margin: auto 0.75rem 0.75rem;   /* auto top pins composer to drawer bottom */
+    padding: 0.4rem 0.4rem 0.4rem 0.75rem;
+    background: hsl(var(--card));
+    border: 1px solid hsl(var(--border));
+    border-radius: calc(var(--radius) + 0.6rem);
+    box-shadow: 0 1px 2px hsl(var(--foreground) / 0.04);
+    transition: border-color 0.15s, box-shadow 0.15s, background-color 0.15s;
+}
+
+.chat-composer:hover { border-color: hsl(var(--border) / 1.2); }
+
+.chat-composer:focus-within {
+    border-color: hsl(var(--ring));
+    box-shadow: 0 0 0 3px hsl(var(--ring) / 0.15), 0 1px 2px hsl(var(--foreground) / 0.06);
+}
+
+.chat-composer__input {
+    flex: 1;
+    resize: none;
+    min-height: 1.5rem;
+    max-height: 10rem;
+    padding: 0.4rem 0;
+    border: none;
+    background: transparent;
+    color: hsl(var(--foreground));
+    font-family: inherit;
+    font-size: 0.88rem;
+    line-height: 1.45;
+    outline: none;
+}
+
+.chat-composer__input::placeholder {
+    color: hsl(var(--muted-foreground));
+    opacity: 0.7;
+}
+
+.chat-composer__send {
+    flex-shrink: 0;
+    align-self: flex-end;
+    width: 1.85rem;
+    height: 1.85rem;
+    padding: 0;
+    border-radius: 999px;
+    border: none;
+    background: hsl(var(--primary));
+    color: hsl(var(--primary-foreground));
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    opacity: 0.4;
+    transition: opacity 0.15s, transform 0.1s, background-color 0.15s;
+}
+
+/* Activate when the textarea has focus (proxy for "user is composing"). */
+.chat-composer:focus-within .chat-composer__send { opacity: 1; }
+
+.chat-composer__send:hover {
+    background: hsl(var(--primary) / 0.9);
+    transform: translateY(-1px);
+}
+
+.chat-composer__send:active { transform: translateY(0); }
+
+.chat-composer__send:disabled {
+    opacity: 0.3;
+    cursor: not-allowed;
+    transform: none;
+}
+
+/* --- Generation state --- composer locks while an active completion is in
+   flight for the currently-viewed thread. The server renders authoritative
+   terminal states (succeeded/failed/cancelled); chat.js fills "running" when
+   the DOM shows an unresolved user message or an unmatched tool_use. */
+
+.chat-view--thread[data-chat-state="running"] .chat-composer__input {
+    opacity: 0.55;
+    pointer-events: none;
+    cursor: not-allowed;
+}
+
+.chat-view--thread[data-chat-state="running"] .chat-composer__send {
+    opacity: 0.3;
+    pointer-events: none;
+    cursor: not-allowed;
+}
+
+/* Pulse chip — appears next to a tool_use block whose tool_result hasn't
+   landed yet, or as a trailing chip on the last assistant message while the
+   reply is still streaming/generating. Reference shape:
+   amiller68/generic/py server/events/chat.py — `animate-pulse` tool chip. */
+
+@keyframes chatPulse {
+    0%, 100% { opacity: 0.9; }
+    50%      { opacity: 0.4; }
+}
+
+.chat-pulse {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.15rem 0.45rem;
+    font-size: 0.72rem;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    color: hsl(var(--muted-foreground));
+    background: hsl(var(--muted));
+    border: 1px solid hsl(var(--border));
+    border-radius: var(--radius);
+    animation: chatPulse 1.4s ease-in-out infinite;
+}
+
+.chat-pulse::before {
+    content: '';
+    width: 0.4rem;
+    height: 0.4rem;
+    border-radius: 50%;
+    background: hsl(var(--primary));
+}
+
+/* Tool-in-flight chip: render inline after the last tool_use when the thread
+   is running AND the tool_use is the final block (no trailing tool_result).
+   Implemented purely via CSS — when chat-state=running and the last part is
+   chat-msg__tool-use, pseudo-element adds the chip. Falls back gracefully to
+   no chip when a tool_result is rendered afterwards. */
+.chat-view--thread[data-chat-state="running"]
+    .chat-msg:last-child .chat-msg__tool-use:last-child::after {
+    content: 'running…';
+    display: inline-flex;
+    align-items: center;
+    margin-left: 0.4rem;
+    padding: 0.1rem 0.4rem;
+    font-size: 0.7rem;
+    color: hsl(var(--muted-foreground));
+    background: hsl(var(--muted));
+    border: 1px solid hsl(var(--border));
+    border-radius: var(--radius);
+    animation: chatPulse 1.4s ease-in-out infinite;
+}
+
+/* Generating chip on the most recent message when the assistant hasn't
+   replied yet (last msg is from the user). */
+.chat-view--thread[data-chat-state="running"]
+    .chat-msg--user:last-child::after {
+    content: 'thinking…';
+    align-self: flex-end;
+    display: inline-flex;
+    align-items: center;
+    margin-top: 0.35rem;
+    padding: 0.15rem 0.45rem;
+    font-size: 0.72rem;
+    color: hsl(var(--muted-foreground));
+    background: hsl(var(--muted));
+    border: 1px solid hsl(var(--border));
+    border-radius: var(--radius);
+    animation: chatPulse 1.4s ease-in-out infinite;
+}
+
+/* Terminal-state chips — surfaced when the server sets data-chat-state to
+   failed or cancelled on the thread view. */
+.chat-view--thread[data-chat-state="failed"]::before,
+.chat-view--thread[data-chat-state="cancelled"]::before {
+    display: block;
+    align-self: center;
+    margin: 0.35rem auto 0;
+    padding: 0.2rem 0.6rem;
+    font-size: 0.75rem;
+    border-radius: var(--radius);
+    border: 1px solid;
+}
+
+.chat-view--thread[data-chat-state="failed"]::before {
+    content: 'completion failed';
+    color: hsl(var(--destructive-foreground, 0 0% 100%));
+    background: hsl(var(--destructive, 0 70% 45%) / 0.15);
+    border-color: hsl(var(--destructive, 0 70% 45%) / 0.5);
+}
+
+.chat-view--thread[data-chat-state="cancelled"]::before {
+    content: 'cancelled';
+    color: hsl(var(--muted-foreground));
+    background: hsl(var(--muted));
+    border-color: hsl(var(--border));
+}
+
+/* --- Page-chrome fallback (when rendered under AppLayout main-content) */
+
+#main-content .chat-view {
+    height: calc(100vh - var(--header-h) - 2rem);
+    max-height: 42rem;
+    border: 1px solid hsl(var(--border));
+    border-radius: var(--radius);
+    background: hsl(var(--background));
+    overflow: hidden;
+}
+
+/* --- Copy-to-clipboard affordances ----------------------------------
+   Two surfaces: message-level (assistant bubbles) and code-fence-level
+   (any <pre> inside a bubble). Same visual language — square, subtle,
+   hover-reveal, with a check-mark confirm flash via `.is-copied`. */
+.chat-msg__copy,
+.chat-msg__code-copy {
+    position: absolute;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    background: hsl(var(--background) / 0.8);
+    border: 1px solid hsl(var(--border) / 0.6);
+    border-radius: calc(var(--radius) * 0.6);
+    color: hsl(var(--muted-foreground));
+    cursor: pointer;
+    opacity: 0;
+    transition: opacity 0.12s ease, color 0.12s ease, background-color 0.12s ease;
+}
+
+.chat-msg__copy {
+    top: 0.3rem;
+    right: 0.3rem;
+    width: 1.35rem;
+    height: 1.35rem;
+}
+
+.chat-msg__code-copy {
+    top: 0.3rem;
+    right: 0.3rem;
+    width: 1.25rem;
+    height: 1.25rem;
+}
+
+.chat-msg:hover .chat-msg__copy,
+.chat-msg__copy:focus-visible,
+.chat-msg__text pre:hover .chat-msg__code-copy,
+.chat-msg__code-copy:focus-visible {
+    opacity: 1;
+}
+
+.chat-msg__copy:hover,
+.chat-msg__code-copy:hover {
+    color: hsl(var(--foreground));
+    background: hsl(var(--background));
+}
+
+/* Swap icons for the confirm flash. Both icons live in the DOM; CSS toggles
+   which is visible based on `.is-copied` on the button. */
+.chat-msg__copy-check { display: none; }
+.chat-msg__copy.is-copied,
+.chat-msg__code-copy.is-copied {
+    color: hsl(142 65% 45%);             /* calm green, no design-token dependency */
+    opacity: 1;
+}
+.chat-msg__copy.is-copied .chat-msg__copy-icon,
+.chat-msg__code-copy.is-copied .chat-msg__copy-icon { display: none; }
+.chat-msg__copy.is-copied .chat-msg__copy-check,
+.chat-msg__code-copy.is-copied .chat-msg__copy-check { display: inline-flex; }
+
+@media (prefers-reduced-motion: reduce) {
+    .chat-msg__copy,
+    .chat-msg__code-copy { transition: none; }
+}
+
+/* Relative timestamp on each message. Starts as the raw RFC3339 string from
+   the template; chat.js replaces the text with "2m ago" etc. on first paint
+   and on a periodic tick. Hover / the native title attribute still carries
+   the full datetime for anyone who needs it. */
+.chat-msg__time {
+    display: block;
+    margin-top: 0.3rem;
+    font-size: 0.7rem;
+    line-height: 1;
+    color: hsl(var(--muted-foreground) / 0.8);
+    opacity: 0.55;
+    transition: opacity 0.15s ease;
+    user-select: none;
+    cursor: default;
+}
+.chat-msg:hover .chat-msg__time,
+.chat-msg__time:focus-visible { opacity: 1; }
+
+/* User bubbles run dark-on-light primary — muted-foreground has no contrast there. */
+.chat-msg--user .chat-msg__time {
+    color: hsl(var(--primary-foreground) / 0.75);
+    text-align: right;
+}

@@ -1,0 +1,71 @@
+mod admin;
+mod chat;
+mod chunks;
+mod files;
+mod index;
+mod login;
+mod palette;
+mod refs;
+mod search;
+mod settings;
+mod static_files;
+mod tags;
+
+use askama::Template;
+use axum::routing::get;
+use axum::Router;
+
+use crate::state::AppState;
+
+pub fn router(state: AppState) -> Router<AppState> {
+    Router::new()
+        .route("/", get(index::handler))
+        .route("/login", get(login::handler))
+        .route("/static/*path", get(static_files::handler))
+        .nest("/chat", chat::router())
+        .nest("/files", files::router())
+        .nest("/chunks", chunks::router())
+        .nest("/refs", refs::router())
+        .nest("/palette", palette::router())
+        .nest("/search", search::router())
+        .nest("/settings", settings::router())
+        .nest("/tags", tags::router())
+        .merge(admin::router())
+        .with_state(state)
+}
+
+#[derive(Template)]
+#[template(path = "layouts/wrapper.html")]
+struct AppLayout {
+    title: String,
+    content: String,
+    is_admin: bool,
+}
+
+pub(crate) fn wrap(title: &str, content: String, is_admin: bool) -> String {
+    let layout = AppLayout {
+        title: title.to_string(),
+        content,
+        is_admin,
+    };
+    layout.render().unwrap_or_default()
+}
+
+#[derive(Template)]
+#[template(path = "layouts/wrapper_bare.html")]
+struct BareLayout {
+    title: String,
+    content: String,
+}
+
+pub(crate) fn wrap_bare(title: &str, content: String) -> String {
+    let layout = BareLayout {
+        title: title.to_string(),
+        content,
+    };
+    layout.render().unwrap_or_default()
+}
+
+pub(crate) fn is_htmx(request: &axum::http::Request<axum::body::Body>) -> bool {
+    request.headers().get("HX-Request").is_some()
+}

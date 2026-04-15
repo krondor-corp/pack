@@ -1,0 +1,42 @@
+<tr class="tags-row" id="tag-row-{{ tag.id() }}">
+    <td>
+        <a class="tag-chip tag-chip--link"
+           href="/tags/browse?tag={{ tag.name() }}"
+           title="Browse documents tagged {{ tag.name() }}">
+            <span class="tag-chip__dot" style="background: {{ tag.color() }}"></span>
+            <span class="tag-chip__name">{{ tag.name() }}</span>
+        </a>
+    </td>
+    <td class="tags-row__desc">
+        {% match tag.description() %}
+            {% when Some with (d) %}{{ d }}
+            {% when None %}<span class="tags-row__dash">—</span>
+        {% endmatch %}
+    </td>
+    <td class="tags-row__desc">
+        {{ tag.created_at().format("%Y-%m-%d") }}
+    </td>
+    <td>
+        <div class="tags-row__actions">
+            <button type="button"
+                    class="tag-action"
+                    hx-get="/settings/tags/{{ tag.id() }}/edit"
+                    hx-target="#tag-row-{{ tag.id() }}"
+                    hx-swap="outerHTML"
+                    title="Edit tag">
+                <uk-icon icon="pencil" ratio="0.7"></uk-icon>
+                <span>Edit</span>
+            </button>
+            <button type="button"
+                    class="tag-action tag-action--danger"
+                    hx-post="/settings/tags/{{ tag.id() }}/archive"
+                    hx-target="#main-content"
+                    hx-swap="innerHTML"
+                    hx-confirm="Archive {{ tag.name() }}? It will no longer be applicable to new documents."
+                    title="Archive tag">
+                <uk-icon icon="archive" ratio="0.7"></uk-icon>
+                <span>Archive</span>
+            </button>
+        </div>
+    </td>
+</tr>

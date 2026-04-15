@@ -1,0 +1,12 @@
+<a href="/chat/{{ t.id }}"
+   hx-get="/chat/{{ t.id }}"
+   hx-target="#chat-drawer .chat-drawer__body"
+   hx-swap="innerHTML"
+   data-chat-action="open-thread"
+   data-thread-id="{{ t.id }}"
+   class="chat-thread-row">
+    <span id="thread-title-{{ t.id }}" class="chat-thread-row__title">{{ t.title }}</span>
+    <time class="chat-thread-row__time" datetime="{{ t.updated_at }}">
+        {{ t.updated_at.format("%b %-d") }}
+    </time>
+</a>

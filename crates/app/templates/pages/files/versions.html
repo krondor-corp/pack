@@ -1,0 +1,61 @@
+<div class="versions-layout p-6 space-y-6">
+    <header class="space-y-2">
+        <div class="flex items-baseline justify-between gap-3">
+            <h1 class="text-xl font-semibold">History</h1>
+            <a href="/files{{ path }}"
+               hx-get="/files{{ path }}"
+               hx-target="#main-content"
+               hx-push-url="true"
+               class="text-sm text-muted-foreground hover:underline">
+                ← Back to document
+            </a>
+        </div>
+        <p class="font-mono text-xs text-muted-foreground">{{ path }}</p>
+        <p class="text-sm text-muted-foreground">
+            One version per flush boundary. Restoring appends a new forward
+            version — history is never rewritten.
+        </p>
+    </header>
+
+    {% if entries.is_empty() %}
+    <div class="rounded border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
+        No versions yet. Versions are written ~2s after each burst of edits.
+    </div>
+    {% else %}
+    <ol class="space-y-2">
+        {% for v in entries %}
+        <li class="rounded border border-border p-3 flex items-baseline justify-between gap-4">
+            <div class="flex items-baseline gap-3">
+                <span class="inline-flex items-center rounded bg-muted px-2 py-0.5 text-xs font-mono">
+                    v{{ v.seq }}
+                </span>
+                <span class="text-sm">{{ v.author }}</span>
+                <span class="text-xs text-muted-foreground">{{ v.created_at }}</span>
+            </div>
+            <div class="flex items-baseline gap-3">
+                <span class="text-xs text-muted-foreground">
+                    {{ v.line_count }} lines
+                    {% if v.line_delta > 0 %}
+                    <span class="text-green-600">(+{{ v.line_delta }})</span>
+                    {% else if v.line_delta < 0 %}
+                    <span class="text-red-600">({{ v.line_delta }})</span>
+                    {% endif %}
+                </span>
+                <form method="post"
+                      action="/files/restore/{{ v.id }}"
+                      hx-post="/files/restore/{{ v.id }}"
+                      hx-target="#main-content"
+                      hx-push-url="true"
+                      class="inline">
+                    <button type="submit"
+                            class="rounded border border-border px-2 py-0.5 text-xs hover:bg-muted"
+                            title="Restore this version as a new forward version">
+                        Restore
+                    </button>
+                </form>
+            </div>
+        </li>
+        {% endfor %}
+    </ol>
+    {% endif %}
+</div>

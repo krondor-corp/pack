@@ -1,0 +1,47 @@
+<tr class="tags-row tags-row--editing" id="tag-row-{{ tag.id() }}">
+    <td colspan="4">
+        <form class="tags-form tags-form--inline"
+              hx-post="/settings/tags/{{ tag.id() }}"
+              hx-target="#tag-row-{{ tag.id() }}"
+              hx-swap="outerHTML">
+            <div class="tags-form__row">
+                <label class="tags-form__field tags-form__field--grow">
+                    <span class="tags-form__label">Name</span>
+                    <input name="name" type="text" required maxlength="64"
+                           value="{{ tag.name() }}"
+                           class="tags-form__input" />
+                </label>
+                <fieldset class="tags-form__field">
+                    <legend class="tags-form__label">Color</legend>
+                    <div class="tags-swatches">
+                        {% for c in color_choices %}
+                        <label class="tags-swatch" style="--swatch: {{ c.value }}">
+                            <input type="radio" name="color" value="{{ c.value }}"
+                                   {% if c.selected %}checked{% endif %} />
+                            <span class="tags-swatch__chip" aria-label="{{ c.value }}"></span>
+                        </label>
+                        {% endfor %}
+                    </div>
+                </fieldset>
+            </div>
+            <label class="tags-form__field">
+                <span class="tags-form__label">Description <span class="tags-form__hint">(optional)</span></span>
+                <input name="description" type="text" maxlength="200"
+                       value="{% match tag.description() %}{% when Some with (d) %}{{ d }}{% when None %}{% endmatch %}"
+                       class="tags-form__input" />
+            </label>
+            <div class="tags-form__actions">
+                <button type="button"
+                        class="uk-button uk-button-default uk-button-small"
+                        hx-get="/settings/tags/{{ tag.id() }}/row"
+                        hx-target="#tag-row-{{ tag.id() }}"
+                        hx-swap="outerHTML">
+                    Cancel
+                </button>
+                <button type="submit" class="uk-button uk-button-primary uk-button-small">
+                    Save
+                </button>
+            </div>
+        </form>
+    </td>
+</tr>

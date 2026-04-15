@@ -1,0 +1,300 @@
+use std::collections::HashMap;
+
+use pack_app::database::models::{User, UserPatch};
+use pack_app::database::Database;
+use pack_app::tasks::ChunkAndEmbedTask;
+use pack_app::tasks::Task;
+use pack_core::database::models::{FsNode, TagDefinition};
+use pack_core::database::types::FsPath;
+
+struct UserSeed {
+    email: &'static str,
+    name: &'static str,
+    is_admin: bool,
+}
+
+const USERS: &[UserSeed] = &[UserSeed {
+    email: "al@krondor.org",
+    name: "Al",
+    is_admin: true,
+}];
+
+struct TagSeed {
+    name: &'static str,
+    color: &'static str,
+    description: &'static str,
+}
+
+const TAGS: &[TagSeed] = &[
+    TagSeed {
+        name: "reading",
+        color: "#8b5cf6",
+        description: "Books, essays, long-form reading.",
+    },
+    TagSeed {
+        name: "coffee",
+        color: "#92400e",
+        description: "Brewing, dialling, cafés, beans.",
+    },
+    TagSeed {
+        name: "recipes",
+        color: "#f59e0b",
+        description: "Cooking, baking, brewing — anything with steps.",
+    },
+    TagSeed {
+        name: "rust",
+        color: "#f97316",
+        description: "Rust language, idioms, crates.",
+    },
+    TagSeed {
+        name: "architecture",
+        color: "#64748b",
+        description: "Systems shape — services, runtime, boundaries.",
+    },
+    TagSeed {
+        name: "postgres",
+        color: "#336791",
+        description: "PostgreSQL — internals, queries, operations.",
+    },
+    TagSeed {
+        name: "debugging",
+        color: "#dc2626",
+        description: "War stories, root-cause notes, incident post-mortems.",
+    },
+    TagSeed {
+        name: "ambient",
+        color: "#6366f1",
+        description: "Ambient and drone music — listening notes.",
+    },
+    TagSeed {
+        name: "philosophy",
+        color: "#14b8a6",
+        description: "Philosophy of language, mind, ethics.",
+    },
+    TagSeed {
+        name: "travel",
+        color: "#10b981",
+        description: "Trips, walks, places.",
+    },
+];
+
+struct DocSeed {
+    path: &'static str,
+    content: &'static str,
+    tags: &'static [&'static str],
+}
+
+/// Corpus of demo-quality markdown docs shipped with the seed.
+///
+/// Source markdown lives under `fixtures/seed/notes/**` at the repo root.
+/// Cross-references are encoded in the source as `{{REF:/path/to/doc.md}}`
+/// sentinels and substituted with `ref:doc:<uuid>` after first-pass writes.
+const CORPUS: &[DocSeed] = &[
+    DocSeed {
+        path: "/intro.md",
+        content: include_str!("../../../fixtures/seed/notes/intro.md"),
+        tags: &["reading"],
+    },
+    DocSeed {
+        path: "/reading-log-2026.md",
+        content: include_str!("../../../fixtures/seed/notes/reading-log-2026.md"),
+        tags: &["reading"],
+    },
+    DocSeed {
+        path: "/notes/coffee/v60-dial.md",
+        content: include_str!("../../../fixtures/seed/notes/notes/coffee/v60-dial.md"),
+        tags: &["coffee", "recipes"],
+    },
+    DocSeed {
+        path: "/notes/coffee/tea-switch.md",
+        content: include_str!("../../../fixtures/seed/notes/notes/coffee/tea-switch.md"),
+        tags: &["coffee"],
+    },
+    DocSeed {
+        path: "/recipes/bread/overnight-boule.md",
+        content: include_str!("../../../fixtures/seed/notes/recipes/bread/overnight-boule.md"),
+        tags: &["recipes"],
+    },
+    DocSeed {
+        path: "/notes/rust/async-cancellation.md",
+        content: include_str!("../../../fixtures/seed/notes/notes/rust/async-cancellation.md"),
+        tags: &["rust", "architecture"],
+    },
+    DocSeed {
+        path: "/notes/rust/service-traits.md",
+        content: include_str!("../../../fixtures/seed/notes/notes/rust/service-traits.md"),
+        tags: &["rust", "architecture"],
+    },
+    DocSeed {
+        path: "/notes/postgres/mvcc-notes.md",
+        content: include_str!("../../../fixtures/seed/notes/notes/postgres/mvcc-notes.md"),
+        tags: &["postgres", "debugging"],
+    },
+    DocSeed {
+        path: "/notes/postgres/tuning-recipes.md",
+        content: include_str!("../../../fixtures/seed/notes/notes/postgres/tuning-recipes.md"),
+        tags: &["postgres", "recipes"],
+    },
+    DocSeed {
+        path: "/debugging/war-stories/the-missing-index.md",
+        content: include_str!(
+            "../../../fixtures/seed/notes/debugging/war-stories/the-missing-index.md"
+        ),
+        tags: &["debugging", "postgres"],
+    },
+    DocSeed {
+        path: "/notes/ambient/listening-log.md",
+        content: include_str!("../../../fixtures/seed/notes/notes/ambient/listening-log.md"),
+        tags: &["ambient"],
+    },
+    DocSeed {
+        path: "/notes/ambient/eno-oblique-strategies.md",
+        content: include_str!(
+            "../../../fixtures/seed/notes/notes/ambient/eno-oblique-strategies.md"
+        ),
+        tags: &["ambient", "philosophy"],
+    },
+    DocSeed {
+        path: "/travel/japan/tokyo-coffee-2025.md",
+        content: include_str!("../../../fixtures/seed/notes/travel/japan/tokyo-coffee-2025.md"),
+        tags: &["travel", "coffee"],
+    },
+    DocSeed {
+        path: "/travel/portugal/lisbon-walks.md",
+        content: include_str!("../../../fixtures/seed/notes/travel/portugal/lisbon-walks.md"),
+        tags: &["travel"],
+    },
+    DocSeed {
+        path: "/philosophy/wittgenstein/language-games.md",
+        content: include_str!(
+            "../../../fixtures/seed/notes/philosophy/wittgenstein/language-games.md"
+        ),
+        tags: &["philosophy"],
+    },
+];
+
+#[tokio::main]
+async fn main() {
+    tracing_subscriber::fmt::init();
+
+    let database_url = std::env::var("DATABASE_URL").expect("DATABASE_URL must be set");
+
+    let db = Database::connect(&database_url)
+        .await
+        .expect("failed to connect to database");
+
+    db.migrate().await.expect("failed to run migrations");
+
+    if let Err(e) = run(&db).await {
+        tracing::error!("seeding failed: {e}");
+        std::process::exit(1);
+    }
+    tracing::info!("seeding complete");
+}
+
+async fn run(db: &Database) -> anyhow::Result<()> {
+    seed_users(db).await?;
+    seed_tags(db).await?;
+    seed_corpus(db).await?;
+    Ok(())
+}
+
+async fn seed_users(db: &Database) -> anyhow::Result<()> {
+    for seed in USERS {
+        let patch = UserPatch {
+            name: Some(seed.name.into()),
+            is_admin: Some(seed.is_admin),
+            ..Default::default()
+        };
+
+        match User::find_by_email(seed.email, db).await? {
+            Some(existing) => {
+                if existing.name() != seed.name || existing.is_admin() != seed.is_admin {
+                    tracing::info!(email = seed.email, "updating user");
+                    existing.patch(patch, db).await?;
+                } else {
+                    tracing::info!(email = seed.email, "user unchanged, skipping");
+                }
+            }
+            None => {
+                tracing::info!(email = seed.email, "creating user");
+                let user = User::create(seed.email, seed.name, db).await?;
+                user.patch(patch, db).await?;
+            }
+        }
+    }
+
+    Ok(())
+}
+
+async fn seed_tags(db: &Database) -> anyhow::Result<()> {
+    let existing: std::collections::HashSet<String> = TagDefinition::list(db)
+        .await?
+        .into_iter()
+        .map(|t| t.name().to_string())
+        .collect();
+
+    for tag in TAGS {
+        if existing.contains(tag.name) {
+            tracing::info!(tag = tag.name, "tag exists, skipping");
+            continue;
+        }
+        tracing::info!(tag = tag.name, "creating tag");
+        TagDefinition::create(tag.name, tag.color, Some(tag.description), db).await?;
+    }
+
+    Ok(())
+}
+
+async fn seed_corpus(db: &Database) -> anyhow::Result<()> {
+    // Pass 1 — write each doc with sentinels intact, collect path -> uuid map.
+    let mut ids: HashMap<&'static str, uuid::Uuid> = HashMap::new();
+    for doc in CORPUS {
+        let path =
+            FsPath::new(doc.path).map_err(|e| anyhow::anyhow!("bad path {}: {e}", doc.path))?;
+        let node = FsNode::write(db, &path, Some(doc.content)).await?;
+        ids.insert(doc.path, node.id());
+        tracing::info!(path = doc.path, id = %node.id(), "wrote doc (pass 1)");
+    }
+
+    // Pass 2 — substitute {{REF:/...}} sentinels with `ref:doc:<uuid>` and
+    // re-write any doc whose content actually changed.
+    for doc in CORPUS {
+        let resolved = substitute_refs(doc.content, &ids);
+        if resolved == doc.content {
+            continue;
+        }
+        let path =
+            FsPath::new(doc.path).map_err(|e| anyhow::anyhow!("bad path {}: {e}", doc.path))?;
+        FsNode::write(db, &path, Some(&resolved)).await?;
+        tracing::info!(path = doc.path, "rewrote doc with resolved refs (pass 2)");
+    }
+
+    // Pass 3 — tag assignment. Requires tag_definition rows from seed_tags.
+    for doc in CORPUS {
+        let id = ids[doc.path];
+        let tags: Vec<String> = doc.tags.iter().map(|s| (*s).to_string()).collect();
+        FsNode::set_tags(db, id, &tags).await?;
+    }
+
+    // Pass 4 — enqueue embedding. Push directly (bypassing the 30s debounce
+    // in `TaskProducer`, which would outlive this short-lived binary).
+    for doc in CORPUS {
+        let id = ids[doc.path];
+        ChunkAndEmbedTask::new(id).push(db).await?;
+        tracing::info!(path = doc.path, id = %id, "enqueued chunk_embed");
+    }
+
+    tracing::info!(count = CORPUS.len(), "corpus seeded");
+    Ok(())
+}
+
+fn substitute_refs(content: &str, ids: &HashMap<&'static str, uuid::Uuid>) -> String {
+    let mut out = content.to_string();
+    for (path, id) in ids {
+        let sentinel = format!("{{{{REF:{path}}}}}");
+        let replacement = format!("ref:doc:{id}");
+        out = out.replace(&sentinel, &replacement);
+    }
+    out
+}

@@ -1,0 +1,35 @@
+<div class="chat-view chat-view--index chat-swap-region">
+    <form action="/chat" method="post"
+          hx-post="/chat"
+          hx-target="closest .chat-view"
+          hx-swap="outerHTML"
+          class="chat-new-form">
+        <button type="submit" class="chat-new-btn" aria-label="New chat" title="New chat">
+            <uk-icon icon="plus" ratio="0.95"></uk-icon>
+        </button>
+    </form>
+
+    {% if threads.is_empty() %}
+    <div class="chat-welcome">
+        <p>No chats yet. Start a new conversation.</p>
+    </div>
+    {% else %}
+    <label class="chat-index__search">
+        <uk-icon class="chat-index__search-icon" icon="search" ratio="0.75"></uk-icon>
+        <input type="search"
+               class="chat-index__search-input"
+               placeholder="Filter chats…"
+               aria-label="Filter chats by title"
+               autocomplete="off"
+               data-chat-search>
+    </label>
+    <nav class="chat-thread-list" aria-label="Chats">
+        {% for t in threads %}
+        {% include "partials/chat/thread_row.html" %}
+        {% endfor %}
+    </nav>
+    <p class="chat-index__empty-filter" data-chat-search-empty hidden>
+        No chats match your filter.
+    </p>
+    {% endif %}
+</div>

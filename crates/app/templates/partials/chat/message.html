@@ -1,0 +1,39 @@
+<li class="chat-msg chat-msg--{{ m.role }}">
+    {% if m.role == "assistant" %}
+    <button type="button"
+            class="chat-msg__copy"
+            data-chat-action="copy-msg"
+            aria-label="Copy message"
+            title="Copy message">
+        <uk-icon class="chat-msg__copy-icon" icon="copy" ratio="0.75"></uk-icon>
+        <uk-icon class="chat-msg__copy-check" icon="check" ratio="0.75"></uk-icon>
+    </button>
+    {% endif %}
+    <div class="chat-msg__parts">
+        {% for p in m.parts %}
+        {% if p.kind == "text" %}
+        <div class="chat-msg__text" data-md="{{ p.text }}">{{ p.text|md|safe }}</div>
+        {% else if p.kind == "tool_use" %}
+        <details class="chat-msg__tool-use">
+            <summary>
+                <uk-icon icon="wrench" ratio="0.75"></uk-icon>
+                <code>{{ p.tool_name }}</code>
+            </summary>
+            <pre class="chat-msg__tool-input">{{ p.tool_input }}</pre>
+        </details>
+        {% else if p.kind == "tool_result" %}
+        <details class="chat-msg__tool-result{% if p.is_error %} chat-msg__tool-result--error{% endif %}">
+            <summary>
+                <uk-icon icon="{% if p.is_error %}alert-triangle{% else %}check{% endif %}" ratio="0.75"></uk-icon>
+                {% if p.is_error %}error{% else %}result{% endif %}
+            </summary>
+            <pre class="chat-msg__tool-output">{{ p.text }}</pre>
+        </details>
+        {% endif %}
+        {% endfor %}
+    </div>
+    <time class="chat-msg__time"
+          datetime="{{ m.created_at }}"
+          data-chat-time="{{ m.created_at }}"
+          title="{{ m.created_at }}">{{ m.created_at }}</time>
+</li>

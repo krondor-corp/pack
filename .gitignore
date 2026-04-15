@@ -1,0 +1,75 @@
+# See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
+
+# Dependencies
+node_modules
+.pnp
+.pnp.js
+
+.aider*
+
+# Local env files
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+.env.project
+.env.vault
+
+# Kamal secrets resolver (may hold resolved secrets during deploy)
+.kamal/secrets
+
+# Testing
+coverage
+
+# Turbo
+.turbo
+
+# Vercel
+.vercel
+
+# Build Outputs
+.next/
+out/
+build
+dist
+
+# Debug
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Misc
+.DS_Store
+*.pem
+
+# Claude Code
+.claude/settings.local.json
+.claude/scheduled_tasks.lock
+
+# Multi-agent coordination scratch
+.coord/
+
+# Playwright MCP cache
+.playwright-mcp/
+
+# Worktrees
+.worktrees/
+worktrees/
+
+# Dev server info
+.dev-server
+
+# TypeScript
+tsconfig.tsbuildinfo
+
+# Rust build artifacts
+target/
+
+# Session screenshots at repo root (intentionally not committed — use wiki/assets/ for real imagery)
+/*.png
+/*.jpg
+/*.jpeg
+
+# Empty leftover from jig template
+.jig/
