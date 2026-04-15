@@ -60,7 +60,7 @@ uuid = { version = "1.8", features = ["v4", "serde"] }
 time = { version = "0.3", features = ["serde", "formatting", "parsing"] }
 chrono = { version = "0.4", features = ["serde"] }
 serde_yaml = "0.9"
-rand = "0.9"
+rand = "0.10"
 base64 = "0.22"
 struct-patch = { version = "0.8", features = ["status"] }
 
