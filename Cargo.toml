@@ -54,7 +54,7 @@ askama_axum = "0.4"
 
 # Utilities
 sha2 = "0.10"
-thiserror = "1.0"
+thiserror = "2.0"
 url = { version = "2.5", features = ["serde"] }
 uuid = { version = "1.8", features = ["v4", "serde"] }
 time = { version = "0.3", features = ["serde", "formatting", "parsing"] }
