@@ -1,55 +1,50 @@
-# Rust App
+# Pack
 
-Axum web server with SQLite, HTMX, and background task processing.
+A personal knowledge base that reads, writes, and retrieves itself for agents.
 
-## Quick Start
+Pack stores Markdown documents in PostgreSQL, chunks and embeds them for retrieval, and exposes a chat UI plus an MCP tool surface so language models can read from — and write to — a user's notes with the same primitives used in the editor.
+
+Each user gets their own pack: files, tags, chunks, and chat threads are all scoped to the owner. Signup is Google OAuth; new accounts are gated behind admin approval before they can access the app.
+
+## Quick start
 
 ```bash
-cargo build
-make dev          # creates data/ dir and starts the server
+make db-setup           # create branch DB, run migrations, seed
+make dev                # run the server at http://localhost:9000
 ```
 
-## Architecture
+See `docs/getting-started.md` for prerequisites (Rust, Postgres, pgvector) and first-run walkthrough.
+
+## Stack
+
+Rust / Axum / Tokio · PostgreSQL + pgvector (via sqlx) · Apalis for background jobs · Askama server-rendered templates · HTMX on the client · Milkdown editor (Yjs CRDT) · rig-core for LLM + embeddings.
+
+## Layout
 
 ```
-crates/app/
-├── src/
-│   ├── main.rs           # Entry point: config, logging, service spawning
-│   ├── config.rs          # Environment-based configuration
-│   ├── state.rs           # AppState: shared state across services
-│   ├── runtime/           # Service trait + graceful shutdown
-│   ├── http/              # Axum HTTP server (Service impl)
-│   │   ├── auth/          # OAuth (Google) + session extractors
-│   │   │   └── google/    # Login + callback handlers
-│   │   ├── html/          # HTMX page handlers
-│   │   │   ├── widgets/   # Widget CRUD (views/ + actions/)
-│   │   │   └── admin/     # Admin dashboard (views/ + actions/)
-│   │   ├── sse/           # Server-sent events
-│   │   └── health/        # Health + version endpoints
-│   ├── database/          # SQLite pool, migrations, models
-│   │   ├── models/        # User, Widget (struct-patch for partial updates)
-│   │   └── types/         # DbUuid
-│   ├── tasks/             # Apalis background job processing (Service impl)
-│   │   └── widget/        # Widget-specific tasks
-│   └── events/            # EventBus (broadcast channel for SSE)
-├── migrations/            # SQLx migrations (app + apalis)
-├── templates/             # Askama HTML templates
-└── static/                # CSS, favicon
+crates/
+├── core/    # Domain: database, pg-fs, tags, embeddings, models. No HTTP.
+├── crdt/    # CRDT state for the collaborative editor.
+└── app/     # Axum server, HTMX handlers, Apalis worker, MCP endpoint.
 ```
-
-## Key Patterns
-
-- **`runtime::Service`** — implement `run(state, shutdown_rx)`, get `spawn()` for free. Each service owns its shutdown logic.
-- **Models** — private fields with getters. `struct-patch` generates `UserPatch`/`WidgetPatch` for partial updates via `model.patch(patch, db)`.
-- **Handlers** — one file per handler, each exports `handler`. Organized under `views/` and `actions/` directories.
-- **Events** — scoped (`User(Uuid)` or `Broadcast`), two-level serde tagging (`AppEvent::Widget(WidgetEvent)`). SSE filters by scope.
 
 ## Commands
 
 ```bash
-cargo build                    # Build
-cargo test                     # Test
-cargo clippy -- -D warnings    # Lint
-cargo fmt -- --check           # Format check
-cargo run --bin seed           # Seed the database
+cargo build                      # build
+cargo test                       # test (requires DB)
+cargo clippy -- -D warnings      # lint
+cargo fmt -- --check             # format
+make db-setup                    # create branch DB + migrate + seed
+make db-reset                    # drop & recreate
+make deploy                      # Kamal production deploy
 ```
+
+## Docs
+
+- [Getting started](docs/getting-started.md)
+- [Concepts](docs/concepts/) — pg-fs, chunking, tags/refs, chat+MCP, auth & ownership
+- [Architecture](docs/architecture/) — runtime, services, events
+- [Reference](docs/reference/) — HTTP routes, MCP tools, database models
+- [Patterns](docs/PATTERNS.md) — code conventions
+- [Deployment](docs/deployment/KAMAL.md) — production via Kamal

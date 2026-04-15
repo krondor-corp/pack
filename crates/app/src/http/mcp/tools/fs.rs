@@ -90,10 +90,10 @@ impl Tool for FsLsTool {
         })
     }
 
-    async fn call(&self, _user: &User, args: &Value, state: &AppState) -> Result<Value, ToolError> {
+    async fn call(&self, user: &User, args: &Value, state: &AppState) -> Result<Value, ToolError> {
         let path = parse_path(args)?;
         let opts = LsOptions { deep: false };
-        match FsNode::ls(&state.database, &path, &opts).await {
+        match FsNode::ls(&state.database, &path, &opts, user.id()).await {
             Ok(children) => {
                 let entries: Vec<Value> = children.iter().map(node_summary).collect();
                 Ok(text_content(json!({
@@ -132,9 +132,9 @@ impl Tool for FsCatTool {
         })
     }
 
-    async fn call(&self, _user: &User, args: &Value, state: &AppState) -> Result<Value, ToolError> {
+    async fn call(&self, user: &User, args: &Value, state: &AppState) -> Result<Value, ToolError> {
         let path = parse_path(args)?;
-        match FsNode::cat(&state.database, &path).await {
+        match FsNode::cat(&state.database, &path, user.id()).await {
             Ok(node) => {
                 let full = node.content().unwrap_or("");
                 let truncated = full.len() > MAX_CAT_BYTES;
@@ -183,9 +183,9 @@ impl Tool for FsStatTool {
         })
     }
 
-    async fn call(&self, _user: &User, args: &Value, state: &AppState) -> Result<Value, ToolError> {
+    async fn call(&self, user: &User, args: &Value, state: &AppState) -> Result<Value, ToolError> {
         let path = parse_path(args)?;
-        match FsNode::stat(&state.database, &path).await {
+        match FsNode::stat(&state.database, &path, user.id()).await {
             Ok(stat) => Ok(text_content(json!({
                 "path": stat.path.as_str(),
                 "kind": stat.node_type.as_str(),
@@ -228,7 +228,7 @@ impl Tool for FsFindByTagsTool {
         })
     }
 
-    async fn call(&self, _user: &User, args: &Value, state: &AppState) -> Result<Value, ToolError> {
+    async fn call(&self, user: &User, args: &Value, state: &AppState) -> Result<Value, ToolError> {
         let tags: Vec<String> = args
             .get("tags")
             .and_then(Value::as_array)
@@ -246,7 +246,7 @@ impl Tool for FsFindByTagsTool {
         }
 
         let borrowed: Vec<&str> = tags.iter().map(String::as_str).collect();
-        match FsNode::find_by_tags(&state.database, &borrowed).await {
+        match FsNode::find_by_tags(&state.database, &borrowed, user.id()).await {
             Ok(nodes) => {
                 let entries: Vec<Value> = nodes.iter().map(node_summary).collect();
                 Ok(text_content(json!({
@@ -318,7 +318,7 @@ impl Tool for FsWriteTool {
         })
     }
 
-    async fn call(&self, _user: &User, args: &Value, state: &AppState) -> Result<Value, ToolError> {
+    async fn call(&self, user: &User, args: &Value, state: &AppState) -> Result<Value, ToolError> {
         let path = parse_path(args)?;
         let content = args
             .get("content")
@@ -339,7 +339,7 @@ impl Tool for FsWriteTool {
             // Resolve to detect an existing document. Folders / virtual paths
             // can't be overwritten by `write` anyway — let `FsNode::write`
             // surface those errors so we don't duplicate its logic.
-            match FsNode::resolve(&state.database, &path).await {
+            match FsNode::resolve(&state.database, &path, user.id()).await {
                 Ok(res) if matches!(res.state, ResolveState::Document) => {
                     return Ok(error_content(format!(
                         "refusing to overwrite existing document at {path} — pass `overwrite: true` to replace"
@@ -355,13 +355,13 @@ impl Tool for FsWriteTool {
         } else {
             Some(content)
         };
-        let node = match FsNode::write(&state.database, &path, body).await {
+        let node = match FsNode::write(&state.database, &path, body, user.id()).await {
             Ok(n) => n,
             Err(e) => return Ok(map_fs_error(e)),
         };
 
         let final_node = if let Some(names) = tags {
-            match FsNode::set_tags(&state.database, node.id(), &names).await {
+            match FsNode::set_tags(&state.database, node.id(), &names, user.id()).await {
                 Ok(n) => n,
                 Err(e) => {
                     // Write succeeded; surface the tag failure but don't lose the path.
@@ -419,7 +419,7 @@ impl Tool for FsEditTool {
         })
     }
 
-    async fn call(&self, _user: &User, args: &Value, state: &AppState) -> Result<Value, ToolError> {
+    async fn call(&self, user: &User, args: &Value, state: &AppState) -> Result<Value, ToolError> {
         let path = parse_path(args)?;
         let old_str = args
             .get("old_str")
@@ -439,7 +439,7 @@ impl Tool for FsEditTool {
             ));
         }
 
-        let node = match FsNode::cat(&state.database, &path).await {
+        let node = match FsNode::cat(&state.database, &path, user.id()).await {
             Ok(n) => n,
             Err(e) => return Ok(map_fs_error(e)),
         };
@@ -486,7 +486,7 @@ impl Tool for FsEditTool {
         } else {
             Some(new_content.as_str())
         };
-        if let Err(e) = FsNode::write(&state.database, &path, body).await {
+        if let Err(e) = FsNode::write(&state.database, &path, body, user.id()).await {
             return Ok(map_fs_error(e));
         }
 
@@ -534,7 +534,7 @@ impl Tool for FsRmTool {
         })
     }
 
-    async fn call(&self, _user: &User, args: &Value, state: &AppState) -> Result<Value, ToolError> {
+    async fn call(&self, user: &User, args: &Value, state: &AppState) -> Result<Value, ToolError> {
         let path = parse_path(args)?;
         let recursive = match args.get("recursive") {
             None | Some(Value::Null) => false,
@@ -546,7 +546,7 @@ impl Tool for FsRmTool {
             }
         };
 
-        match FsNode::rm(&state.database, &path, &RmOptions { recursive }).await {
+        match FsNode::rm(&state.database, &path, &RmOptions { recursive }, user.id()).await {
             Ok(()) => Ok(text_content(json!({
                 "path": path.as_str(),
                 "removed": true,

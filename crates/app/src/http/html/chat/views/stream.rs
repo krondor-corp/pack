@@ -1,4 +1,4 @@
-//! Per-thread SSE stream. Three event names:
+//! Per-thread SSE stream. Four event names:
 //! - `chat-refresh` — rendered message-list fragment, emitted on
 //!   `MessageAppended` / `CompletionUpdated`. Client swaps the whole list.
 //! - `chat-text-delta` — `{completion_id, delta}` JSON, emitted on
@@ -6,6 +6,9 @@
 //!   keyed by `completion_id`.
 //! - `chat-thread-title` — OOB span updating the drawer row's title in
 //!   place when the `thread_title` worker lands a new label.
+//! - `chat-toast` — `{level, title, body}` JSON, emitted alongside
+//!   `chat-refresh` when a `CompletionUpdated` carries a terminal failure
+//!   (`failed` or `cancelled`). Client calls `window.toast()`.
 
 use std::convert::Infallible;
 
@@ -42,6 +45,11 @@ enum StreamItem {
         thread_id: Uuid,
         title: String,
     },
+    Toast {
+        level: &'static str,
+        title: String,
+        body: String,
+    },
 }
 
 pub async fn handler(
@@ -61,40 +69,9 @@ pub async fn handler(
         .take_until(async move {
             let _ = shutdown_rx.changed().await;
         })
-        .filter_map(move |msg| {
-            let database = database.clone();
-            async move {
-                let envelope = msg.ok()?;
-                match &envelope.scope {
-                    Scope::User(id) if *id != user_id => return None,
-                    Scope::User(_) | Scope::Broadcast => {}
-                }
-                let chat_event = match &envelope.event {
-                    AppEvent::Chat(ev) if ev.thread_id() == thread_id => ev.clone(),
-                    _ => return None,
-                };
-                let item = match chat_event {
-                    ChatEvent::TextDelta {
-                        completion_id,
-                        delta,
-                        ..
-                    } => StreamItem::Delta {
-                        completion_id,
-                        delta,
-                    },
-                    ChatEvent::ThreadTitleUpdated { title, .. } => {
-                        StreamItem::ThreadTitle { thread_id, title }
-                    }
-                    ChatEvent::MessageAppended { .. } | ChatEvent::CompletionUpdated { .. } => {
-                        StreamItem::Refresh {
-                            db: database,
-                            user_id,
-                            thread_id,
-                        }
-                    }
-                };
-                Some(item)
-            }
+        .flat_map(move |msg| {
+            let items = compute_items(msg, user_id, thread_id, database.clone());
+            futures::stream::iter(items.into_iter())
         });
 
     let stream = stream.then(|item| async move {
@@ -144,6 +121,15 @@ pub async fn handler(
                 };
                 Event::default().event("chat-refresh").data(html)
             }
+            StreamItem::Toast { level, title, body } => {
+                let payload = serde_json::json!({
+                    "level": level,
+                    "title": title,
+                    "body": body,
+                })
+                .to_string();
+                Event::default().event("chat-toast").data(payload)
+            }
         };
         Ok::<Event, Infallible>(event)
     });
@@ -153,4 +139,73 @@ pub async fn handler(
             .interval(std::time::Duration::from_secs(15))
             .text("ping"),
     )
+}
+
+fn compute_items(
+    msg: Result<crate::events::Envelope, tokio_stream::wrappers::errors::BroadcastStreamRecvError>,
+    user_id: Uuid,
+    thread_id: Uuid,
+    database: Database,
+) -> Vec<StreamItem> {
+    let envelope = match msg {
+        Ok(e) => e,
+        Err(_) => return Vec::new(),
+    };
+    match &envelope.scope {
+        Scope::User(id) if *id != user_id => return Vec::new(),
+        Scope::User(_) | Scope::Broadcast => {}
+    }
+    let chat_event = match &envelope.event {
+        AppEvent::Chat(ev) if ev.thread_id() == thread_id => ev.clone(),
+        _ => return Vec::new(),
+    };
+
+    match chat_event {
+        ChatEvent::TextDelta {
+            completion_id,
+            delta,
+            ..
+        } => vec![StreamItem::Delta {
+            completion_id,
+            delta,
+        }],
+        ChatEvent::ThreadTitleUpdated { title, .. } => {
+            vec![StreamItem::ThreadTitle { thread_id, title }]
+        }
+        ChatEvent::MessageAppended { .. } => vec![StreamItem::Refresh {
+            db: database,
+            user_id,
+            thread_id,
+        }],
+        ChatEvent::CompletionUpdated { status, .. } => {
+            let mut items = vec![StreamItem::Refresh {
+                db: database,
+                user_id,
+                thread_id,
+            }];
+            if let Some(toast) = failure_toast(&status) {
+                items.push(toast);
+            }
+            items
+        }
+    }
+}
+
+/// Map a terminal failure status to a user-facing toast. Non-failure
+/// statuses (`pending`, `running`, `succeeded`) return `None`.
+fn failure_toast(status: &str) -> Option<StreamItem> {
+    match status {
+        "failed" => Some(StreamItem::Toast {
+            level: "error",
+            title: "Chat completion failed".to_string(),
+            body: "The model run did not finish. Try again, or check server logs for details."
+                .to_string(),
+        }),
+        "cancelled" => Some(StreamItem::Toast {
+            level: "warn",
+            title: "Chat completion cancelled".to_string(),
+            body: "The model run was cancelled before it finished.".to_string(),
+        }),
+        _ => None,
+    }
 }

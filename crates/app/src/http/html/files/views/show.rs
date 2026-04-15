@@ -21,7 +21,7 @@ pub async fn handler(
         Err(_) => return Redirect::to("/files").into_response(),
     };
 
-    let resolved = match FsNode::resolve(&state.database, &fs_path).await {
+    let resolved = match FsNode::resolve(&state.database, &fs_path, user.id()).await {
         Ok(r) => r,
         Err(_) => return Redirect::to("/files").into_response(),
     };
@@ -35,7 +35,7 @@ pub async fn handler(
         file_path: Some(node.path().clone()),
         content: node.content().unwrap_or_default().to_string(),
         node_id: node.id(),
-        tree: tree::load(&state.database).await,
+        tree: tree::load(&state.database, user.id()).await,
         chunks: None,
         versions: None,
         backlinks: None,

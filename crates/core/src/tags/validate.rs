@@ -1,5 +1,7 @@
 use std::collections::HashSet;
 
+use uuid::Uuid;
+
 use super::{parse, ParseError, Tag};
 use crate::database::{models::TagDefinition, Database};
 
@@ -14,12 +16,16 @@ pub enum ValidateError {
     Db(#[from] sqlx::Error),
 }
 
-/// Validate a batch of raw tag strings.
+/// Validate a batch of raw tag strings against the user's tag registry.
 ///
 /// Steps: parse each string, dedup, then verify every name maps to an
-/// active (non-archived) row in `tag_definition`. Unknown tags are rejected
-/// — there is no auto-create.
-pub async fn validate(raw_tags: &[String], db: &Database) -> Result<Vec<Tag>, ValidateError> {
+/// active (non-archived) row in `tag_definition` owned by `user_id`.
+/// Unknown tags are rejected — there is no auto-create.
+pub async fn validate(
+    raw_tags: &[String],
+    user_id: Uuid,
+    db: &Database,
+) -> Result<Vec<Tag>, ValidateError> {
     let mut seen: HashSet<String> = HashSet::new();
     let mut parsed: Vec<Tag> = Vec::with_capacity(raw_tags.len());
 
@@ -35,7 +41,7 @@ pub async fn validate(raw_tags: &[String], db: &Database) -> Result<Vec<Tag>, Va
     }
 
     let names: Vec<&str> = parsed.iter().map(|t| t.as_str()).collect();
-    let known = TagDefinition::exists_batch(&names, db).await?;
+    let known = TagDefinition::exists_batch(&names, user_id, db).await?;
 
     for tag in &parsed {
         if !known.contains(tag.as_str()) {

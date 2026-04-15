@@ -14,6 +14,8 @@ pub struct User {
     name: String,
     is_admin: bool,
     #[patch(skip)]
+    approved_at: Option<DateTime<Utc>>,
+    #[patch(skip)]
     created_at: DateTime<Utc>,
     #[patch(skip)]
     updated_at: DateTime<Utc>,
@@ -25,8 +27,23 @@ pub struct UserListItem {
     email: String,
     name: String,
     is_admin: bool,
+    approved_at: Option<DateTime<Utc>>,
     created_at: DateTime<Utc>,
     updated_at: DateTime<Utc>,
+}
+
+impl From<User> for UserListItem {
+    fn from(u: User) -> Self {
+        UserListItem {
+            id: u.id,
+            email: u.email,
+            name: u.name,
+            is_admin: u.is_admin,
+            approved_at: u.approved_at,
+            created_at: u.created_at,
+            updated_at: u.updated_at,
+        }
+    }
 }
 
 impl UserListItem {
@@ -44,6 +61,14 @@ impl UserListItem {
 
     pub fn is_admin(&self) -> bool {
         self.is_admin
+    }
+
+    pub fn is_approved(&self) -> bool {
+        self.approved_at.is_some()
+    }
+
+    pub fn approved_at(&self) -> Option<&DateTime<Utc>> {
+        self.approved_at.as_ref()
     }
 
     pub fn created_at(&self) -> &DateTime<Utc> {
@@ -70,6 +95,14 @@ impl User {
 
     pub fn is_admin(&self) -> bool {
         self.is_admin
+    }
+
+    pub fn is_approved(&self) -> bool {
+        self.approved_at.is_some()
+    }
+
+    pub fn approved_at(&self) -> Option<&DateTime<Utc>> {
+        self.approved_at.as_ref()
     }
 
     pub fn created_at(&self) -> &DateTime<Utc> {
@@ -130,5 +163,33 @@ impl User {
             .fetch_one(&**db)
             .await?;
         Ok(row.0)
+    }
+
+    pub async fn list_pending(db: &Database) -> Result<Vec<UserListItem>, sqlx::Error> {
+        sqlx::query_as::<_, UserListItem>(
+            "SELECT * FROM users WHERE approved_at IS NULL ORDER BY created_at ASC",
+        )
+        .fetch_all(&**db)
+        .await
+    }
+
+    pub async fn approve(id: Uuid, db: &Database) -> Result<Option<Self>, sqlx::Error> {
+        sqlx::query_as::<_, User>(
+            "UPDATE users SET approved_at = NOW(), updated_at = NOW() \
+             WHERE id = $1 RETURNING *",
+        )
+        .bind(id)
+        .fetch_optional(&**db)
+        .await
+    }
+
+    pub async fn unapprove(id: Uuid, db: &Database) -> Result<Option<Self>, sqlx::Error> {
+        sqlx::query_as::<_, User>(
+            "UPDATE users SET approved_at = NULL, updated_at = NOW() \
+             WHERE id = $1 RETURNING *",
+        )
+        .bind(id)
+        .fetch_optional(&**db)
+        .await
     }
 }

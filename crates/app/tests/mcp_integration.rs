@@ -77,8 +77,13 @@ async fn spawn_app() -> (SocketAddr, String) {
 }
 
 async fn seed_fs(db: &Database) {
+    let user_id = User::find_by_email(TEST_EMAIL, db)
+        .await
+        .expect("find test user")
+        .expect("test user exists")
+        .id();
     let path = FsPath::new(TEST_FS_DOC).expect("valid path");
-    FsNode::write(db, &path, Some(TEST_FS_CONTENT))
+    FsNode::write(db, &path, Some(TEST_FS_CONTENT), user_id)
         .await
         .expect("seed fs_node");
 }
@@ -640,8 +645,18 @@ async fn search_documents_invalid_match_returns_32602() {
 /// The `list_tags` tests operate over the whole `tag_definition` table and
 /// tolerate extra rows left by other tests.
 async fn seed_tag(db: &Database, name: &str, color: &str, desc: Option<&str>) {
-    if TagDefinition::find(name, db).await.ok().flatten().is_none() {
-        TagDefinition::create(name, color, desc, db)
+    let user_id = User::find_by_email(TEST_EMAIL, db)
+        .await
+        .expect("find test user")
+        .expect("test user exists")
+        .id();
+    if TagDefinition::find(name, user_id, db)
+        .await
+        .ok()
+        .flatten()
+        .is_none()
+    {
+        TagDefinition::create(name, color, desc, user_id, db)
             .await
             .expect("seed tag");
     }
@@ -691,12 +706,17 @@ async fn list_tags_excludes_archived_by_default() {
 
     let db = seeded_db().await;
     seed_tag(&db, "mcp-itest-archived", "#222222", None).await;
-    let tag = TagDefinition::find("mcp-itest-archived", &db)
+    let user_id = User::find_by_email(TEST_EMAIL, &db)
+        .await
+        .expect("find test user")
+        .expect("test user exists")
+        .id();
+    let tag = TagDefinition::find("mcp-itest-archived", user_id, &db)
         .await
         .expect("find")
         .expect("seeded");
     if !tag.is_archived() {
-        TagDefinition::archive(tag.id(), &db)
+        TagDefinition::archive(tag.id(), user_id, &db)
             .await
             .expect("archive");
     }

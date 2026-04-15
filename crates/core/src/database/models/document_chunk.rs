@@ -61,6 +61,37 @@ pub async fn sweep_archived(db: &Database, cutoff: DateTime<Utc>) -> Result<u64,
     Ok(result.rows_affected())
 }
 
+/// Hard-delete archived generations per fs_node beyond the most-recent
+/// `keep` of them. An archive generation is the set of chunks sharing a
+/// single `archived_at` timestamp — i.e. the output of one chunker re-embed
+/// pass. Aggressive editing can pile up many generations between hourly
+/// sweeps; this bounds the per-node archive depth regardless of age.
+///
+/// Only applies to chunks with a live `fs_node_id`. Orphans (fs_node deleted)
+/// are handled by [`sweep_orphaned`], which bounds them by age instead.
+///
+/// Returns the number of rows removed.
+pub async fn prune_fs_node_history(db: &Database, keep: i64) -> Result<u64, sqlx::Error> {
+    let result = sqlx::query(
+        "DELETE FROM document_chunk \
+         WHERE id IN ( \
+             SELECT id FROM ( \
+                 SELECT id, DENSE_RANK() OVER ( \
+                     PARTITION BY fs_node_id \
+                     ORDER BY archived_at DESC \
+                 ) AS rnk \
+                 FROM document_chunk \
+                 WHERE archived_at IS NOT NULL AND fs_node_id IS NOT NULL \
+             ) ranked \
+             WHERE rnk > $1 \
+         )",
+    )
+    .bind(keep)
+    .execute(&**db)
+    .await?;
+    Ok(result.rows_affected())
+}
+
 /// Hard-delete orphaned chunks (`fs_node_id IS NULL`) older than `cutoff`.
 ///
 /// Orphans are created when the source fs_node is deleted — the FK switches

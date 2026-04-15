@@ -22,7 +22,7 @@ pub struct MkdirResponse {
 }
 
 pub async fn handler(
-    RequireUser(_user): RequireUser,
+    RequireUser(user): RequireUser,
     State(state): State<AppState>,
     Json(body): Json<MkdirBody>,
 ) -> impl IntoResponse {
@@ -41,7 +41,7 @@ pub async fn handler(
         }
     };
 
-    match FsNode::mkdir(&state.database, &fs_path).await {
+    match FsNode::mkdir(&state.database, &fs_path, user.id()).await {
         Ok(_) => (
             StatusCode::OK,
             Json(MkdirResponse {

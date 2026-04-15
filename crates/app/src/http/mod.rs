@@ -31,8 +31,8 @@ pub fn build_router(state: AppState) -> Router {
         .allow_origin(Any);
 
     /* SSE is nested separately so the request-timeout layer below doesn't
-       apply to it — SSE streams stay open as long as the client is connected,
-       and are wound down via the shutdown_rx Extension in sse::events. */
+    apply to it — SSE streams stay open as long as the client is connected,
+    and are wound down via the shutdown_rx Extension in sse::events. */
     let timeout = ServiceBuilder::new()
         .layer(HandleErrorLayer::new(|err: BoxError| async move {
             if err.is::<tower::timeout::error::Elapsed>() {
@@ -69,8 +69,8 @@ impl runtime::Service for HttpServer {
     async fn run(state: Self::State, mut shutdown_rx: watch::Receiver<()>) {
         let addr = state.listen_address;
         /* SSE handlers need to watch shutdown_rx so their streams end on
-           signal — without this, every open /_events connection pins axum's
-           graceful_shutdown until the 30s force-exit timeout. */
+        signal — without this, every open /_events connection pins axum's
+        graceful_shutdown until the 30s force-exit timeout. */
         let app = build_router(state).layer(Extension(shutdown_rx.clone()));
 
         tracing::info!("listening on {addr}");

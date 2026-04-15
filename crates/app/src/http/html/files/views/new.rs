@@ -18,7 +18,7 @@ pub async fn handler(
         file_path: None,
         content: String::new(),
         node_id: Uuid::nil(),
-        tree: tree::load(&state.database).await,
+        tree: tree::load(&state.database, user.id()).await,
         chunks: None,
         versions: None,
         backlinks: None,

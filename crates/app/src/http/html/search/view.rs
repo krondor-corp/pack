@@ -65,7 +65,7 @@ pub async fn handler(
         .collect();
     let selected_set: HashSet<&str> = selected_tags.iter().map(|s| s.as_str()).collect();
 
-    let all_tags = TagDefinition::list(&state.database)
+    let all_tags = TagDefinition::list(user.id(), &state.database)
         .await
         .unwrap_or_default();
     let tag_options: Vec<TagOption> = all_tags
@@ -91,13 +91,13 @@ pub async fn handler(
     let tag_param = selected_tags.join(",");
 
     let (hits, error) = if has_query {
-        match search_documents(&state.database, &state.ai, &query, Some(50)).await {
+        match search_documents(&state.database, &state.ai, &query, Some(50), user.id()).await {
             Ok(raw) => {
                 let filtered = if selected_tags.is_empty() {
                     raw
                 } else {
                     let slugs: Vec<&str> = selected_tags.iter().map(|s| s.as_str()).collect();
-                    match FsNode::find_by_tags(&state.database, &slugs).await {
+                    match FsNode::find_by_tags(&state.database, &slugs, user.id()).await {
                         Ok(nodes) => {
                             let ids: HashSet<Uuid> = nodes.iter().map(|n| n.id()).collect();
                             raw.into_iter()

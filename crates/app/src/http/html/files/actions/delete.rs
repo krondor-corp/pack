@@ -7,7 +7,7 @@ use crate::http::auth::RequireUser;
 use crate::state::AppState;
 
 pub async fn handler(
-    RequireUser(_user): RequireUser,
+    RequireUser(user): RequireUser,
     State(state): State<AppState>,
     Path(path): Path<String>,
 ) -> impl IntoResponse {
@@ -16,14 +16,14 @@ pub async fn handler(
         Err(_) => return Redirect::to("/files"),
     };
 
-    if let Ok(resolved) = FsNode::resolve(&state.database, &fs_path).await {
+    if let Ok(resolved) = FsNode::resolve(&state.database, &fs_path, user.id()).await {
         match resolved.state {
             ResolveState::Folder | ResolveState::Virtual => {
                 let opts = RmOptions { recursive: true };
-                let _ = FsNode::rm(&state.database, &fs_path, &opts).await;
+                let _ = FsNode::rm(&state.database, &fs_path, &opts, user.id()).await;
             }
             _ => {
-                let _ = FsNode::rm(&state.database, &fs_path, &Default::default()).await;
+                let _ = FsNode::rm(&state.database, &fs_path, &Default::default(), user.id()).await;
             }
         }
     }

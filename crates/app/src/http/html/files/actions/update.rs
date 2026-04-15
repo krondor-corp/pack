@@ -14,7 +14,7 @@ pub struct FileForm {
 }
 
 pub async fn handler(
-    RequireUser(_user): RequireUser,
+    RequireUser(user): RequireUser,
     State(state): State<AppState>,
     Path(path): Path<String>,
     Form(form): Form<FileForm>,
@@ -29,6 +29,6 @@ pub async fn handler(
     } else {
         Some(form.content.as_str())
     };
-    let _ = FsNode::write(&state.database, &fs_path, content).await;
+    let _ = FsNode::write(&state.database, &fs_path, content, user.id()).await;
     Redirect::to(&format!("/files/{path}"))
 }

@@ -22,7 +22,7 @@ pub struct MvResponse {
 }
 
 pub async fn handler(
-    RequireUser(_user): RequireUser,
+    RequireUser(user): RequireUser,
     State(state): State<AppState>,
     Path(path): Path<String>,
     Json(body): Json<MvBody>,
@@ -41,7 +41,7 @@ pub async fn handler(
         return ok_response(src.as_str().to_string());
     }
 
-    match FsNode::mv(&state.database, &src, &dst).await {
+    match FsNode::mv(&state.database, &src, &dst, user.id()).await {
         Ok(node) => ok_response(node.path().as_str().to_string()),
         Err(e) => (
             StatusCode::BAD_REQUEST,

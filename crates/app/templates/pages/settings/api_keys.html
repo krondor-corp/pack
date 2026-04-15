@@ -1,0 +1,155 @@
+{% extends "layouts/settings.html" %}
+
+{% block subnav %}
+<div class="settings-nav__section">
+    <span class="settings-nav__heading">Settings</span>
+    <a href="/settings" hx-get="/settings" hx-target="#main-content" hx-push-url="true"
+       class="settings-nav__link">
+        <uk-icon icon="settings" ratio="0.75"></uk-icon>
+        General
+    </a>
+    <a href="/settings/tags" hx-get="/settings/tags" hx-target="#main-content" hx-push-url="true"
+       class="settings-nav__link">
+        <uk-icon icon="tag" ratio="0.75"></uk-icon>
+        Tags
+    </a>
+    <a href="/settings/api-keys" hx-get="/settings/api-keys" hx-target="#main-content" hx-push-url="true"
+       class="settings-nav__link settings-nav__link--active">
+        <uk-icon icon="key" ratio="0.75"></uk-icon>
+        API keys
+    </a>
+    <a href="/settings/jobs" hx-get="/settings/jobs" hx-target="#main-content" hx-push-url="true"
+       class="settings-nav__link">
+        <uk-icon icon="activity" ratio="0.75"></uk-icon>
+        Jobs
+    </a>
+</div>
+{% endblock %}
+
+{% block settings_content %}
+<h1 class="text-2xl font-light mb-2">API keys</h1>
+<p class="text-muted-foreground text-sm mb-6">
+    Bearer tokens for external MCP clients (Claude Desktop, <code>mcp-remote</code>, scripts) to call
+    <code>POST /mcp</code>. The raw token is shown <strong>once</strong> at creation — store it somewhere safe.
+</p>
+
+{% match error %}
+{% when Some with (msg) %}
+<div class="tags-error" role="alert">{{ msg }}</div>
+{% when None %}
+{% endmatch %}
+
+{% match new_token %}
+{% when Some with (t) %}
+<section class="tags-card" style="border-left: 3px solid var(--uk-primary, #3b82f6);">
+    <h3 class="tags-card__title">New key: {{ t.name }}</h3>
+    <p class="text-muted-foreground text-xs mb-3">
+        Copy this token now — it will not be shown again.
+    </p>
+    <div style="display:flex;gap:0.5rem;align-items:stretch;">
+        <input id="new-key-token"
+               type="text"
+               readonly
+               value="{{ t.raw }}"
+               style="flex:1;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:0.85rem;padding:0.5rem 0.75rem;border:1px solid var(--uk-border, #ccc);border-radius:4px;background:var(--uk-bg-muted, #f8f8f8);" />
+        <button type="button" id="new-key-copy" class="uk-button uk-button-default uk-button-small">
+            Copy
+        </button>
+    </div>
+</section>
+<script>
+    (function() {
+        const input = document.getElementById('new-key-token');
+        const btn = document.getElementById('new-key-copy');
+        if (!input || !btn) return;
+        btn.addEventListener('click', async () => {
+            try {
+                await navigator.clipboard.writeText(input.value);
+                btn.textContent = 'Copied';
+                setTimeout(() => { btn.textContent = 'Copy'; }, 1500);
+            } catch (e) {
+                input.select();
+                document.execCommand('copy');
+                btn.textContent = 'Copied';
+                setTimeout(() => { btn.textContent = 'Copy'; }, 1500);
+            }
+        });
+    })();
+</script>
+{% when None %}
+{% endmatch %}
+
+<section class="tags-card">
+    <h3 class="tags-card__title">Create key</h3>
+    <form class="tags-form"
+          hx-post="/settings/api-keys"
+          hx-target="#main-content"
+          hx-swap="innerHTML"
+          hx-on::after-request="if(event.detail.successful) this.reset()">
+        <div class="tags-form__row">
+            <label class="tags-form__field tags-form__field--grow">
+                <span class="tags-form__label">Name</span>
+                <input name="name" type="text" required maxlength="64"
+                       placeholder="e.g. claude-desktop"
+                       class="tags-form__input" />
+            </label>
+        </div>
+        <div class="tags-form__actions">
+            <button type="submit" class="uk-button uk-button-primary uk-button-small">
+                Create key
+            </button>
+        </div>
+    </form>
+</section>
+
+<section class="tags-card">
+    <header class="tags-card__header">
+        <h3 class="tags-card__title">Active ({{ keys.len() }})</h3>
+    </header>
+    {% if keys.is_empty() %}
+    <p class="tags-empty">No keys yet. Create one above.</p>
+    {% else %}
+    <table class="tags-table">
+        <thead>
+            <tr>
+                <th class="tags-table__col-name">Name</th>
+                <th>Prefix</th>
+                <th class="tags-table__col-date">Created</th>
+                <th class="tags-table__col-date">Last used</th>
+                <th class="tags-table__col-actions">Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for k in keys %}
+            <tr class="tags-row">
+                <td>{{ k.name() }}</td>
+                <td><code>{{ k.prefix() }}…</code></td>
+                <td class="tags-row__desc">{{ k.created_at().format("%Y-%m-%d") }}</td>
+                <td class="tags-row__desc">
+                    {% match k.last_used_at() %}
+                    {% when Some with (ts) %}{{ ts.format("%Y-%m-%d %H:%M") }}
+                    {% when None %}<span class="tags-row__dash">—</span>
+                    {% endmatch %}
+                </td>
+                <td>
+                    <div class="tags-row__actions">
+                        <form method="post"
+                              action="/settings/api-keys/{{ k.id() }}/revoke"
+                              hx-post="/settings/api-keys/{{ k.id() }}/revoke"
+                              hx-target="#main-content"
+                              hx-swap="innerHTML"
+                              hx-confirm="Revoke this key? Clients using it will stop working.">
+                            <button type="submit" class="tag-action" title="Revoke key">
+                                <uk-icon icon="trash-2" ratio="0.7"></uk-icon>
+                                <span>Revoke</span>
+                            </button>
+                        </form>
+                    </div>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% endif %}
+</section>
+{% endblock %}

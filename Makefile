@@ -52,6 +52,21 @@ dev: db-setup db-reset-workers ## Run the dev server with hot reload and vault s
 db-reset-workers: ## Clear stale apalis worker state (pre-boot safety sweep)
 	@$(DB_SCRIPT) reset-workers
 
+# -- Deploy targets --
+
+.PHONY: deploy
+deploy: ## Deploy the web app to production via Kamal
+	@./bin/kamal app production deploy
+
+.PHONY: deploy-setup
+deploy-setup: ## First-time bootstrap: install Kamal infra + boot the Postgres accessory
+	@./bin/kamal app production setup
+	@./bin/kamal app production accessory boot postgres
+
+.PHONY: deploy-logs
+deploy-logs: ## Tail the production app logs
+	@./bin/kamal app production app logs -f
+
 # -- Database targets (delegate to bin/db.sh) --
 
 .PHONY: db-setup

@@ -5,6 +5,7 @@ mod files;
 mod index;
 mod login;
 mod palette;
+mod pending_approval;
 mod refs;
 mod search;
 mod settings;
@@ -21,6 +22,7 @@ pub fn router(state: AppState) -> Router<AppState> {
     Router::new()
         .route("/", get(index::handler))
         .route("/login", get(login::handler))
+        .route("/pending-approval", get(pending_approval::handler))
         .route("/static/*path", get(static_files::handler))
         .nest("/chat", chat::router())
         .nest("/files", files::router())

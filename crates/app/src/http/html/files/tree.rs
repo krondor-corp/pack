@@ -3,6 +3,7 @@ use std::collections::BTreeMap;
 use pack_core::database::models::{FsNode, LsOptions};
 use pack_core::database::types::FsPath;
 use pack_core::database::Database;
+use uuid::Uuid;
 
 pub struct TreeEntry {
     pub path: FsPath,
@@ -11,8 +12,8 @@ pub struct TreeEntry {
     pub is_folder: bool,
 }
 
-pub async fn load(db: &Database) -> Vec<TreeEntry> {
-    let nodes = FsNode::ls(db, &FsPath::root(), &LsOptions { deep: true })
+pub async fn load(db: &Database, user_id: Uuid) -> Vec<TreeEntry> {
+    let nodes = FsNode::ls(db, &FsPath::root(), &LsOptions { deep: true }, user_id)
         .await
         .unwrap_or_default();
 

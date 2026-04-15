@@ -9,13 +9,14 @@ The virtual filesystem. One row per document or folder.
 | Column | Type | Notes |
 |---|---|---|
 | `id` | uuid | primary key |
-| `path` | text | unique, includes leading `/` |
+| `user_id` | uuid | FK to `users.id`; ON DELETE CASCADE |
+| `path` | text | includes leading `/`; unique per `(user_id, path)` |
 | `type` | text | `document` or `folder` |
 | `content` | text | null for folders |
 | `tags` | text[] | normalized lowercase slugs; GIN-indexed |
 | `created_at`, `updated_at` | timestamptz | |
 
-See [pg-fs](../concepts/pg-fs.md).
+See [pg-fs](../concepts/pg-fs.md) and [authentication and ownership](../concepts/authentication-and-ownership.md).
 
 ## `document_chunk`
 
@@ -64,14 +65,44 @@ The chat persistence layer.
 
 Threads show up in `/chat`. Tool calls render inline under the assistant turn that made them.
 
-## `user`
+## `users`
 
-| Column | Type |
-|---|---|
-| `id` | uuid |
-| `email` | text unique |
-| `name` | text |
-| `is_admin` | bool |
-| `created_at` | timestamptz |
+| Column | Type | Notes |
+|---|---|---|
+| `id` | uuid | |
+| `email` | text | unique |
+| `name` | text | |
+| `is_admin` | bool | |
+| `approved_at` | timestamptz | null = pending approval; non-null = may access the app |
+| `created_at`, `updated_at` | timestamptz | |
 
-OAuth-provisioned on first login.
+OAuth-provisioned on first login. Non-admin accounts start with `approved_at = NULL` and are gated out of the app by `RequireUser` until an admin approves them. Admins bypass the gate.
+
+## `tag_definition`
+
+Per-user tag ontology — name, color, description metadata for the tags that appear in `fs_node.tags[]`.
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | uuid | |
+| `user_id` | uuid | FK to `users.id`; ON DELETE CASCADE |
+| `name` | text | unique per `(user_id, name)` when `archived_at IS NULL` |
+| `color` | text | |
+| `description` | text | nullable |
+| `archived_at` | timestamptz | soft-delete; hard deletes are not permitted |
+| `created_at`, `updated_at` | timestamptz | |
+
+## `api_keys`
+
+Bearer tokens for MCP clients that can't carry session cookies (Claude Desktop, Cursor, etc.).
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | uuid | |
+| `user_id` | uuid | FK to `users.id`; ON DELETE CASCADE |
+| `name` | text | user-supplied label |
+| `token_hash` | bytea | SHA-256 of the raw token; raw token shown once at mint |
+| `prefix` | text | short display prefix (`pk_...`) |
+| `created_at`, `last_used_at`, `revoked_at` | timestamptz | `revoked_at IS NOT NULL` tombstones the key |
+
+Managed from `/settings/api-keys`. See [authentication and ownership](../concepts/authentication-and-ownership.md).

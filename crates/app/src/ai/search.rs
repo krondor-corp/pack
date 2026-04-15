@@ -31,16 +31,17 @@ pub struct SearchHit {
     pub score: f32,
 }
 
-/// Run a vector-similarity search against live chunks.
+/// Run a vector-similarity search against live chunks in the user's pack.
 ///
 /// Returns up to `limit` hits (capped at `MAX_LIMIT`) ordered by cosine
 /// similarity. An empty query string returns `Ok(vec![])` without touching
-/// the DB or the embedder.
+/// the DB or the embedder. Results are scoped by `fs_node.user_id`.
 pub async fn search_documents(
     db: &Database,
     ai: &Ai,
     query: &str,
     limit: Option<u32>,
+    user_id: Uuid,
 ) -> Result<Vec<SearchHit>, SearchError> {
     let trimmed = query.trim();
     if trimmed.is_empty() {
@@ -63,11 +64,13 @@ pub async fn search_documents(
          FROM document_chunk dc \
          JOIN fs_node fs ON fs.id = dc.fs_node_id \
          WHERE dc.archived_at IS NULL \
+           AND fs.user_id = $3 \
          ORDER BY dc.embedding <=> $1 \
          LIMIT $2",
     )
     .bind(embedding)
     .bind(limit)
+    .bind(user_id)
     .fetch_all(&**db)
     .await?;
 

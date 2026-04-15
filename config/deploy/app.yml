@@ -21,6 +21,8 @@ builder:
   dockerfile: Dockerfile
   context: "."
   arch: amd64
+  cache:
+    type: registry
 
 proxy:
   ssl: true
@@ -31,10 +33,30 @@ proxy:
 
 env:
   clear:
-    DATABASE_URL: <%= ENV['DATABASE_URL'] %>
     LISTEN_ADDRESS: 0.0.0.0:3000
     HOST_NAME: https://<%= ENV['HOST_NAME'] %>
     LOG_LEVEL: info
+    DATABASE_URL: postgres://postgres:password@pack-rust-postgres:5432/db
   secret:
+    - ANTHROPIC_API_KEY
+    - VOYAGE_API_KEY
     - GOOGLE_O_AUTH_CLIENT_ID
     - GOOGLE_O_AUTH_CLIENT_SECRET
+
+# Co-located Postgres with pgvector. Pack's startup migrations run
+# `CREATE EXTENSION IF NOT EXISTS vector;` so the extension installs
+# on first boot. DB is bound to 127.0.0.1 on the host and only reachable
+# from the kamal docker network, so the password is just a shared literal —
+# no secret management needed.
+accessories:
+  postgres:
+    image: pgvector/pgvector:pg17
+    host: <%= ENV['SERVER_IP'].strip %>
+    port: "127.0.0.1:5432:5432"
+    env:
+      clear:
+        POSTGRES_USER: postgres
+        POSTGRES_DB: db
+        POSTGRES_PASSWORD: password
+    directories:
+      - data:/var/lib/postgresql/data

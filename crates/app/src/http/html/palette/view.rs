@@ -71,7 +71,15 @@ pub async fn handler(
     let needle = query.to_lowercase();
 
     let documents = if matches!(prefix, None | Some('/')) {
-        match search_documents(&state.database, &state.ai, query, Some(DOC_LIMIT as u32)).await {
+        match search_documents(
+            &state.database,
+            &state.ai,
+            query,
+            Some(DOC_LIMIT as u32),
+            user.id(),
+        )
+        .await
+        {
             Ok(hits) => hits
                 .into_iter()
                 .take(DOC_LIMIT)
@@ -89,7 +97,7 @@ pub async fn handler(
     };
 
     let tags = if matches!(prefix, None | Some('#')) {
-        TagDefinition::list(&state.database)
+        TagDefinition::list(user.id(), &state.database)
             .await
             .unwrap_or_default()
             .into_iter()

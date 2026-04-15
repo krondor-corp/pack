@@ -1,0 +1,68 @@
+<tr id="user-row-{{ user.id() }}" class="admin-row">
+    <td class="font-medium">{{ user.email() }}</td>
+    <td>{{ user.name() }}</td>
+    <td class="admin-row__cell">
+        {% if user.is_approved() %}
+            <span class="admin-state admin-state--on" title="Approved">
+                <uk-icon icon="circle-check" ratio="0.8"></uk-icon>
+            </span>
+            {% if user.id().to_string() != current_user_id %}
+            <button type="button"
+                    class="admin-action"
+                    hx-post="/_admin/users/{{ user.id() }}/unapprove"
+                    hx-target="#user-row-{{ user.id() }}"
+                    hx-swap="outerHTML"
+                    hx-confirm="Revoke approval for {{ user.email() }}?"
+                    title="Unapprove">
+                <uk-icon icon="circle-x" ratio="0.8"></uk-icon>
+            </button>
+            {% endif %}
+        {% else %}
+            <span class="admin-state admin-state--off" title="Pending approval">
+                <uk-icon icon="clock" ratio="0.8"></uk-icon>
+            </span>
+            <button type="button"
+                    class="admin-action admin-action--primary"
+                    hx-post="/_admin/users/{{ user.id() }}/approve"
+                    hx-target="#user-row-{{ user.id() }}"
+                    hx-swap="outerHTML"
+                    title="Approve">
+                <uk-icon icon="circle-check" ratio="0.8"></uk-icon>
+            </button>
+        {% endif %}
+    </td>
+    <td class="admin-row__cell">
+        {% if user.is_admin() %}
+            <span class="admin-state admin-state--on" title="Admin">
+                <uk-icon icon="shield-check" ratio="0.8"></uk-icon>
+            </span>
+            {% if user.id().to_string() != current_user_id %}
+            <button type="button"
+                    class="admin-action"
+                    hx-post="/_admin/users/{{ user.id() }}/demote"
+                    hx-target="#user-row-{{ user.id() }}"
+                    hx-swap="outerHTML"
+                    hx-confirm="Demote {{ user.email() }} from admin?"
+                    title="Demote">
+                <uk-icon icon="shield-off" ratio="0.8"></uk-icon>
+            </button>
+            {% endif %}
+        {% else %}
+            <span class="admin-state admin-state--muted" title="User">
+                <uk-icon icon="user" ratio="0.8"></uk-icon>
+            </span>
+            {% if user.id().to_string() != current_user_id %}
+            <button type="button"
+                    class="admin-action"
+                    hx-post="/_admin/users/{{ user.id() }}/promote"
+                    hx-target="#user-row-{{ user.id() }}"
+                    hx-swap="outerHTML"
+                    hx-confirm="Promote {{ user.email() }} to admin?"
+                    title="Promote">
+                <uk-icon icon="shield" ratio="0.8"></uk-icon>
+            </button>
+            {% endif %}
+        {% endif %}
+    </td>
+    <td class="text-sm text-muted-foreground">{{ user.created_at().format("%Y-%m-%d") }}</td>
+</tr>

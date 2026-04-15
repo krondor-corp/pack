@@ -2,7 +2,7 @@ mod google;
 mod logout;
 
 use axum::async_trait;
-use axum::extract::FromRequestParts;
+use axum::extract::{FromRequestParts, OriginalUri};
 use axum::http::request::Parts;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Redirect};
@@ -11,7 +11,7 @@ use axum::Router;
 use jsonwebtoken::{decode, DecodingKey, Validation};
 use serde::{Deserialize, Serialize};
 
-use crate::database::models::User;
+use crate::database::models::{ApiKey, User};
 use crate::database::Database;
 use crate::state::AppState;
 
@@ -61,8 +61,9 @@ impl FromRequestParts<crate::state::AppState> for RequireUser {
         state: &crate::state::AppState,
     ) -> Result<Self, Self::Rejection> {
         match resolve_user(parts, &state.database, &state.service_secret).await {
-            Some(user) => Ok(RequireUser(user)),
-            None => Err(Redirect::to("/auth/google/login").into_response()),
+            Some(user) if user.is_approved() || user.is_admin() => Ok(RequireUser(user)),
+            Some(_) => Err(pending_approval_response(parts)),
+            None => Err(unauthorized_response(parts)),
         }
     }
 }
@@ -78,27 +79,87 @@ impl FromRequestParts<crate::state::AppState> for RequireAdmin {
         match resolve_user(parts, &state.database, &state.service_secret).await {
             Some(user) if user.is_admin() => Ok(RequireAdmin(user)),
             Some(_) => Err(StatusCode::FORBIDDEN.into_response()),
-            None => Err(Redirect::to("/auth/google/login").into_response()),
+            None => Err(unauthorized_response(parts)),
         }
     }
 }
 
-/// Decode the session JWT, then look up the user in the database.
+/// True when the request targets the `/mcp` router. We read `OriginalUri`
+/// because axum's `nest("/mcp", ...)` strips the prefix from `parts.uri`
+/// before the extractor runs, so `parts.uri.path()` is `/` inside the
+/// handler — always falling through to the browser branch.
+fn is_mcp_request(parts: &Parts) -> bool {
+    parts
+        .extensions
+        .get::<OriginalUri>()
+        .map(|u| u.0.path())
+        .unwrap_or_else(|| parts.uri.path())
+        .starts_with("/mcp")
+}
+
+/// API clients hitting `/mcp` get a 401 + WWW-Authenticate. Browser flows on
+/// every other route get the redirect (preserving session-based UX).
+fn unauthorized_response(parts: &Parts) -> axum::response::Response {
+    if is_mcp_request(parts) {
+        (
+            StatusCode::UNAUTHORIZED,
+            [("WWW-Authenticate", r#"Bearer realm="pack""#)],
+        )
+            .into_response()
+    } else {
+        Redirect::to("/auth/google/login").into_response()
+    }
+}
+
+/// Signed-in but not yet approved. `/mcp` sees a 403 with a JSON error body
+/// so agents can surface it; everything else redirects to the public
+/// `/pending-approval` page.
+fn pending_approval_response(parts: &Parts) -> axum::response::Response {
+    if is_mcp_request(parts) {
+        (
+            StatusCode::FORBIDDEN,
+            [("content-type", "application/json")],
+            r#"{"error":"account_pending_approval","contact":"al@krondor.org"}"#,
+        )
+            .into_response()
+    } else {
+        Redirect::to("/pending-approval").into_response()
+    }
+}
+
+/// Decode the session JWT or fall back to an `Authorization: Bearer <api_key>`
+/// header, then look up the user in the database.
 async fn resolve_user(parts: &Parts, db: &Database, secret: &str) -> Option<User> {
-    let claims = extract_claims(parts, secret);
-    if claims.is_none() {
-        tracing::debug!("no valid session claims found");
-        return None;
+    if let Some(claims) = extract_claims(parts, secret) {
+        let user = User::find_by_email(&claims.email, db).await.ok().flatten();
+        if user.is_none() {
+            tracing::warn!(
+                email = claims.email,
+                "session valid but user not found in DB"
+            );
+        }
+        return user;
     }
-    let claims = claims.unwrap();
-    let user = User::find_by_email(&claims.email, db).await.ok().flatten();
-    if user.is_none() {
-        tracing::warn!(
-            email = claims.email,
-            "session valid but user not found in DB"
-        );
+
+    if let Some(token) = extract_bearer(parts) {
+        return ApiKey::verify(db, &token).await.ok().flatten();
     }
-    user
+
+    tracing::debug!("no session cookie and no bearer token");
+    None
+}
+
+fn extract_bearer(parts: &Parts) -> Option<String> {
+    let header = parts.headers.get("authorization")?.to_str().ok()?;
+    let token = header
+        .strip_prefix("Bearer ")
+        .or_else(|| header.strip_prefix("bearer "))?;
+    let trimmed = token.trim();
+    if trimmed.is_empty() {
+        None
+    } else {
+        Some(trimmed.to_string())
+    }
 }
 
 fn extract_claims(parts: &Parts, secret: &str) -> Option<Claims> {

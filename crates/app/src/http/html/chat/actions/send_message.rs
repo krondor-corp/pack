@@ -77,9 +77,5 @@ fn toast_error_response(title: &str, body: &str) -> Response {
         "toast": { "level": "error", "title": title, "body": body }
     })
     .to_string();
-    (
-        StatusCode::NO_CONTENT,
-        [("HX-Trigger", payload.as_str())],
-    )
-        .into_response()
+    (StatusCode::NO_CONTENT, [("HX-Trigger", payload.as_str())]).into_response()
 }

@@ -14,8 +14,25 @@ use crate::state::AppState;
 struct AdminDashboardTemplate {
     users: Vec<UserListItem>,
     user_count: i64,
+    pending_count: usize,
     file_count: i64,
     current_user_id: String,
+}
+
+#[derive(Template)]
+#[template(path = "partials/admin/user_row.html")]
+pub(crate) struct UserRowTemplate<'a> {
+    pub user: &'a UserListItem,
+    pub current_user_id: &'a str,
+}
+
+pub(crate) fn render_user_row(user: &UserListItem, current_user_id: &str) -> String {
+    UserRowTemplate {
+        user,
+        current_user_id,
+    }
+    .render()
+    .unwrap_or_default()
 }
 
 pub async fn handler(
@@ -24,15 +41,14 @@ pub async fn handler(
     request: axum::http::Request<axum::body::Body>,
 ) -> impl IntoResponse {
     let users = User::list(&state.database).await.unwrap_or_default();
+    let pending_count = users.iter().filter(|u| !u.is_approved()).count();
     let user_count = User::count(&state.database).await.unwrap_or(0);
-    let file_count = FsNode::dump(&state.database)
-        .await
-        .map(|nodes| nodes.len() as i64)
-        .unwrap_or(0);
+    let file_count = FsNode::count_all(&state.database).await.unwrap_or(0);
 
     let tmpl = AdminDashboardTemplate {
         users,
         user_count,
+        pending_count,
         file_count,
         current_user_id: user.id().to_string(),
     };

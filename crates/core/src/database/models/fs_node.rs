@@ -62,10 +62,12 @@ impl std::str::FromStr for FsNodeType {
     }
 }
 
-/// A filesystem node — either a document or folder.
+/// A filesystem node — either a document or folder. Owned by a user; every
+/// read/write is scoped to `user_id`.
 #[derive(Debug, Clone, Serialize, sqlx::FromRow)]
 pub struct FsNode {
     id: Uuid,
+    user_id: Uuid,
     path: FsPath,
     #[sqlx(rename = "type")]
     node_type: String,
@@ -80,6 +82,10 @@ pub struct FsNode {
 impl FsNode {
     pub fn id(&self) -> Uuid {
         self.id
+    }
+
+    pub fn user_id(&self) -> Uuid {
+        self.user_id
     }
 
     pub fn path(&self) -> &FsPath {
@@ -124,9 +130,15 @@ impl FsNode {
     }
 
     /// Construct a virtual folder entry for `ls` results.
-    fn virtual_folder(path: FsPath, created_at: DateTime<Utc>, updated_at: DateTime<Utc>) -> Self {
+    fn virtual_folder(
+        user_id: Uuid,
+        path: FsPath,
+        created_at: DateTime<Utc>,
+        updated_at: DateTime<Utc>,
+    ) -> Self {
         Self {
             id: Uuid::nil(),
+            user_id,
             path,
             node_type: "folder".to_string(),
             content: None,
@@ -138,14 +150,25 @@ impl FsNode {
 }
 
 // --- Operations ---
+//
+// Every path-based method takes a `user_id: Uuid` — all state is scoped to
+// the calling user's pack. Cross-user access by path or by id returns
+// `NotFound` to hide existence (see T-064).
 
 impl FsNode {
-    /// Resolve the state of a path: Document, Folder, Virtual, or Nothing.
-    pub async fn resolve(db: &Database, path: &FsPath) -> Result<ResolveResult, FsError> {
-        let row = sqlx::query_as::<_, FsNode>("SELECT * FROM fs_node WHERE path = $1")
-            .bind(path)
-            .fetch_optional(&**db)
-            .await?;
+    /// Resolve the state of a path within a user's pack.
+    pub async fn resolve(
+        db: &Database,
+        path: &FsPath,
+        user_id: Uuid,
+    ) -> Result<ResolveResult, FsError> {
+        let row = sqlx::query_as::<_, FsNode>(
+            "SELECT * FROM fs_node WHERE user_id = $1 AND path = $2",
+        )
+        .bind(user_id)
+        .bind(path)
+        .fetch_optional(&**db)
+        .await?;
 
         if let Some(node) = row {
             let state = match node.node_type() {
@@ -158,12 +181,13 @@ impl FsNode {
             });
         }
 
-        // No exact row — check if descendants exist (virtual folder)
-        let has_children: bool =
-            sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM fs_node WHERE path LIKE $1)")
-                .bind(format!("{path}/%"))
-                .fetch_one(&**db)
-                .await?;
+        let has_children: bool = sqlx::query_scalar(
+            "SELECT EXISTS(SELECT 1 FROM fs_node WHERE user_id = $1 AND path LIKE $2)",
+        )
+        .bind(user_id)
+        .bind(format!("{path}/%"))
+        .fetch_one(&**db)
+        .await?;
 
         if has_children {
             return Ok(ResolveResult {
@@ -178,12 +202,12 @@ impl FsNode {
         })
     }
 
-    /// Write (upsert) a document. No parent sentinels are created — parent
-    /// paths are derived as virtual folders by `ls`.
+    /// Write (upsert) a document in the user's pack.
     pub async fn write(
         db: &Database,
         path: &FsPath,
         content: Option<&str>,
+        user_id: Uuid,
     ) -> Result<FsNode, FsError> {
         if path.as_str() == "/" {
             return Err(FsError::InvalidPath("cannot write to root".into()));
@@ -191,11 +215,10 @@ impl FsNode {
 
         let mut tx = db.begin().await?;
 
-        let resolved = Self::resolve_with(&mut *tx, path).await?;
+        let resolved = Self::resolve_with(&mut *tx, path, user_id).await?;
 
         let node = match resolved.state {
             ResolveState::Document => {
-                // Exists — update content
                 sqlx::query_as::<_, FsNode>(
                     "UPDATE fs_node SET content = $1 WHERE id = $2 RETURNING *",
                 )
@@ -211,12 +234,13 @@ impl FsNode {
                 return Err(FsError::NotADocument(format!("{path} is a virtual folder")));
             }
             ResolveState::Nothing => {
-                // New document — insert with savepoint for conflict safety
                 savepoint(&mut tx, "write_doc").await?;
 
                 let insert = sqlx::query_as::<_, FsNode>(
-                    "INSERT INTO fs_node (path, type, content) VALUES ($1, 'document', $2) RETURNING *",
+                    "INSERT INTO fs_node (user_id, path, type, content) \
+                     VALUES ($1, $2, 'document', $3) RETURNING *",
                 )
+                .bind(user_id)
                 .bind(path)
                 .bind(content)
                 .fetch_one(&mut *tx)
@@ -230,8 +254,7 @@ impl FsNode {
                     Err(_) => {
                         rollback_to(&mut tx, "write_doc").await?;
 
-                        // Race: someone else wrote here — re-resolve
-                        let recheck = Self::resolve_with(&mut *tx, path).await?;
+                        let recheck = Self::resolve_with(&mut *tx, path, user_id).await?;
                         match recheck.state {
                             ResolveState::Document => {
                                 sqlx::query_as::<_, FsNode>(
@@ -258,12 +281,35 @@ impl FsNode {
         Ok(node)
     }
 
-    /// Read a document at the given path.
-    pub async fn cat(db: &Database, path: &FsPath) -> Result<FsNode, FsError> {
-        let node = sqlx::query_as::<_, FsNode>("SELECT * FROM fs_node WHERE path = $1")
-            .bind(path)
-            .fetch_optional(&**db)
-            .await?;
+    /// Write (upsert) a document by node id. Used by the CRDT persist loop
+    /// where the owner has already been verified at room-load time. Returns
+    /// `NotFound` if the id does not exist.
+    pub async fn write_by_id(
+        db: &Database,
+        id: Uuid,
+        content: Option<&str>,
+    ) -> Result<FsNode, FsError> {
+        let node = sqlx::query_as::<_, FsNode>(
+            "UPDATE fs_node SET content = $1 \
+             WHERE id = $2 AND type = 'document' RETURNING *",
+        )
+        .bind(content)
+        .bind(id)
+        .fetch_optional(&**db)
+        .await?;
+
+        node.ok_or_else(|| FsError::NotFound(format!("node {id} not found")))
+    }
+
+    /// Read a document at the given path, scoped to the user's pack.
+    pub async fn cat(db: &Database, path: &FsPath, user_id: Uuid) -> Result<FsNode, FsError> {
+        let node = sqlx::query_as::<_, FsNode>(
+            "SELECT * FROM fs_node WHERE user_id = $1 AND path = $2",
+        )
+        .bind(user_id)
+        .bind(path)
+        .fetch_optional(&**db)
+        .await?;
 
         match node {
             Some(n) if n.is_document() => Ok(n),
@@ -272,7 +318,10 @@ impl FsNode {
         }
     }
 
-    /// Read a document by its UUID.
+    /// Read a document by UUID. **Unscoped** — the returned node carries its
+    /// owner in `user_id()`; callers at the HTTP boundary must compare and
+    /// return `NotFound` on mismatch. Background tasks (chunk_embed) and the
+    /// sync persist loop use this as-is.
     pub async fn cat_by_id(db: &Database, id: Uuid) -> Result<FsNode, FsError> {
         let node = sqlx::query_as::<_, FsNode>("SELECT * FROM fs_node WHERE id = $1")
             .bind(id)
@@ -291,8 +340,9 @@ impl FsNode {
         db: &Database,
         path: &FsPath,
         opts: &LsOptions,
+        user_id: Uuid,
     ) -> Result<Vec<FsNode>, FsError> {
-        let res = Self::resolve(db, path).await?;
+        let res = Self::resolve(db, path, user_id).await?;
         match res.state {
             ResolveState::Folder | ResolveState::Virtual => {}
             ResolveState::Document => return Err(FsError::NotAFolder(path.to_string())),
@@ -309,22 +359,21 @@ impl FsNode {
             format!("{path}/")
         };
 
-        // Fetch all descendants
-        let all =
-            sqlx::query_as::<_, FsNode>("SELECT * FROM fs_node WHERE path LIKE $1 ORDER BY path")
-                .bind(format!("{prefix}%"))
-                .fetch_all(&**db)
-                .await?;
+        let all = sqlx::query_as::<_, FsNode>(
+            "SELECT * FROM fs_node WHERE user_id = $1 AND path LIKE $2 ORDER BY path",
+        )
+        .bind(user_id)
+        .bind(format!("{prefix}%"))
+        .fetch_all(&**db)
+        .await?;
 
         if opts.deep {
             return Ok(all);
         }
 
-        // Shallow: derive direct children + virtual folders
         let prefix_len = prefix.len();
         let mut direct: HashMap<String, FsNode> = HashMap::new();
         let mut seen: HashSet<String> = HashSet::new();
-        // Track earliest/latest timestamps per virtual segment
         let mut virtual_times: HashMap<String, (DateTime<Utc>, DateTime<Utc>)> = HashMap::new();
 
         for node in &all {
@@ -335,25 +384,20 @@ impl FsNode {
             };
 
             if !rel.contains('/') {
-                // Direct child — real row
                 direct.insert(segment.to_string(), node.clone());
                 seen.insert(segment.to_string());
-            } else {
-                // Deeper descendant — track for virtual folder derivation
-                if seen.insert(segment.to_string()) && !direct.contains_key(segment) {
-                    virtual_times.insert(
-                        segment.to_string(),
-                        (*node.created_at(), *node.updated_at()),
-                    );
-                } else if !direct.contains_key(segment) {
-                    // Update timestamps: earliest created_at, latest updated_at
-                    if let Some(times) = virtual_times.get_mut(segment) {
-                        if node.created_at() < &times.0 {
-                            times.0 = *node.created_at();
-                        }
-                        if node.updated_at() > &times.1 {
-                            times.1 = *node.updated_at();
-                        }
+            } else if seen.insert(segment.to_string()) && !direct.contains_key(segment) {
+                virtual_times.insert(
+                    segment.to_string(),
+                    (*node.created_at(), *node.updated_at()),
+                );
+            } else if !direct.contains_key(segment) {
+                if let Some(times) = virtual_times.get_mut(segment) {
+                    if node.created_at() < &times.0 {
+                        times.0 = *node.created_at();
+                    }
+                    if node.updated_at() > &times.1 {
+                        times.1 = *node.updated_at();
                     }
                 }
             }
@@ -363,10 +407,9 @@ impl FsNode {
 
         for (segment, (created, updated)) in virtual_times {
             let vpath = FsPath::new(&format!("{prefix}{segment}")).expect("derived path is valid");
-            result.push(FsNode::virtual_folder(vpath, created, updated));
+            result.push(FsNode::virtual_folder(user_id, vpath, created, updated));
         }
 
-        // Folders first, then by path
         result.sort_by(|a, b| {
             b.is_folder()
                 .cmp(&a.is_folder())
@@ -376,20 +419,20 @@ impl FsNode {
         Ok(result)
     }
 
-    /// Create a folder sentinel. Only creates the target — parents stay virtual.
-    pub async fn mkdir(db: &Database, path: &FsPath) -> Result<FsNode, FsError> {
+    /// Create a folder sentinel in the user's pack.
+    pub async fn mkdir(db: &Database, path: &FsPath, user_id: Uuid) -> Result<FsNode, FsError> {
         if path.as_str() == "/" {
             return Err(FsError::InvalidPath("cannot mkdir root".into()));
         }
 
         let mut tx = db.begin().await?;
 
-        // Try insert with savepoint
         savepoint(&mut tx, "mkdir_create").await?;
 
         let insert = sqlx::query_as::<_, FsNode>(
-            "INSERT INTO fs_node (path, type) VALUES ($1, 'folder') RETURNING *",
+            "INSERT INTO fs_node (user_id, path, type) VALUES ($1, $2, 'folder') RETURNING *",
         )
+        .bind(user_id)
         .bind(path)
         .fetch_one(&mut *tx)
         .await;
@@ -402,20 +445,18 @@ impl FsNode {
             Err(_) => {
                 rollback_to(&mut tx, "mkdir_create").await?;
 
-                // Resolve to understand why
-                let resolved = Self::resolve_with(&mut *tx, path).await?;
+                let resolved = Self::resolve_with(&mut *tx, path, user_id).await?;
                 match resolved.state {
-                    ResolveState::Folder => {
-                        // Idempotent — already a sentinel
-                        resolved.node.unwrap()
-                    }
+                    ResolveState::Folder => resolved.node.unwrap(),
                     ResolveState::Virtual => {
-                        // Promote virtual → sentinel
                         savepoint(&mut tx, "mkdir_promote").await?;
 
                         let promoted = sqlx::query_as::<_, FsNode>(
-                            "INSERT INTO fs_node (path, type) VALUES ($1, 'folder') ON CONFLICT (path) DO NOTHING RETURNING *",
+                            "INSERT INTO fs_node (user_id, path, type) \
+                             VALUES ($1, $2, 'folder') \
+                             ON CONFLICT (user_id, path) DO NOTHING RETURNING *",
                         )
+                        .bind(user_id)
                         .bind(path)
                         .fetch_optional(&mut *tx)
                         .await;
@@ -427,11 +468,13 @@ impl FsNode {
                             }
                             _ => {
                                 rollback_to(&mut tx, "mkdir_promote").await?;
-                                // onConflict hit — fetch existing
-                                sqlx::query_as::<_, FsNode>("SELECT * FROM fs_node WHERE path = $1")
-                                    .bind(path)
-                                    .fetch_one(&mut *tx)
-                                    .await?
+                                sqlx::query_as::<_, FsNode>(
+                                    "SELECT * FROM fs_node WHERE user_id = $1 AND path = $2",
+                                )
+                                .bind(user_id)
+                                .bind(path)
+                                .fetch_one(&mut *tx)
+                                .await?
                             }
                         }
                     }
@@ -452,13 +495,18 @@ impl FsNode {
         Ok(node)
     }
 
-    /// Remove a node (and optionally its descendants).
-    pub async fn rm(db: &Database, path: &FsPath, opts: &RmOptions) -> Result<(), FsError> {
+    /// Remove a node (and optionally its descendants) within the user's pack.
+    pub async fn rm(
+        db: &Database,
+        path: &FsPath,
+        opts: &RmOptions,
+        user_id: Uuid,
+    ) -> Result<(), FsError> {
         if path.as_str() == "/" {
             return Err(FsError::InvalidPath("cannot remove root".into()));
         }
 
-        let res = Self::resolve(db, path).await?;
+        let res = Self::resolve(db, path, user_id).await?;
 
         match res.state {
             ResolveState::Nothing => return Err(FsError::NotFound(path.to_string())),
@@ -466,13 +514,16 @@ impl FsNode {
                 let mut tx = db.begin().await?;
                 sqlx::query(
                     "UPDATE document_chunk SET archived_at = NOW() \
-                     WHERE fs_node_id = (SELECT id FROM fs_node WHERE path = $1) \
-                       AND archived_at IS NULL",
+                     WHERE fs_node_id = ( \
+                         SELECT id FROM fs_node WHERE user_id = $1 AND path = $2 \
+                     ) AND archived_at IS NULL",
                 )
+                .bind(user_id)
                 .bind(path)
                 .execute(&mut *tx)
                 .await?;
-                sqlx::query("DELETE FROM fs_node WHERE path = $1")
+                sqlx::query("DELETE FROM fs_node WHERE user_id = $1 AND path = $2")
+                    .bind(user_id)
                     .bind(path)
                     .execute(&mut *tx)
                     .await?;
@@ -483,8 +534,9 @@ impl FsNode {
 
                 if !opts.recursive {
                     let has_children: bool = sqlx::query_scalar(
-                        "SELECT EXISTS(SELECT 1 FROM fs_node WHERE path LIKE $1)",
+                        "SELECT EXISTS(SELECT 1 FROM fs_node WHERE user_id = $1 AND path LIKE $2)",
                     )
+                    .bind(user_id)
                     .bind(&prefix)
                     .fetch_one(&**db)
                     .await?;
@@ -498,18 +550,24 @@ impl FsNode {
                 sqlx::query(
                     "UPDATE document_chunk SET archived_at = NOW() \
                      WHERE fs_node_id IN ( \
-                         SELECT id FROM fs_node WHERE path = $1 OR path LIKE $2 \
+                         SELECT id FROM fs_node \
+                         WHERE user_id = $1 AND (path = $2 OR path LIKE $3) \
                      ) AND archived_at IS NULL",
                 )
+                .bind(user_id)
                 .bind(path)
                 .bind(&prefix)
                 .execute(&mut *tx)
                 .await?;
-                sqlx::query("DELETE FROM fs_node WHERE path = $1 OR path LIKE $2")
-                    .bind(path)
-                    .bind(&prefix)
-                    .execute(&mut *tx)
-                    .await?;
+                sqlx::query(
+                    "DELETE FROM fs_node \
+                     WHERE user_id = $1 AND (path = $2 OR path LIKE $3)",
+                )
+                .bind(user_id)
+                .bind(path)
+                .bind(&prefix)
+                .execute(&mut *tx)
+                .await?;
                 tx.commit().await?;
             }
         }
@@ -517,8 +575,13 @@ impl FsNode {
         Ok(())
     }
 
-    /// Move/rename a node (and all descendants for folders).
-    pub async fn mv(db: &Database, src: &FsPath, dst: &FsPath) -> Result<FsNode, FsError> {
+    /// Move/rename a node (and all descendants for folders) within a pack.
+    pub async fn mv(
+        db: &Database,
+        src: &FsPath,
+        dst: &FsPath,
+        user_id: Uuid,
+    ) -> Result<FsNode, FsError> {
         if src.as_str() == "/" || dst.as_str() == "/" {
             return Err(FsError::InvalidPath("cannot move root".into()));
         }
@@ -531,12 +594,12 @@ impl FsNode {
 
         let mut tx = db.begin().await?;
 
-        let src_res = Self::resolve_with(&mut *tx, src).await?;
+        let src_res = Self::resolve_with(&mut *tx, src, user_id).await?;
         if src_res.state == ResolveState::Nothing {
             return Err(FsError::NotFound(src.to_string()));
         }
 
-        let dst_res = Self::resolve_with(&mut *tx, dst).await?;
+        let dst_res = Self::resolve_with(&mut *tx, dst, user_id).await?;
         if dst_res.state != ResolveState::Nothing {
             return Err(FsError::AlreadyExists(dst.to_string()));
         }
@@ -544,37 +607,43 @@ impl FsNode {
         let src_prefix = format!("{src}/");
         let src_len = src.len() as i32;
 
-        // Move the node itself
-        sqlx::query("UPDATE fs_node SET path = $1, updated_at = NOW() WHERE path = $2")
-            .bind(dst)
-            .bind(src)
-            .execute(&mut *tx)
-            .await?;
-
-        // Move all descendants
         sqlx::query(
-            "UPDATE fs_node SET path = $1 || substr(path, $2 + 1), updated_at = NOW() WHERE path LIKE $3",
+            "UPDATE fs_node SET path = $1, updated_at = NOW() \
+             WHERE user_id = $2 AND path = $3",
+        )
+        .bind(dst)
+        .bind(user_id)
+        .bind(src)
+        .execute(&mut *tx)
+        .await?;
+
+        sqlx::query(
+            "UPDATE fs_node SET path = $1 || substr(path, $2 + 1), updated_at = NOW() \
+             WHERE user_id = $3 AND path LIKE $4",
         )
         .bind(dst)
         .bind(src_len)
+        .bind(user_id)
         .bind(format!("{src_prefix}%"))
         .execute(&mut *tx)
-        .await
-        ?;
+        .await?;
 
-        let node = sqlx::query_as::<_, FsNode>("SELECT * FROM fs_node WHERE path = $1")
-            .bind(dst)
-            .fetch_one(&mut *tx)
-            .await?;
+        let node = sqlx::query_as::<_, FsNode>(
+            "SELECT * FROM fs_node WHERE user_id = $1 AND path = $2",
+        )
+        .bind(user_id)
+        .bind(dst)
+        .fetch_one(&mut *tx)
+        .await?;
 
         tx.commit().await?;
 
         Ok(node)
     }
 
-    /// Get metadata for a path.
-    pub async fn stat(db: &Database, path: &FsPath) -> Result<FsStat, FsError> {
-        let resolved = Self::resolve(db, path).await?;
+    /// Get metadata for a path within a pack.
+    pub async fn stat(db: &Database, path: &FsPath, user_id: Uuid) -> Result<FsStat, FsError> {
+        let resolved = Self::resolve(db, path, user_id).await?;
 
         match resolved.state {
             ResolveState::Document | ResolveState::Folder => {
@@ -588,11 +657,12 @@ impl FsNode {
                 })
             }
             ResolveState::Virtual => {
-                // Derive timestamps from earliest child
                 let prefix = format!("{path}/%");
                 let row: Option<(DateTime<Utc>, DateTime<Utc>)> = sqlx::query_as(
-                    "SELECT MIN(created_at), MAX(updated_at) FROM fs_node WHERE path LIKE $1",
+                    "SELECT MIN(created_at), MAX(updated_at) FROM fs_node \
+                     WHERE user_id = $1 AND path LIKE $2",
                 )
+                .bind(user_id)
                 .bind(&prefix)
                 .fetch_optional(&**db)
                 .await?;
@@ -610,64 +680,85 @@ impl FsNode {
         }
     }
 
-    /// Export all nodes.
+    /// Export all nodes across every user's pack. Admin-only usage.
     pub async fn dump(db: &Database) -> Result<Vec<FsNode>, FsError> {
         Ok(
-            sqlx::query_as::<_, FsNode>("SELECT * FROM fs_node ORDER BY path")
+            sqlx::query_as::<_, FsNode>("SELECT * FROM fs_node ORDER BY user_id, path")
                 .fetch_all(&**db)
                 .await?,
         )
     }
 
-    /// Replace the tag set on a node. Every tag is validated against
-    /// `tag_definition` — unknown names are rejected. Duplicates in the
-    /// input are collapsed.
-    pub async fn set_tags(db: &Database, id: Uuid, raw_tags: &[String]) -> Result<FsNode, FsError> {
-        let validated = tags::validate(raw_tags, db).await?;
+    /// Total count of nodes across every user's pack. Admin-only usage.
+    pub async fn count_all(db: &Database) -> Result<i64, FsError> {
+        Ok(sqlx::query_scalar("SELECT COUNT(*) FROM fs_node")
+            .fetch_one(&**db)
+            .await?)
+    }
+
+    /// Replace the tag set on a node. Tag names are validated against the
+    /// user's `tag_definition` rows — unknown names are rejected. Duplicates
+    /// are collapsed. The node must belong to `user_id` or the call returns
+    /// `NotFound`.
+    pub async fn set_tags(
+        db: &Database,
+        id: Uuid,
+        raw_tags: &[String],
+        user_id: Uuid,
+    ) -> Result<FsNode, FsError> {
+        let validated = tags::validate(raw_tags, user_id, db).await?;
         let names: Vec<String> = validated.into_iter().map(|t| t.into_inner()).collect();
 
-        let node =
-            sqlx::query_as::<_, FsNode>("UPDATE fs_node SET tags = $1 WHERE id = $2 RETURNING *")
-                .bind(&names)
-                .bind(id)
-                .fetch_optional(&**db)
-                .await?;
+        let node = sqlx::query_as::<_, FsNode>(
+            "UPDATE fs_node SET tags = $1 \
+             WHERE id = $2 AND user_id = $3 RETURNING *",
+        )
+        .bind(&names)
+        .bind(id)
+        .bind(user_id)
+        .fetch_optional(&**db)
+        .await?;
 
         node.ok_or_else(|| FsError::NotFound(format!("node {id} not found")))
     }
 
-    /// Find documents whose tag set overlaps any of the given tag names.
-    /// Tag names are not validated here — callers should validate first if
-    /// rejecting unknown tags matters for the UX.
-    pub async fn find_by_tags(db: &Database, tags: &[&str]) -> Result<Vec<FsNode>, FsError> {
+    /// Find documents in the user's pack whose tag set overlaps any of the
+    /// given tag names. Tag names are not validated here.
+    pub async fn find_by_tags(
+        db: &Database,
+        tags: &[&str],
+        user_id: Uuid,
+    ) -> Result<Vec<FsNode>, FsError> {
         if tags.is_empty() {
             return Ok(Vec::new());
         }
         let owned: Vec<String> = tags.iter().map(|s| s.to_string()).collect();
-        Ok(
-            sqlx::query_as::<_, FsNode>("SELECT * FROM fs_node WHERE tags && $1 ORDER BY path")
-                .bind(&owned)
-                .fetch_all(&**db)
-                .await?,
+        Ok(sqlx::query_as::<_, FsNode>(
+            "SELECT * FROM fs_node WHERE user_id = $1 AND tags && $2 ORDER BY path",
         )
+        .bind(user_id)
+        .bind(&owned)
+        .fetch_all(&**db)
+        .await?)
     }
 
-    /// Find documents whose content contains a `ref:doc:<id>` pointing at
-    /// the given node — i.e. "what links to this doc".
-    ///
-    /// Implementation uses an `ILIKE` scan over `fs_node.content`. This is
-    /// the degraded path we ship first; a proper inverted edge table is the
-    /// follow-up (see T-038 notes). Performance is acceptable for the
-    /// demo-scale corpus (<10k docs); quadratic worst-case beyond that.
-    pub async fn backlinks_to(db: &Database, id: Uuid) -> Result<Vec<FsNode>, FsError> {
+    /// Find documents in the user's pack whose content contains a
+    /// `ref:doc:<id>` pointing at the given node.
+    pub async fn backlinks_to(
+        db: &Database,
+        id: Uuid,
+        user_id: Uuid,
+    ) -> Result<Vec<FsNode>, FsError> {
         let needle = format!("%ref:doc:{id}%");
         Ok(sqlx::query_as::<_, FsNode>(
             "SELECT * FROM fs_node \
-             WHERE type = 'document' \
-               AND id <> $1 \
-               AND content ILIKE $2 \
+             WHERE user_id = $1 \
+               AND type = 'document' \
+               AND id <> $2 \
+               AND content ILIKE $3 \
              ORDER BY path",
         )
+        .bind(user_id)
         .bind(id)
         .bind(needle)
         .fetch_all(&**db)
@@ -678,14 +769,21 @@ impl FsNode {
 // --- Private: resolve usable within a transaction or bare pool ---
 
 impl FsNode {
-    async fn resolve_with<'e, E>(executor: E, path: &FsPath) -> Result<ResolveResult, FsError>
+    async fn resolve_with<'e, E>(
+        executor: E,
+        path: &FsPath,
+        user_id: Uuid,
+    ) -> Result<ResolveResult, FsError>
     where
         E: sqlx::Executor<'e, Database = sqlx::Postgres>,
     {
-        let row = sqlx::query_as::<_, FsNode>("SELECT * FROM fs_node WHERE path = $1")
-            .bind(path)
-            .fetch_optional(executor)
-            .await?;
+        let row = sqlx::query_as::<_, FsNode>(
+            "SELECT * FROM fs_node WHERE user_id = $1 AND path = $2",
+        )
+        .bind(user_id)
+        .bind(path)
+        .fetch_optional(executor)
+        .await?;
 
         if let Some(node) = row {
             let state = match node.node_type() {
@@ -698,9 +796,6 @@ impl FsNode {
             });
         }
 
-        // Can't reuse the executor (consumed), so check via a second path:
-        // Caller must handle Virtual vs Nothing if needed.
-        // For tx-internal use, we return Nothing and let the caller decide.
         Ok(ResolveResult {
             state: ResolveState::Nothing,
             node: None,

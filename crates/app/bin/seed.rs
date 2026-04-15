@@ -194,8 +194,17 @@ async fn main() {
 
 async fn run(db: &Database) -> anyhow::Result<()> {
     seed_users(db).await?;
-    seed_tags(db).await?;
-    seed_corpus(db).await?;
+    // Seed tags + corpus under the first admin user's pack.
+    let admin = USERS
+        .iter()
+        .find(|u| u.is_admin)
+        .expect("at least one admin seed user");
+    let user_id = User::find_by_email(admin.email, db)
+        .await?
+        .expect("seed_users just wrote this user")
+        .id();
+    seed_tags(db, user_id).await?;
+    seed_corpus(db, user_id).await?;
     Ok(())
 }
 
@@ -215,11 +224,25 @@ async fn seed_users(db: &Database) -> anyhow::Result<()> {
                 } else {
                     tracing::info!(email = seed.email, "user unchanged, skipping");
                 }
+                if seed.is_admin {
+                    User::approve(
+                        User::find_by_email(seed.email, db)
+                            .await?
+                            .expect("just-updated user")
+                            .id(),
+                        db,
+                    )
+                    .await?;
+                }
             }
             None => {
                 tracing::info!(email = seed.email, "creating user");
                 let user = User::create(seed.email, seed.name, db).await?;
+                let id = user.id();
                 user.patch(patch, db).await?;
+                if seed.is_admin {
+                    User::approve(id, db).await?;
+                }
             }
         }
     }
@@ -227,8 +250,8 @@ async fn seed_users(db: &Database) -> anyhow::Result<()> {
     Ok(())
 }
 
-async fn seed_tags(db: &Database) -> anyhow::Result<()> {
-    let existing: std::collections::HashSet<String> = TagDefinition::list(db)
+async fn seed_tags(db: &Database, user_id: uuid::Uuid) -> anyhow::Result<()> {
+    let existing: std::collections::HashSet<String> = TagDefinition::list(user_id, db)
         .await?
         .into_iter()
         .map(|t| t.name().to_string())
@@ -240,19 +263,19 @@ async fn seed_tags(db: &Database) -> anyhow::Result<()> {
             continue;
         }
         tracing::info!(tag = tag.name, "creating tag");
-        TagDefinition::create(tag.name, tag.color, Some(tag.description), db).await?;
+        TagDefinition::create(tag.name, tag.color, Some(tag.description), user_id, db).await?;
     }
 
     Ok(())
 }
 
-async fn seed_corpus(db: &Database) -> anyhow::Result<()> {
+async fn seed_corpus(db: &Database, user_id: uuid::Uuid) -> anyhow::Result<()> {
     // Pass 1 — write each doc with sentinels intact, collect path -> uuid map.
     let mut ids: HashMap<&'static str, uuid::Uuid> = HashMap::new();
     for doc in CORPUS {
         let path =
             FsPath::new(doc.path).map_err(|e| anyhow::anyhow!("bad path {}: {e}", doc.path))?;
-        let node = FsNode::write(db, &path, Some(doc.content)).await?;
+        let node = FsNode::write(db, &path, Some(doc.content), user_id).await?;
         ids.insert(doc.path, node.id());
         tracing::info!(path = doc.path, id = %node.id(), "wrote doc (pass 1)");
     }
@@ -266,7 +289,7 @@ async fn seed_corpus(db: &Database) -> anyhow::Result<()> {
         }
         let path =
             FsPath::new(doc.path).map_err(|e| anyhow::anyhow!("bad path {}: {e}", doc.path))?;
-        FsNode::write(db, &path, Some(&resolved)).await?;
+        FsNode::write(db, &path, Some(&resolved), user_id).await?;
         tracing::info!(path = doc.path, "rewrote doc with resolved refs (pass 2)");
     }
 
@@ -274,7 +297,7 @@ async fn seed_corpus(db: &Database) -> anyhow::Result<()> {
     for doc in CORPUS {
         let id = ids[doc.path];
         let tags: Vec<String> = doc.tags.iter().map(|s| (*s).to_string()).collect();
-        FsNode::set_tags(db, id, &tags).await?;
+        FsNode::set_tags(db, id, &tags, user_id).await?;
     }
 
     // Pass 4 — enqueue embedding. Push directly (bypassing the 30s debounce

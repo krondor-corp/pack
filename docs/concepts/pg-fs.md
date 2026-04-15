@@ -15,14 +15,18 @@ A single table:
 ```sql
 fs_node (
   id         uuid primary key,
-  path       text unique,         -- "/notes/hello.md"
+  user_id    uuid not null references users(id) on delete cascade,
+  path       text not null,       -- "/notes/hello.md"
   type       text,                -- 'document' | 'folder'
   content    text,                -- null for folders
   tags       text[],               -- normalized lowercase slugs
   created_at timestamptz,
-  updated_at timestamptz
+  updated_at timestamptz,
+  unique (user_id, path)
 )
 ```
+
+Every row belongs to exactly one user. `path` is unique *per user*, not globally — two users can have a `/notes/hello.md` and they're independent documents. Hierarchy-invariant triggers (no document-under-document, no document-where-children-exist) are scoped to `user_id`. See [authentication and ownership](authentication-and-ownership.md) for how this is enforced end-to-end.
 
 Folders are rows with `type = 'folder'` and `content = null`. They exist so the tree UI has stable IDs to drag onto, but writes don't require pre-creating parents — `FsNode::write` creates missing ancestors automatically.
 
@@ -51,7 +55,7 @@ Tags could live in a join table. They don't, because:
 - Postgres array ops (`@>`, `&&`, GIN index) are fast and query-natural.
 - Writes are atomic with the document.
 
-The tradeoffs (no tag metadata, no tag-level permissions) don't apply to a single-tenant KB.
+Tag metadata (name, color, description) lives in a separate `tag_definition` table that's also scoped per user. See [tags and refs](tags-and-refs.md).
 
 See [tags-and-refs.md](tags-and-refs.md) for how the tag API layers on top.
 

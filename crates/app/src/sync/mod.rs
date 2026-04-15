@@ -4,7 +4,6 @@ use std::time::{Duration, Instant};
 use base64::Engine;
 use dashmap::DashMap;
 use pack_core::database::models::{DocumentVersion, FsNode};
-use pack_core::database::types::FsPath;
 use pack_core::database::Database;
 use tokio::sync::{watch, Notify};
 use uuid::Uuid;
@@ -17,7 +16,7 @@ const IDLE_EVICT: Duration = Duration::from_secs(300); // 5 min
 
 struct ActiveDoc {
     doc: pack_crdt::Doc,
-    path: FsPath,
+    owner_id: Uuid,
     last_activity: Instant,
     dirty: bool,
     update_buffer: Vec<u8>,
@@ -51,8 +50,13 @@ impl DocSyncManager {
     }
 
     /// Load or get the active doc by node ID. Returns the full state as bytes.
-    pub async fn load(&self, node_id: Uuid) -> Result<Vec<u8>, SyncError> {
+    /// Verifies that `user_id` owns the node — cross-user access returns
+    /// `NotFound` (404, not 403) to avoid leaking existence.
+    pub async fn load(&self, node_id: Uuid, user_id: Uuid) -> Result<Vec<u8>, SyncError> {
         if let Some(entry) = self.inner.docs.get(&node_id) {
+            if entry.owner_id != user_id {
+                return Err(SyncError::NotFound(node_id));
+            }
             return Ok(pack_crdt::encode_state(&entry.doc));
         }
 
@@ -60,8 +64,12 @@ impl DocSyncManager {
             .await
             .map_err(|e| SyncError::Fs(e.to_string()))?;
 
+        if node.user_id() != user_id {
+            return Err(SyncError::NotFound(node_id));
+        }
+
         let content = node.content().map(|s| s.to_string());
-        let path = node.path().clone();
+        let owner_id = node.user_id();
         let doc = pack_crdt::new_doc(content.as_deref());
         let state = pack_crdt::encode_state(&doc);
 
@@ -69,7 +77,7 @@ impl DocSyncManager {
             node_id,
             ActiveDoc {
                 doc,
-                path,
+                owner_id,
                 last_activity: Instant::now(),
                 dirty: false,
                 update_buffer: Vec::new(),
@@ -88,7 +96,7 @@ impl DocSyncManager {
         update: &[u8],
     ) -> Result<(), SyncError> {
         if !self.inner.docs.contains_key(&node_id) {
-            self.load(node_id).await?;
+            self.load(node_id, user_id).await?;
         }
 
         let mut entry = self
@@ -96,6 +104,10 @@ impl DocSyncManager {
             .docs
             .get_mut(&node_id)
             .ok_or(SyncError::NotFound(node_id))?;
+
+        if entry.owner_id != user_id {
+            return Err(SyncError::NotFound(node_id));
+        }
 
         pack_crdt::apply_update(&entry.doc, update).map_err(|_| SyncError::InvalidUpdate)?;
 
@@ -116,8 +128,8 @@ impl DocSyncManager {
     }
 
     /// Get the full state for initial sync.
-    pub async fn get_state(&self, node_id: Uuid) -> Result<Vec<u8>, SyncError> {
-        self.load(node_id).await
+    pub async fn get_state(&self, node_id: Uuid, user_id: Uuid) -> Result<Vec<u8>, SyncError> {
+        self.load(node_id, user_id).await
     }
 
     /// Swap the in-memory doc for `node_id` to one whose text equals `text`.
@@ -167,7 +179,6 @@ impl DocSyncManager {
     async fn persist_dirty(&self) -> usize {
         struct ToPersist {
             node_id: Uuid,
-            path: FsPath,
             text: String,
             updates: Vec<u8>,
             author: Option<Uuid>,
@@ -184,7 +195,6 @@ impl DocSyncManager {
             let author = entry.last_author;
             batch.push(ToPersist {
                 node_id: *entry.key(),
-                path: entry.path.clone(),
                 text,
                 updates,
                 author,
@@ -225,8 +235,8 @@ impl DocSyncManager {
             } else {
                 Some(item.text.as_str())
             };
-            if let Err(e) = FsNode::write(&self.inner.db, &item.path, content_opt).await {
-                tracing::error!(path = %item.path, error = %e, "failed to persist doc");
+            if let Err(e) = FsNode::write_by_id(&self.inner.db, item.node_id, content_opt).await {
+                tracing::error!(node_id = %item.node_id, error = %e, "failed to persist doc");
                 continue;
             }
 

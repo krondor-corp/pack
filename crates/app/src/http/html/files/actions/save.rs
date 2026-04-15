@@ -23,7 +23,7 @@ pub struct SaveResponse {
 }
 
 pub async fn handler(
-    RequireUser(_user): RequireUser,
+    RequireUser(user): RequireUser,
     State(state): State<AppState>,
     Path(path): Path<String>,
     Json(body): Json<SaveBody>,
@@ -48,7 +48,7 @@ pub async fn handler(
         Some(body.content.as_str())
     };
 
-    match FsNode::write(&state.database, &fs_path, content).await {
+    match FsNode::write(&state.database, &fs_path, content, user.id()).await {
         Ok(node) => {
             state.tasks.enqueue_chunk_embed(node.id());
             (

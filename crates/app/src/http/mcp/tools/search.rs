@@ -75,7 +75,7 @@ impl Tool for SearchDocumentsTool {
         })
     }
 
-    async fn call(&self, _user: &User, args: &Value, state: &AppState) -> Result<Value, ToolError> {
+    async fn call(&self, user: &User, args: &Value, state: &AppState) -> Result<Value, ToolError> {
         let query = args
             .get("query")
             .and_then(Value::as_str)
@@ -136,7 +136,7 @@ impl Tool for SearchDocumentsTool {
 
         // Resolve friendly / mixed-case tag names to canonical TagDefinition.name.
         let canonical_tags = if let Some(raw) = &raw_tags {
-            match resolve_tag_names(raw, state).await {
+            match resolve_tag_names(raw, user.id(), state).await {
                 Ok(names) => Some(names),
                 Err(ResolveTagsError::Unknown(unknown)) => {
                     return Ok(json!({
@@ -162,7 +162,15 @@ impl Tool for SearchDocumentsTool {
             requested_limit
         };
 
-        let hits = match search_documents(&state.database, &state.ai, query, search_limit).await {
+        let hits = match search_documents(
+            &state.database,
+            &state.ai,
+            query,
+            search_limit,
+            user.id(),
+        )
+        .await
+        {
             Ok(hits) => hits,
             Err(e) => return Err(sanitize(e)),
         };
@@ -230,14 +238,16 @@ impl From<sqlx::Error> for ResolveTagsError {
 /// whole list at once rather than fixing them one-by-one.
 async fn resolve_tag_names(
     raw: &[String],
+    user_id: uuid::Uuid,
     state: &AppState,
 ) -> Result<Vec<String>, ResolveTagsError> {
     let lowered: Vec<String> = raw.iter().map(|s| s.to_lowercase()).collect();
     let rows: Vec<(String,)> = sqlx::query_as(
         "SELECT name FROM tag_definition \
-         WHERE LOWER(name) = ANY($1) AND archived_at IS NULL",
+         WHERE LOWER(name) = ANY($1) AND archived_at IS NULL AND user_id = $2",
     )
     .bind(&lowered)
+    .bind(user_id)
     .fetch_all(&*state.database)
     .await?;
     let canonical_by_lower: std::collections::HashMap<String, String> =

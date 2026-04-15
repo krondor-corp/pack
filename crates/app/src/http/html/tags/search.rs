@@ -25,14 +25,14 @@ pub struct TagHit {
 /// matches; exact matches rank first. Case-insensitive. `limit` defaults to 10,
 /// capped at 50.
 pub async fn handler(
-    RequireUser(_): RequireUser,
+    RequireUser(user): RequireUser,
     State(state): State<AppState>,
     Query(query): Query<SearchQuery>,
 ) -> impl IntoResponse {
     let needle = query.q.trim().to_lowercase();
     let limit = query.limit.unwrap_or(10).min(50);
 
-    let all = match TagDefinition::list(&state.database).await {
+    let all = match TagDefinition::list(user.id(), &state.database).await {
         Ok(v) => v,
         Err(_) => return Json(Vec::<TagHit>::new()).into_response(),
     };

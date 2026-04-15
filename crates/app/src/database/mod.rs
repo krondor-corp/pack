@@ -1,6 +1,6 @@
 pub mod models {
     pub use pack_core::database::models::{
-        ChatCompletion, ChatCompletionPatch, ChatCompletionStatus, ChatError, ChatMessage,
+        ApiKey, ChatCompletion, ChatCompletionPatch, ChatCompletionStatus, ChatError, ChatMessage,
         ChatMessageRole, ChatThread, ChatThreadPatch, ContentPart, User, UserListItem, UserPatch,
     };
 }

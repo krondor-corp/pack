@@ -21,7 +21,7 @@ pub async fn handler(
         Err(_) => return Redirect::to("/files").into_response(),
     };
 
-    let resolved = match FsNode::resolve(&state.database, &fs_path).await {
+    let resolved = match FsNode::resolve(&state.database, &fs_path, user.id()).await {
         Ok(r) => r,
         Err(_) => return Redirect::to("/files").into_response(),
     };
@@ -31,21 +31,22 @@ pub async fn handler(
         _ => return Redirect::to("/files").into_response(),
     };
 
-    let entries: Vec<BacklinkView> = FsNode::backlinks_to(&state.database, node.id())
-        .await
-        .unwrap_or_default()
-        .into_iter()
-        .map(|n| BacklinkView {
-            name: n.path().name().to_string(),
-            path: n.path().to_string(),
-        })
-        .collect();
+    let entries: Vec<BacklinkView> =
+        FsNode::backlinks_to(&state.database, node.id(), user.id())
+            .await
+            .unwrap_or_default()
+            .into_iter()
+            .map(|n| BacklinkView {
+                name: n.path().name().to_string(),
+                path: n.path().to_string(),
+            })
+            .collect();
 
     let tmpl = FileFormTemplate {
         file_path: Some(node.path().clone()),
         content: node.content().unwrap_or_default().to_string(),
         node_id: node.id(),
-        tree: tree::load(&state.database).await,
+        tree: tree::load(&state.database, user.id()).await,
         chunks: None,
         versions: None,
         backlinks: Some(BacklinksPanel { entries }),

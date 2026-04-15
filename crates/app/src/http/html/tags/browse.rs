@@ -44,14 +44,14 @@ struct BrowseTemplate {
 }
 
 pub async fn handler(
-    RequireUser(_): RequireUser,
+    RequireUser(user): RequireUser,
     State(state): State<AppState>,
     Query(q): Query<BrowseQuery>,
     headers: HeaderMap,
 ) -> impl IntoResponse {
     let active_tag = q.tag.as_deref().map(str::trim).filter(|s| !s.is_empty());
 
-    let definitions = match TagDefinition::list(&state.database).await {
+    let definitions = match TagDefinition::list(user.id(), &state.database).await {
         Ok(v) => v,
         Err(e) => {
             tracing::warn!(error = %e, "tags/browse: failed to list tags");
@@ -77,7 +77,7 @@ pub async fn handler(
             if !definitions.iter().any(|t| t.name() == tag_name) {
                 (Vec::new(), Some("No such active tag."))
             } else {
-                match FsNode::find_by_tags(&state.database, &[tag_name]).await {
+                match FsNode::find_by_tags(&state.database, &[tag_name], user.id()).await {
                     Ok(nodes) => {
                         let rows: Vec<DocRow> = nodes
                             .into_iter()

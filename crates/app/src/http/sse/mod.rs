@@ -24,9 +24,9 @@ async fn events(
     let user_id = user.id();
 
     /* Terminate the stream when the shutdown signal fires. Without this, the
-       stream never ends during server shutdown (the broadcast sender lives in
-       AppState, held by every handler), so axum's graceful_shutdown waits out
-       the full 30s force-exit timeout. See T-053. */
+    stream never ends during server shutdown (the broadcast sender lives in
+    AppState, held by every handler), so axum's graceful_shutdown waits out
+    the full 30s force-exit timeout. See T-053. */
     let stream = BroadcastStream::new(rx)
         .take_until(async move {
             let _ = shutdown_rx.changed().await;

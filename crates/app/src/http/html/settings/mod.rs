@@ -10,4 +10,5 @@ pub fn router() -> Router<AppState> {
         .route("/", get(views::general::handler))
         .route("/jobs", get(views::jobs::handler))
         .nest("/tags", views::tags::router())
+        .nest("/api-keys", views::api_keys::router())
 }

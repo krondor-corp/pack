@@ -62,7 +62,7 @@ impl Tool for ListTagsTool {
         })
     }
 
-    async fn call(&self, _user: &User, args: &Value, state: &AppState) -> Result<Value, ToolError> {
+    async fn call(&self, user: &User, args: &Value, state: &AppState) -> Result<Value, ToolError> {
         let include_archived = match args.get("include_archived") {
             Some(Value::Bool(b)) => *b,
             Some(Value::Null) | None => false,
@@ -82,11 +82,11 @@ impl Tool for ListTagsTool {
         };
 
         let tags = if include_archived {
-            TagDefinition::list_including_archived(&state.database)
+            TagDefinition::list_including_archived(user.id(), &state.database)
                 .await
                 .map_err(|e| ToolError::Internal(format!("database query failed: {e}")))?
         } else {
-            TagDefinition::list(&state.database)
+            TagDefinition::list(user.id(), &state.database)
                 .await
                 .map_err(|e| ToolError::Internal(format!("database query failed: {e}")))?
         };
@@ -145,7 +145,7 @@ impl Tool for SetTagsTool {
         })
     }
 
-    async fn call(&self, _user: &User, args: &Value, state: &AppState) -> Result<Value, ToolError> {
+    async fn call(&self, user: &User, args: &Value, state: &AppState) -> Result<Value, ToolError> {
         let raw_path = args
             .get("path")
             .and_then(Value::as_str)
@@ -169,7 +169,7 @@ impl Tool for SetTagsTool {
             }
         };
 
-        let node_id = match FsNode::resolve(&state.database, &path).await {
+        let node_id = match FsNode::resolve(&state.database, &path, user.id()).await {
             Ok(res) if matches!(res.state, ResolveState::Document) => {
                 // Document branch always populates `node`.
                 res.node.expect("Document state implies node present").id()
@@ -188,7 +188,7 @@ impl Tool for SetTagsTool {
             }
         };
 
-        match FsNode::set_tags(&state.database, node_id, &tags).await {
+        match FsNode::set_tags(&state.database, node_id, &tags, user.id()).await {
             Ok(node) => Ok(json!({
                 "content": [{
                     "type": "text",

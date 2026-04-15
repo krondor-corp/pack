@@ -16,9 +16,6 @@ node_modules
 .env.project
 .env.vault
 
-# Kamal secrets resolver (may hold resolved secrets during deploy)
-.kamal/secrets
-
 # Testing
 coverage
 

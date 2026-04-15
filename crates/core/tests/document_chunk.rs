@@ -1,6 +1,7 @@
 mod common;
 
 use chrono::{Duration, Utc};
+use common::TEST_USER_ID as U;
 use pack_core::database::models::{document_chunk, FsNode, RmOptions};
 use pack_core::database::types::FsPath;
 
@@ -31,7 +32,7 @@ async fn insert_chunk_at(
 #[tokio::test]
 async fn sweep_archived_deletes_old_only() {
     let db = db().await;
-    let node = FsNode::write(&db, &FsPath::new("/s.md").unwrap(), Some("x"))
+    let node = FsNode::write(&db, &FsPath::new("/s.md").unwrap(), Some("x"), U)
         .await
         .unwrap();
     let id = node.id();
@@ -66,10 +67,10 @@ async fn sweep_archived_with_empty_table() {
 #[tokio::test]
 async fn sweep_orphaned_deletes_only_detached_rows() {
     let db = db().await;
-    let kept = FsNode::write(&db, &FsPath::new("/k.md").unwrap(), Some("x"))
+    let kept = FsNode::write(&db, &FsPath::new("/k.md").unwrap(), Some("x"), U)
         .await
         .unwrap();
-    let gone = FsNode::write(&db, &FsPath::new("/g.md").unwrap(), Some("y"))
+    let gone = FsNode::write(&db, &FsPath::new("/g.md").unwrap(), Some("y"), U)
         .await
         .unwrap();
     let kept_id = kept.id();
@@ -83,7 +84,7 @@ async fn sweep_orphaned_deletes_only_detached_rows() {
     // gone: one archived 10m ago — orphan but fresher than cutoff
     insert_chunk_at(&db, gone_id, Some(now - Duration::minutes(10))).await;
 
-    FsNode::rm(&db, &FsPath::new("/g.md").unwrap(), &RmOptions::default())
+    FsNode::rm(&db, &FsPath::new("/g.md").unwrap(), &RmOptions::default(), U)
         .await
         .unwrap();
 
@@ -97,12 +98,93 @@ async fn sweep_orphaned_deletes_only_detached_rows() {
 }
 
 #[tokio::test]
-async fn count_reports_live_archived_orphaned() {
+async fn prune_fs_node_history_keeps_most_recent_generations() {
     let db = db().await;
-    let a = FsNode::write(&db, &FsPath::new("/a.md").unwrap(), Some("x"))
+    let node = FsNode::write(&db, &FsPath::new("/h.md").unwrap(), Some("x"), U)
         .await
         .unwrap();
-    let b = FsNode::write(&db, &FsPath::new("/b.md").unwrap(), Some("y"))
+    let other = FsNode::write(&db, &FsPath::new("/o.md").unwrap(), Some("y"), U)
+        .await
+        .unwrap();
+    let node_id = node.id();
+    let other_id = other.id();
+
+    let now = Utc::now();
+    // Seven archive generations for node: 1m, 2m, 3m, ..., 7m old.
+    // Each generation = two chunks sharing the same archived_at.
+    for gen_age_min in 1..=7 {
+        let ts = now - Duration::minutes(gen_age_min);
+        insert_chunk_at(&db, node_id, Some(ts)).await;
+        insert_chunk_at(&db, node_id, Some(ts)).await;
+    }
+    // Live row and an unrelated node's two-gen history — neither should be touched.
+    insert_chunk_at(&db, node_id, None).await;
+    insert_chunk_at(&db, other_id, Some(now - Duration::minutes(1))).await;
+    insert_chunk_at(&db, other_id, Some(now - Duration::minutes(2))).await;
+
+    // Keep 3 generations per node. node had 7; 4 gens × 2 chunks = 8 rows pruned.
+    let removed = document_chunk::prune_fs_node_history(&db, 3).await.unwrap();
+    assert_eq!(removed, 8);
+
+    let node_archived: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM document_chunk \
+         WHERE fs_node_id = $1 AND archived_at IS NOT NULL",
+    )
+    .bind(node_id)
+    .fetch_one(&*db)
+    .await
+    .unwrap();
+    assert_eq!(node_archived, 6, "3 newest gens × 2 chunks each");
+
+    let other_archived: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM document_chunk \
+         WHERE fs_node_id = $1 AND archived_at IS NOT NULL",
+    )
+    .bind(other_id)
+    .fetch_one(&*db)
+    .await
+    .unwrap();
+    assert_eq!(other_archived, 2, "unrelated node untouched");
+
+    let live: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM document_chunk WHERE archived_at IS NULL")
+            .fetch_one(&*db)
+            .await
+            .unwrap();
+    assert_eq!(live, 1, "live chunk untouched");
+}
+
+#[tokio::test]
+async fn prune_fs_node_history_ignores_orphans() {
+    let db = db().await;
+    let node = FsNode::write(&db, &FsPath::new("/p.md").unwrap(), Some("x"), U)
+        .await
+        .unwrap();
+    let node_id = node.id();
+
+    let now = Utc::now();
+    insert_chunk_at(&db, node_id, Some(now - Duration::minutes(1))).await;
+    insert_chunk_at(&db, node_id, Some(now - Duration::minutes(2))).await;
+
+    // Delete the node → its chunks become orphans (fs_node_id NULL).
+    FsNode::rm(&db, &FsPath::new("/p.md").unwrap(), &RmOptions::default(), U)
+        .await
+        .unwrap();
+
+    let removed = document_chunk::prune_fs_node_history(&db, 1).await.unwrap();
+    assert_eq!(removed, 0, "orphans are not touched by history prune");
+
+    let counts = document_chunk::count(&db).await.unwrap();
+    assert_eq!(counts.orphaned, 2);
+}
+
+#[tokio::test]
+async fn count_reports_live_archived_orphaned() {
+    let db = db().await;
+    let a = FsNode::write(&db, &FsPath::new("/a.md").unwrap(), Some("x"), U)
+        .await
+        .unwrap();
+    let b = FsNode::write(&db, &FsPath::new("/b.md").unwrap(), Some("y"), U)
         .await
         .unwrap();
     let a_id = a.id();
@@ -120,7 +202,7 @@ async fn count_reports_live_archived_orphaned() {
     assert_eq!(before.archived, 1);
     assert_eq!(before.orphaned, 0);
 
-    FsNode::rm(&db, &FsPath::new("/b.md").unwrap(), &RmOptions::default())
+    FsNode::rm(&db, &FsPath::new("/b.md").unwrap(), &RmOptions::default(), U)
         .await
         .unwrap();
 

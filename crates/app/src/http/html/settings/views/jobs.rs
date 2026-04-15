@@ -37,20 +37,33 @@ struct RawJob {
 }
 
 pub async fn handler(
-    RequireUser(_user): RequireUser,
+    RequireUser(user): RequireUser,
     State(state): State<AppState>,
     request: axum::http::Request<axum::body::Body>,
 ) -> impl IntoResponse {
+    // Scope jobs to the caller:
+    //   - tasks that embed `user_id` directly (ChatCompletionTask, GenerateThreadTitleTask)
+    //   - tasks keyed off an `fs_node_id` owned by the caller (ChunkAndEmbedTask)
+    // Tasks without a user anchor (KeepalivePingTask) are excluded from this view.
     let rows: Vec<RawJob> = sqlx::query_as(
-        "SELECT job_type, status, attempts, run_at, done_at, job \
-         FROM apalis.jobs \
-         WHERE status IN ('Pending', 'Running') \
-            OR (done_at IS NOT NULL AND done_at > now() - interval '1 hour') \
+        "SELECT j.job_type, j.status, j.attempts, j.run_at, j.done_at, j.job \
+         FROM apalis.jobs j \
+         LEFT JOIN fs_node fs \
+             ON fs.id = NULLIF(j.job->>'fs_node_id', '')::uuid \
+         WHERE ( \
+                NULLIF(j.job->>'user_id', '')::uuid = $1 \
+                OR fs.user_id = $1 \
+              ) \
+           AND ( \
+                j.status IN ('Pending', 'Running') \
+                OR (j.done_at IS NOT NULL AND j.done_at > now() - interval '1 hour') \
+              ) \
          ORDER BY \
-            CASE status WHEN 'Running' THEN 0 WHEN 'Pending' THEN 1 ELSE 2 END, \
-            run_at DESC \
+            CASE j.status WHEN 'Running' THEN 0 WHEN 'Pending' THEN 1 ELSE 2 END, \
+            j.run_at DESC \
          LIMIT 100",
     )
+    .bind(user.id())
     .fetch_all(&*state.database)
     .await
     .unwrap_or_default();

@@ -1,0 +1,64 @@
+/* Admin users table — state + action cells */
+
+.admin-row__cell {
+    white-space: nowrap;
+}
+
+.admin-row__cell > * + * {
+    margin-left: 0.35rem;
+}
+
+.admin-state {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.6rem;
+    height: 1.6rem;
+    border-radius: 0.3rem;
+    color: hsl(var(--muted-foreground));
+}
+
+.admin-state--on {
+    color: hsl(142 72% 45%);
+    background: hsl(142 72% 45% / 0.12);
+}
+
+.admin-state--off {
+    color: hsl(38 92% 50%);
+    background: hsl(38 92% 50% / 0.12);
+}
+
+.admin-state--muted {
+    color: hsl(var(--muted-foreground));
+    background: hsl(var(--muted) / 0.4);
+}
+
+.admin-action {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.6rem;
+    height: 1.6rem;
+    padding: 0;
+    border: 1px solid hsl(var(--border));
+    border-radius: 0.3rem;
+    background: transparent;
+    color: hsl(var(--muted-foreground));
+    cursor: pointer;
+    transition: color 0.12s, background-color 0.12s, border-color 0.12s;
+}
+
+.admin-action:hover {
+    color: hsl(var(--foreground));
+    background: hsl(var(--muted));
+}
+
+.admin-action--primary {
+    border-color: hsl(142 72% 45% / 0.4);
+    color: hsl(142 72% 45%);
+}
+
+.admin-action--primary:hover {
+    color: hsl(142 72% 45%);
+    background: hsl(142 72% 45% / 0.12);
+}

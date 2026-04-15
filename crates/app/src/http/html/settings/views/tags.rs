@@ -68,19 +68,20 @@ struct TagsPageTemplate {
 }
 
 async fn list_page(
-    RequireUser(_): RequireUser,
+    RequireUser(user): RequireUser,
     State(state): State<AppState>,
     headers: HeaderMap,
 ) -> impl IntoResponse {
-    render_list_page(&state, None, &headers).await
+    render_list_page(&state, user.id(), None, &headers).await
 }
 
 async fn render_list_page(
     state: &AppState,
+    user_id: Uuid,
     error: Option<String>,
     headers: &HeaderMap,
 ) -> axum::response::Response {
-    let all = match TagDefinition::list_including_archived(&state.database).await {
+    let all = match TagDefinition::list_including_archived(user_id, &state.database).await {
         Ok(v) => v,
         Err(e) => {
             tracing::warn!(error = %e, "tags: failed to list");
@@ -113,7 +114,7 @@ struct CreateForm {
 }
 
 async fn create(
-    RequireUser(_): RequireUser,
+    RequireUser(user): RequireUser,
     State(state): State<AppState>,
     headers: HeaderMap,
     Form(form): Form<CreateForm>,
@@ -121,11 +122,19 @@ async fn create(
     let (name, color, description, err) = normalise_input(form.name, form.color, form.description);
 
     if let Some(e) = err {
-        return render_list_page(&state, Some(e), &headers).await;
+        return render_list_page(&state, user.id(), Some(e), &headers).await;
     }
 
-    match TagDefinition::create(&name, &color, description.as_deref(), &state.database).await {
-        Ok(_) => render_list_page(&state, None, &headers).await,
+    match TagDefinition::create(
+        &name,
+        &color,
+        description.as_deref(),
+        user.id(),
+        &state.database,
+    )
+    .await
+    {
+        Ok(_) => render_list_page(&state, user.id(), None, &headers).await,
         Err(e) => {
             let msg = if let Some(db_err) = e.as_database_error() {
                 if db_err.is_unique_violation() {
@@ -136,7 +145,7 @@ async fn create(
             } else {
                 format!("failed to create tag: {e}")
             };
-            render_list_page(&state, Some(msg), &headers).await
+            render_list_page(&state, user.id(), Some(msg), &headers).await
         }
     }
 }
@@ -151,7 +160,7 @@ struct UpdateForm {
 }
 
 async fn update(
-    RequireUser(_): RequireUser,
+    RequireUser(user): RequireUser,
     State(state): State<AppState>,
     Path(id): Path<Uuid>,
     Form(form): Form<UpdateForm>,
@@ -162,8 +171,18 @@ async fn update(
         return (StatusCode::BAD_REQUEST, e).into_response();
     }
 
-    match TagDefinition::update(id, &name, &color, description.as_deref(), &state.database).await {
-        Ok(tag) => Html(render_tag_row(&tag)).into_response(),
+    match TagDefinition::update(
+        id,
+        &name,
+        &color,
+        description.as_deref(),
+        user.id(),
+        &state.database,
+    )
+    .await
+    {
+        Ok(Some(tag)) => Html(render_tag_row(&tag)).into_response(),
+        Ok(None) => (StatusCode::NOT_FOUND, "tag not found").into_response(),
         Err(e) => {
             let status = if e
                 .as_database_error()
@@ -181,36 +200,41 @@ async fn update(
 // --- Action: archive / unarchive ---
 
 async fn archive(
-    RequireUser(_): RequireUser,
+    RequireUser(user): RequireUser,
     State(state): State<AppState>,
     Path(id): Path<Uuid>,
     headers: HeaderMap,
 ) -> impl IntoResponse {
-    if TagDefinition::archive(id, &state.database).await.is_err() {
-        return (StatusCode::INTERNAL_SERVER_ERROR, "failed to archive").into_response();
+    match TagDefinition::archive(id, user.id(), &state.database).await {
+        Ok(Some(_)) => render_list_page(&state, user.id(), None, &headers).await,
+        Ok(None) => (StatusCode::NOT_FOUND, "tag not found").into_response(),
+        Err(_) => (StatusCode::INTERNAL_SERVER_ERROR, "failed to archive").into_response(),
     }
-    render_list_page(&state, None, &headers).await
 }
 
 async fn unarchive(
-    RequireUser(_): RequireUser,
+    RequireUser(user): RequireUser,
     State(state): State<AppState>,
     Path(id): Path<Uuid>,
     headers: HeaderMap,
 ) -> impl IntoResponse {
-    if TagDefinition::unarchive(id, &state.database).await.is_err() {
-        return render_list_page(
-            &state,
-            Some(
-                "Could not unarchive — another active tag already holds this name. Rename or \
-                 archive the other first."
-                    .to_string(),
-            ),
-            &headers,
-        )
-        .await;
+    match TagDefinition::unarchive(id, user.id(), &state.database).await {
+        Ok(Some(_)) => render_list_page(&state, user.id(), None, &headers).await,
+        Ok(None) => (StatusCode::NOT_FOUND, "tag not found").into_response(),
+        Err(_) => {
+            render_list_page(
+                &state,
+                user.id(),
+                Some(
+                    "Could not unarchive — another active tag already holds this name. Rename or \
+                     archive the other first."
+                        .to_string(),
+                ),
+                &headers,
+            )
+            .await
+        }
     }
-    render_list_page(&state, None, &headers).await
 }
 
 // --- Row-level htmx helpers ---
@@ -233,22 +257,22 @@ fn render_tag_row(tag: &TagDefinition) -> String {
 }
 
 async fn show_row(
-    RequireUser(_): RequireUser,
+    RequireUser(user): RequireUser,
     State(state): State<AppState>,
     Path(id): Path<Uuid>,
 ) -> impl IntoResponse {
-    match TagDefinition::find_by_id(id, &state.database).await {
+    match TagDefinition::find_by_id(id, user.id(), &state.database).await {
         Ok(Some(tag)) => Html(render_tag_row(&tag)).into_response(),
         _ => (StatusCode::NOT_FOUND, "tag not found").into_response(),
     }
 }
 
 async fn edit_row(
-    RequireUser(_): RequireUser,
+    RequireUser(user): RequireUser,
     State(state): State<AppState>,
     Path(id): Path<Uuid>,
 ) -> impl IntoResponse {
-    match TagDefinition::find_by_id(id, &state.database).await {
+    match TagDefinition::find_by_id(id, user.id(), &state.database).await {
         Ok(Some(tag)) => Html(
             TagRowEditTemplate {
                 tag: &tag,

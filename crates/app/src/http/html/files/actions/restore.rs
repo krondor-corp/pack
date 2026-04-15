@@ -22,8 +22,8 @@ pub async fn handler(
     };
 
     let node = match FsNode::cat_by_id(&state.database, target.fs_node_id).await {
-        Ok(n) => n,
-        Err(_) => return Redirect::to("/files").into_response(),
+        Ok(n) if n.user_id() == user.id() => n,
+        _ => return Redirect::to("/files").into_response(),
     };
     let path: FsPath = node.path().clone();
 
@@ -52,7 +52,7 @@ pub async fn handler(
     } else {
         Some(target.content_text.as_str())
     };
-    if let Err(e) = FsNode::write(&state.database, &path, content_opt).await {
+    if let Err(e) = FsNode::write(&state.database, &path, content_opt, user.id()).await {
         tracing::error!(path = %path, error = %e, "failed to write fs_node on restore");
         return Redirect::to("/files").into_response();
     }

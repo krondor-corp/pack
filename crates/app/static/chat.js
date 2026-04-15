@@ -467,6 +467,19 @@
         refreshTimestamps(document);
         if (drawer) refreshDrawerTitle(drawer);
     });
+
+    /* The per-thread SSE stream emits `chat-toast` for terminal failure /
+       cancellation of a completion (see http/html/chat/views/stream.rs).
+       htmx-sse fires `htmx:sseMessage` for every named event; we forward
+       the JSON payload to the global toast helper. */
+    document.body.addEventListener('htmx:sseMessage', (e) => {
+        if (e.detail?.type !== 'chat-toast') return;
+        let payload;
+        try { payload = JSON.parse(e.detail.data); }
+        catch { return; }
+        if (typeof window.toast !== 'function') return;
+        window.toast(payload.level || 'error', payload.title, payload.body);
+    });
     /* Standalone /chat/:id page: no drawer, but the composer form still lives
        on the page and posts via htmx. Lock optimistically the same way. */
     document.body.addEventListener('htmx:beforeRequest', (e) => {

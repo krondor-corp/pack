@@ -1,3 +1,4 @@
+mod api_key;
 pub mod chat;
 pub mod document_chunk;
 mod document_version;
@@ -5,6 +6,7 @@ mod fs_node;
 mod tag;
 mod user;
 
+pub use api_key::ApiKey;
 pub use chat::{
     ChatCompletion, ChatCompletionPatch, ChatCompletionStatus, ChatError, ChatMessage,
     ChatMessageRole, ChatThread, ChatThreadPatch, ContentPart,

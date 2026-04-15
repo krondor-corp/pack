@@ -21,7 +21,7 @@ path = "bin/seed.rs"
 pack-core = { workspace = true }
 pack-crdt = { workspace = true }
 dashmap = "6"
-base64 = "0.22"
+base64 = { workspace = true }
 sha2 = { workspace = true }
 
 axum = { workspace = true }

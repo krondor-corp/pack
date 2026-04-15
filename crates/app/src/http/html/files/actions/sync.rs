@@ -19,11 +19,11 @@ struct SyncResponse {
 
 /// GET /files/sync/:node_id — get full CRDT state for initial editor load
 pub async fn get_state(
-    RequireUser(_user): RequireUser,
+    RequireUser(user): RequireUser,
     State(state): State<AppState>,
     Path(node_id): Path<Uuid>,
 ) -> impl IntoResponse {
-    match state.sync.get_state(node_id).await {
+    match state.sync.get_state(node_id, user.id()).await {
         Ok(state_bytes) => {
             let b64 = base64::engine::general_purpose::STANDARD.encode(&state_bytes);
             (

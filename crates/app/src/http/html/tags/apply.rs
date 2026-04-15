@@ -10,13 +10,13 @@ use crate::state::AppState;
 
 /// `GET /tags/for/:node_id` — current tags on a document (JSON array of names).
 pub async fn get_for(
-    RequireUser(_): RequireUser,
+    RequireUser(user): RequireUser,
     State(state): State<AppState>,
     Path(node_id): Path<Uuid>,
 ) -> impl IntoResponse {
     match FsNode::cat_by_id(&state.database, node_id).await {
-        Ok(node) => Json(node.tags().to_vec()).into_response(),
-        Err(_) => (StatusCode::NOT_FOUND, "document not found").into_response(),
+        Ok(node) if node.user_id() == user.id() => Json(node.tags().to_vec()).into_response(),
+        _ => (StatusCode::NOT_FOUND, "document not found").into_response(),
     }
 }
 
@@ -28,14 +28,19 @@ pub async fn get_for(
 ///
 /// We parse the body manually because `axum::Form` rejects repeated keys into a Vec.
 pub async fn apply(
-    RequireUser(_): RequireUser,
+    RequireUser(user): RequireUser,
     State(state): State<AppState>,
     Path(node_id): Path<Uuid>,
     body: Bytes,
 ) -> impl IntoResponse {
+    match FsNode::cat_by_id(&state.database, node_id).await {
+        Ok(n) if n.user_id() == user.id() => {}
+        _ => return (StatusCode::NOT_FOUND, "document not found").into_response(),
+    }
+
     let names = parse_tag_names(&body);
 
-    match FsNode::set_tags(&state.database, node_id, &names).await {
+    match FsNode::set_tags(&state.database, node_id, &names, user.id()).await {
         Ok(node) => Json(node.tags().to_vec()).into_response(),
         Err(e) => {
             let msg = format!("{e}");
