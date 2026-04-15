@@ -13,7 +13,7 @@ pack-crdt = { path = "crates/crdt" }
 
 # Core async/error handling
 anyhow = "1.0"
-tokio = { version = "1.0", features = ["rt-multi-thread", "macros", "net", "signal", "sync", "time"] }
+tokio = { version = "1.52", features = ["rt-multi-thread", "macros", "net", "signal", "sync", "time"] }
 futures = "0.3"
 async-trait = "0.1"
 # Serialization
