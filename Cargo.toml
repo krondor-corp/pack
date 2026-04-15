@@ -50,7 +50,7 @@ apalis-postgres = "1.0.0-rc.6"
 
 # Templating
 askama = { version = "0.12", features = ["with-axum"] }
-askama_axum = "0.4"
+askama_axum = "0.5"
 
 # Utilities
 sha2 = "0.10"
