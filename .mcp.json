@@ -1,8 +1,11 @@
 {
   "mcpServers": {
-    "playwright": {
-      "command": "npx",
-      "args": ["@playwright/mcp@latest", "--vision"]
+    "pack": {
+      "type": "http",
+      "url": "https://pack.krondor.org/mcp",
+      "headers": {
+        "Authorization": "Bearer pk_SisqHaNHzU-SpHzm4SKOo0u6AIe_JM2mvpXaPv99aQs"
+      }
     }
   }
 }

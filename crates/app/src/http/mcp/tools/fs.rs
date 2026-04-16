@@ -360,11 +360,16 @@ impl Tool for FsWriteTool {
             Err(e) => return Ok(map_fs_error(e)),
         };
 
+        // Queue indexing before touching tags — a tag failure must not strand
+        // the file without chunks/embeddings.
+        state.tasks.enqueue_chunk_embed(node.id());
+
         let final_node = if let Some(names) = tags {
             match FsNode::set_tags(&state.database, node.id(), &names, user.id()).await {
                 Ok(n) => n,
                 Err(e) => {
-                    // Write succeeded; surface the tag failure but don't lose the path.
+                    // Write + indexing already succeeded; surface the tag failure
+                    // but don't lose the path.
                     return Ok(error_content(format!(
                         "wrote {path} but failed to apply tags: {e}"
                     )));
@@ -373,8 +378,6 @@ impl Tool for FsWriteTool {
         } else {
             node
         };
-
-        state.tasks.enqueue_chunk_embed(final_node.id());
 
         Ok(text_content(json!({
             "path": final_node.path().as_str(),
