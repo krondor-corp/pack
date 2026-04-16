@@ -16,10 +16,12 @@ COPY crates crates
 RUN cargo build --release --bin pack-app
 
 # Runtime stage
-FROM debian:bookworm-slim
+FROM debian:trixie-slim
 
 RUN apt-get update && \
-    apt-get install -y ca-certificates && \
+    apt-get install -y --no-install-recommends openssl ca-certificates && \
+    apt-get autoremove -y && \
+    apt-get clean -y && \
     rm -rf /var/lib/apt/lists/*
 
 COPY --from=builder /build/target/release/pack-app /usr/local/bin/pack-app
