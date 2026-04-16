@@ -1,0 +1,187 @@
+{% extends "layouts/settings.html" %}
+
+{% block subnav %}
+<div class="settings-nav__section">
+    <span class="settings-nav__heading">Admin</span>
+    <a href="/_admin/" hx-get="/_admin/" hx-target="#main-content" hx-push-url="true"
+       class="settings-nav__link">
+        <uk-icon icon="layout-dashboard" ratio="0.75"></uk-icon>
+        Overview
+    </a>
+    <a href="/_admin/jobs" hx-get="/_admin/jobs" hx-target="#main-content" hx-push-url="true"
+       class="settings-nav__link settings-nav__link--active">
+        <uk-icon icon="activity" ratio="0.75"></uk-icon>
+        Jobs
+    </a>
+</div>
+{% endblock %}
+
+{% block settings_content %}
+<style>
+    .admin-jobs__filter { display: flex; align-items: center; gap: 0.75rem; margin-bottom: 1.25rem; }
+    .admin-jobs__filter select { padding: 0.4rem 0.6rem; border: 1px solid hsl(var(--border)); border-radius: 6px; background: hsl(var(--background)); color: hsl(var(--foreground)); font-size: 0.875rem; }
+    .admin-jobs__totals { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0.75rem; margin-bottom: 1.5rem; }
+    .admin-jobs__total { padding: 0.75rem; border: 1px solid hsl(var(--border)); border-radius: 8px; background: hsl(var(--card)); }
+    .admin-jobs__total-label { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.05em; color: hsl(var(--muted-foreground)); }
+    .admin-jobs__total-value { font-size: 1.5rem; font-weight: 600; margin-top: 0.25rem; }
+    .admin-jobs__table { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
+    .admin-jobs__table th, .admin-jobs__table td { padding: 0.6rem 0.75rem; text-align: left; border-bottom: 1px solid hsl(var(--border)); }
+    .admin-jobs__table th { font-weight: 500; color: hsl(var(--muted-foreground)); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em; }
+    .admin-jobs__table td.num { text-align: right; font-variant-numeric: tabular-nums; }
+    .admin-jobs__pill { display: inline-block; min-width: 1.5rem; text-align: center; padding: 0.1rem 0.45rem; border-radius: 999px; font-size: 0.75rem; font-weight: 500; }
+    .admin-jobs__pill--pending  { background: #facc1522; color: #b45309; }
+    .admin-jobs__pill--queued   { background: #3b82f622; color: #1d4ed8; }
+    .admin-jobs__pill--running  { background: #22c55e22; color: #15803d; }
+    .admin-jobs__pill--done     { background: #64748b22; color: #475569; }
+    .admin-jobs__pill--failed   { background: #ef444422; color: #b91c1c; }
+    .admin-jobs__pill--killed   { background: #a1a1aa22; color: #52525b; }
+    .admin-jobs__sparkline { vertical-align: middle; }
+    .admin-jobs__spark-max { font-size: 0.7rem; color: hsl(var(--muted-foreground)); margin-left: 0.4rem; font-variant-numeric: tabular-nums; }
+    .admin-jobs__failure-row td { vertical-align: top; padding: 0.75rem 0.75rem; }
+    .admin-jobs__error { font-family: ui-monospace, SFMono-Regular, monospace; font-size: 0.75rem; color: #b91c1c; white-space: pre-wrap; word-break: break-word; max-width: 480px; }
+    .admin-jobs__empty { padding: 2rem; text-align: center; color: hsl(var(--muted-foreground)); font-size: 0.875rem; }
+    .admin-jobs__section { margin-bottom: 2rem; }
+    .admin-jobs__section-title { font-size: 1rem; font-weight: 500; margin-bottom: 0.75rem; }
+    .admin-jobs__footnote { margin-top: 2rem; font-size: 0.75rem; color: hsl(var(--muted-foreground)); }
+</style>
+
+<div class="jobs-header">
+    <h1 class="jobs-title">Jobs (admin)</h1>
+    <p class="jobs-subtitle">All background work across all users. {{ total_jobs }} job{% if total_jobs != 1 %}s{% endif %} visible.</p>
+</div>
+
+<form class="admin-jobs__filter" method="get" action="/_admin/jobs"
+      hx-get="/_admin/jobs" hx-target="#main-content" hx-push-url="true" hx-trigger="change">
+    <label for="user_id" style="font-size: 0.875rem; color: hsl(var(--muted-foreground));">Filter by user</label>
+    <select id="user_id" name="user_id">
+        <option value="">— all users —</option>
+        {% for u in users %}
+        <option value="{{ u.id }}"{% if u.selected %} selected{% endif %}>{{ u.email }}</option>
+        {% endfor %}
+    </select>
+    {% match selected_user %}
+    {% when Some with (_) %}
+    <a href="/_admin/jobs" hx-get="/_admin/jobs" hx-target="#main-content" hx-push-url="true"
+       style="font-size: 0.8rem; color: hsl(var(--muted-foreground));">clear</a>
+    {% when None %}
+    {% endmatch %}
+</form>
+
+<div class="admin-jobs__totals">
+    {% for (label, count) in totals_by_status %}
+    <div class="admin-jobs__total">
+        <div class="admin-jobs__total-label">{{ label }}</div>
+        <div class="admin-jobs__total-value">{{ count }}</div>
+    </div>
+    {% endfor %}
+</div>
+
+<section class="admin-jobs__section">
+    <h2 class="admin-jobs__section-title">By task type</h2>
+    {% if summary.is_empty() %}
+    <p class="admin-jobs__empty">No jobs for the current filter.</p>
+    {% else %}
+    <table class="admin-jobs__table">
+        <thead>
+            <tr>
+                <th>Task</th>
+                <th class="num">Pending</th>
+                <th class="num">Queued</th>
+                <th class="num">Running</th>
+                <th class="num">Done</th>
+                <th class="num">Failed</th>
+                <th class="num">Killed</th>
+                <th>Last run</th>
+                <th>Completed / 5min (last hour)</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for row in summary %}
+            <tr>
+                <td><strong>{{ row.job_type }}</strong></td>
+                <td class="num">{% if row.pending > 0 %}<span class="admin-jobs__pill admin-jobs__pill--pending">{{ row.pending }}</span>{% else %}—{% endif %}</td>
+                <td class="num">{% if row.queued > 0 %}<span class="admin-jobs__pill admin-jobs__pill--queued">{{ row.queued }}</span>{% else %}—{% endif %}</td>
+                <td class="num">{% if row.running > 0 %}<span class="admin-jobs__pill admin-jobs__pill--running">{{ row.running }}</span>{% else %}—{% endif %}</td>
+                <td class="num">{% if row.done > 0 %}<span class="admin-jobs__pill admin-jobs__pill--done">{{ row.done }}</span>{% else %}—{% endif %}</td>
+                <td class="num">{% if row.failed > 0 %}<span class="admin-jobs__pill admin-jobs__pill--failed">{{ row.failed }}</span>{% else %}—{% endif %}</td>
+                <td class="num">{% if row.killed > 0 %}<span class="admin-jobs__pill admin-jobs__pill--killed">{{ row.killed }}</span>{% else %}—{% endif %}</td>
+                <td>
+                    {% match row.last_seen %}
+                    {% when Some with (ts) %}{{ ts }}
+                    {% when None %}—
+                    {% endmatch %}
+                </td>
+                <td>
+                    {% if row.spark_max > 0 %}
+                    <svg class="admin-jobs__sparkline" width="120" height="24" viewBox="0 0 120 24">
+                        <polyline fill="none" stroke="#22c55e" stroke-width="1.5"
+                                  points="{{ row.spark_points }}" />
+                    </svg>
+                    <span class="admin-jobs__spark-max">peak {{ row.spark_max }}</span>
+                    {% else %}
+                    <span style="color: hsl(var(--muted-foreground)); font-size: 0.75rem;">no completions</span>
+                    {% endif %}
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% endif %}
+</section>
+
+<section class="admin-jobs__section">
+    <h2 class="admin-jobs__section-title">Recent failures</h2>
+    {% if failures.is_empty() %}
+    <p class="admin-jobs__empty">No recent Failed or Killed jobs.</p>
+    {% else %}
+    <table class="admin-jobs__table">
+        <thead>
+            <tr>
+                <th>Task</th>
+                <th>Status</th>
+                <th>Attempts</th>
+                <th>Run at</th>
+                <th>Detail</th>
+                <th>Error</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for f in failures %}
+            <tr class="admin-jobs__failure-row">
+                <td><strong>{{ f.job_type }}</strong></td>
+                <td><span class="admin-jobs__pill admin-jobs__pill--{{ f.status|lower }}">{{ f.status }}</span></td>
+                <td class="num">{{ f.attempts }} / {{ f.max_attempts }}</td>
+                <td>{{ f.run_at }}</td>
+                <td>
+                    {% match f.detail %}
+                    {% when Some with (d) %}{{ d }}
+                    {% when None %}—
+                    {% endmatch %}
+                </td>
+                <td><div class="admin-jobs__error">{{ f.error }}</div></td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% endif %}
+</section>
+
+<p class="admin-jobs__footnote">Auto-refreshes every 5 seconds. View only.</p>
+
+<script>
+    (function() {
+        const refresh = () => {
+            if (document.hidden) return;
+            const url = new URL(window.location.href);
+            fetch(url.pathname + url.search, { headers: { 'HX-Request': 'true' } })
+                .then(r => r.text())
+                .then(html => {
+                    const container = document.getElementById('main-content');
+                    if (container) container.innerHTML = html;
+                })
+                .catch(() => {});
+        };
+        setInterval(refresh, 5000);
+    })();
+</script>
+{% endblock %}

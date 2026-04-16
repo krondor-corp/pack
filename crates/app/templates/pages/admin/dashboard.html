@@ -3,9 +3,15 @@
 {% block subnav %}
 <div class="settings-nav__section">
     <span class="settings-nav__heading">Admin</span>
-    <a href="/_admin/" class="settings-nav__link settings-nav__link--active">
+    <a href="/_admin/" hx-get="/_admin/" hx-target="#main-content" hx-push-url="true"
+       class="settings-nav__link settings-nav__link--active">
         <uk-icon icon="layout-dashboard" ratio="0.75"></uk-icon>
         Overview
+    </a>
+    <a href="/_admin/jobs" hx-get="/_admin/jobs" hx-target="#main-content" hx-push-url="true"
+       class="settings-nav__link">
+        <uk-icon icon="activity" ratio="0.75"></uk-icon>
+        Jobs
     </a>
 </div>
 {% endblock %}
