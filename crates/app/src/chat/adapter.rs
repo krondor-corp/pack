@@ -9,7 +9,7 @@ use rig::message::{Text, ToolCall, ToolFunction, ToolResult, ToolResultContent, 
 use rig::OneOrMany;
 
 use crate::database::models::{ChatMessage, ChatMessageRole, ContentPart};
-use crate::http::mcp::ToolRegistry;
+use crate::http::mcp::McpServer;
 
 /// Why the last assistant turn stopped. Derived from the rig response's
 /// content (no explicit `stop_reason` field upstream).
@@ -110,15 +110,14 @@ pub fn to_rig_message(msg: &ChatMessage) -> Option<RigMessage> {
     }
 }
 
-/// Build rig tool definitions from the app's MCP registry.
-pub fn to_rig_tools(registry: &ToolRegistry) -> Vec<ToolDefinition> {
-    registry
-        .specs()
+/// Build rig tool definitions from the MCP server's opt-in tool catalogue.
+pub fn to_rig_tools(mcp: &McpServer) -> Vec<ToolDefinition> {
+    mcp.list()
         .into_iter()
         .map(|spec| ToolDefinition {
-            name: spec.name,
-            description: spec.description,
-            parameters: spec.schema,
+            name: spec["name"].as_str().unwrap_or_default().to_string(),
+            description: spec["description"].as_str().unwrap_or_default().to_string(),
+            parameters: spec["inputSchema"].clone(),
         })
         .collect()
 }

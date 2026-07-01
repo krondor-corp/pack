@@ -187,7 +187,10 @@ async fn ls_deep_returns_all_descendants() {
     let nodes = FsNode::ls(
         &db,
         &FsPath::new("/a").unwrap(),
-        &LsOptions { deep: true },
+        &LsOptions {
+            deep: true,
+            ..Default::default()
+        },
         U,
     )
     .await
@@ -245,7 +248,9 @@ async fn rm_document() {
     let path = FsPath::new("/gone.md").unwrap();
     FsNode::write(&db, &path, Some("bye"), U).await.unwrap();
 
-    FsNode::rm(&db, &path, &Default::default(), U).await.unwrap();
+    FsNode::rm(&db, &path, &Default::default(), U)
+        .await
+        .unwrap();
     let r = FsNode::resolve(&db, &path, U).await.unwrap();
     assert_eq!(r.state, ResolveState::Nothing);
 }
@@ -315,7 +320,9 @@ async fn rm_document_archives_chunks() {
     .await
     .unwrap();
 
-    FsNode::rm(&db, &path, &Default::default(), U).await.unwrap();
+    FsNode::rm(&db, &path, &Default::default(), U)
+        .await
+        .unwrap();
 
     let row: (
         Option<uuid::Uuid>,
@@ -469,7 +476,13 @@ async fn trigger_prevents_doc_under_doc() {
         .await
         .unwrap();
 
-    let err = FsNode::write(&db, &FsPath::new("/file.md/nested.md").unwrap(), Some("y"), U).await;
+    let err = FsNode::write(
+        &db,
+        &FsPath::new("/file.md/nested.md").unwrap(),
+        Some("y"),
+        U,
+    )
+    .await;
     assert!(err.is_err());
 }
 

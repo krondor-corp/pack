@@ -8,15 +8,15 @@ use uuid::Uuid;
 use crate::http::auth::RequireUser;
 use crate::state::AppState;
 
-/// `GET /tags/for/:node_id` — current tags on a document (JSON array of names).
+/// `GET /tags/for/:node_id` — current (own) tags on a document or folder.
 pub async fn get_for(
     RequireUser(user): RequireUser,
     State(state): State<AppState>,
     Path(node_id): Path<Uuid>,
 ) -> impl IntoResponse {
-    match FsNode::cat_by_id(&state.database, node_id).await {
-        Ok(node) if node.user_id() == user.id() => Json(node.tags().to_vec()).into_response(),
-        _ => (StatusCode::NOT_FOUND, "document not found").into_response(),
+    match FsNode::node_by_id(&state.database, node_id).await {
+        Ok(Some(node)) if node.user_id() == user.id() => Json(node.tags().to_vec()).into_response(),
+        _ => (StatusCode::NOT_FOUND, "node not found").into_response(),
     }
 }
 
@@ -33,9 +33,9 @@ pub async fn apply(
     Path(node_id): Path<Uuid>,
     body: Bytes,
 ) -> impl IntoResponse {
-    match FsNode::cat_by_id(&state.database, node_id).await {
-        Ok(n) if n.user_id() == user.id() => {}
-        _ => return (StatusCode::NOT_FOUND, "document not found").into_response(),
+    match FsNode::node_by_id(&state.database, node_id).await {
+        Ok(Some(n)) if n.user_id() == user.id() => {}
+        _ => return (StatusCode::NOT_FOUND, "node not found").into_response(),
     }
 
     let names = parse_tag_names(&body);

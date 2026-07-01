@@ -11,6 +11,9 @@ pub struct FileFormTemplate {
     pub content: String,
     pub node_id: Uuid,
     pub tree: Vec<TreeEntry>,
+    /// Active tag filter for the tree (comma-separated, raw for the input box).
+    /// Empty = unfiltered.
+    pub filter_tags: String,
     pub chunks: Option<ChunksPanel>,
     pub versions: Option<VersionsPanel>,
     pub backlinks: Option<BacklinksPanel>,

@@ -1,19 +1,18 @@
-service: <%= ENV['PROJECT_NAME'] %>-rust
+service: <%= `confit resolve project.name`.strip %>-rust
 
 deploy_timeout: 180
 
-image: <%= ENV['DOCKER_HUB_USERNAME'] %>/<%= ENV['PROJECT_NAME'] %>-rust
+image: <%= `confit resolve credentials.cloud.docker_hub_username`.strip %>/<%= `confit resolve project.name`.strip %>-rust
 
 servers:
   web:
-    - "<%= ENV['SERVER_IP'].strip %>"
+    - <%= `confit --set stage=production resolve credentials.server.ip`.strip %>
 
 ssh:
   user: root
-  keys: ["<%= ENV['SSH_PRIVATE_KEY_FILE'] %>"]
 
 registry:
-  username: <%= ENV['DOCKER_HUB_USERNAME'] %>
+  username: <%= `confit resolve credentials.cloud.docker_hub_username`.strip %>
   password:
     - DOCKER_HUB_TOKEN
 
@@ -26,15 +25,15 @@ builder:
 
 proxy:
   ssl: true
-  host: <%= ENV['HOST_NAME'] %>
-  app_port: 3000
+  host: <%= `confit resolve services.app.domain`.strip %>
+  app_port: <%= `confit resolve services.app.port`.strip %>
   healthcheck:
     path: /_status/livez
 
 env:
   clear:
     LISTEN_ADDRESS: 0.0.0.0:3000
-    HOST_NAME: https://<%= ENV['HOST_NAME'] %>
+    HOST_NAME: https://<%= `confit resolve services.app.domain`.strip %>
     LOG_LEVEL: info
     DATABASE_URL: postgres://postgres:password@pack-rust-postgres:5432/db
   secret:
@@ -51,7 +50,7 @@ env:
 accessories:
   postgres:
     image: pgvector/pgvector:pg17
-    host: <%= ENV['SERVER_IP'].strip %>
+    host: <%= `confit --set stage=production resolve credentials.server.ip`.strip %>
     port: "127.0.0.1:5432:5432"
     env:
       clear:

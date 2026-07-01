@@ -1,0 +1,47 @@
+<div class="editor-layout" data-path="{{ path }}" data-editing="false">
+    <aside class="tree-pane">
+        <div class="tree-pane__header">
+            <span class="tree-pane__title">Files</span>
+        </div>
+        <nav class="tree-pane__list" data-drop-root="/">
+            {% for entry in tree %}
+            {% if entry.is_folder %}
+            <div class="tree-item tree-item--folder"
+                 data-path="{{ entry.path }}" data-kind="folder"
+                 hx-get="/files{{ entry.path }}" hx-target="#main-content" hx-push-url="true"
+                 style="padding-left: {{ 8 + entry.depth * 14 }}px;">
+                <uk-icon icon="folder" ratio="0.6" class="tree-item__icon"></uk-icon>
+                <span class="tree-item__name">{{ entry.name }}</span>
+            </div>
+            {% else %}
+            <a href="/files{{ entry.path }}" hx-get="/files{{ entry.path }}"
+               hx-target="#main-content" hx-push-url="true"
+               class="tree-item tree-item--file"
+               data-path="{{ entry.path }}" data-kind="file"
+               style="padding-left: {{ 8 + entry.depth * 14 }}px;">
+                <uk-icon icon="file-text" ratio="0.6" class="tree-item__icon"></uk-icon>
+                <span class="tree-item__name">{{ entry.name }}</span>
+            </a>
+            {% endif %}
+            {% endfor %}
+        </nav>
+    </aside>
+
+    <div class="editor-main">
+        <div class="editor-body">
+            <div class="editor-container">
+                <div class="editor-title-row">
+                    <uk-icon icon="folder" ratio="1.1"></uk-icon>
+                    <h1 class="editor-title">{{ path }}</h1>
+                </div>
+                <div class="editor-metadata">
+                    <div class="editor-metadata__label">Folder tags</div>
+                    <p class="text-muted-foreground text-xs" style="margin:-0.2rem 0 0.6rem;">
+                        Applied to this folder and inherited by every document inside it (recursively).
+                    </p>
+                    <div data-island="tag-editor" data-path="{{ path }}"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

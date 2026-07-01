@@ -17,6 +17,8 @@ use crate::state::AppState;
 pub fn router() -> Router<AppState> {
     Router::new()
         .route("/", get(list_page).post(create))
+        .route("/namespace/rename", post(rename_namespace))
+        .route("/namespace/archive", post(archive_namespace))
         .route("/:id", post(update))
         .route("/:id/archive", post(archive))
         .route("/:id/unarchive", post(unarchive))
@@ -63,6 +65,7 @@ fn is_htmx(headers: &HeaderMap) -> bool {
 struct TagsPageTemplate {
     active: Vec<TagDefinition>,
     archived: Vec<TagDefinition>,
+    namespaces: Vec<String>,
     color_choices: Vec<ColorChoice>,
     error: Option<String>,
 }
@@ -90,9 +93,14 @@ async fn render_list_page(
     };
     let (active, archived): (Vec<_>, Vec<_>) = all.into_iter().partition(|t| !t.is_archived());
 
+    let namespaces = TagDefinition::namespaces(user_id, &state.database)
+        .await
+        .unwrap_or_default();
+
     let tmpl = TagsPageTemplate {
         active,
         archived,
+        namespaces,
         color_choices: color_choices(DEFAULT_COLOR),
         error,
     };
@@ -123,6 +131,20 @@ async fn create(
 
     if let Some(e) = err {
         return render_list_page(&state, user.id(), Some(e), &headers).await;
+    }
+
+    // A `namespace:value` name files the tag under that namespace (the prefix
+    // *is* the namespace — nothing to materialize). Just sanity-check shape.
+    if let Some((prefix, rest)) = name.split_once(':') {
+        if prefix.is_empty() || rest.is_empty() {
+            return render_list_page(
+                &state,
+                user.id(),
+                Some("Namespaced tags look like 'project:pack' — both sides required.".into()),
+                &headers,
+            )
+            .await;
+        }
     }
 
     match TagDefinition::create(
@@ -195,6 +217,66 @@ async fn update(
             (status, format!("failed to update tag: {e}")).into_response()
         }
     }
+}
+
+// --- Action: namespace rename / delete ---
+
+#[derive(Deserialize)]
+struct RenameNsForm {
+    old: String,
+    new: String,
+}
+
+async fn rename_namespace(
+    RequireUser(user): RequireUser,
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Form(form): Form<RenameNsForm>,
+) -> impl IntoResponse {
+    let old = form.old.trim();
+    let new = form.new.trim();
+    if new.is_empty() || new.contains(':') || new.chars().any(char::is_whitespace) {
+        return render_list_page(
+            &state,
+            user.id(),
+            Some("Namespace must be a single word with no ':' or spaces.".into()),
+            &headers,
+        )
+        .await;
+    }
+    match TagDefinition::rename_namespace(user.id(), old, new, &state.database).await {
+        Ok(()) => render_list_page(&state, user.id(), None, &headers).await,
+        Err(e) => {
+            let msg = if e
+                .as_database_error()
+                .is_some_and(|d| d.is_unique_violation())
+            {
+                format!("renaming would collide with an existing tag in '{new}'")
+            } else {
+                format!("rename failed: {e}")
+            };
+            render_list_page(&state, user.id(), Some(msg), &headers).await
+        }
+    }
+}
+
+#[derive(Deserialize)]
+struct ArchiveNsForm {
+    name: String,
+}
+
+async fn archive_namespace(
+    RequireUser(user): RequireUser,
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Form(form): Form<ArchiveNsForm>,
+) -> impl IntoResponse {
+    if let Err(e) =
+        TagDefinition::archive_namespace(user.id(), form.name.trim(), &state.database).await
+    {
+        tracing::warn!(error = %e, "tags: namespace archive failed");
+    }
+    render_list_page(&state, user.id(), None, &headers).await
 }
 
 // --- Action: archive / unarchive ---

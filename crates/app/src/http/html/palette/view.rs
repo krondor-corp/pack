@@ -1,6 +1,6 @@
 use axum::extract::{Query, State};
 use axum::response::Json;
-use pack_core::database::models::{ChatThread, TagDefinition};
+use pack_core::database::models::TagDefinition;
 use serde::{Deserialize, Serialize};
 
 use crate::ai::search_documents;
@@ -10,7 +10,6 @@ use crate::state::AppState;
 const SNIPPET_MAX: usize = 160;
 const DOC_LIMIT: usize = 8;
 const TAG_LIMIT: usize = 8;
-const CHAT_LIMIT: usize = 8;
 
 #[derive(Deserialize)]
 pub struct PaletteParams {
@@ -22,7 +21,6 @@ pub struct PaletteParams {
 pub struct PaletteResponse {
     documents: Vec<DocumentHit>,
     tags: Vec<TagHit>,
-    chats: Vec<ChatHit>,
 }
 
 #[derive(Serialize)]
@@ -40,13 +38,6 @@ struct TagHit {
     url: String,
 }
 
-#[derive(Serialize)]
-struct ChatHit {
-    id: String,
-    title: String,
-    url: String,
-}
-
 pub async fn handler(
     RequireUser(user): RequireUser,
     State(state): State<AppState>,
@@ -56,7 +47,6 @@ pub async fn handler(
     let (prefix, query) = match raw.chars().next() {
         Some('#') => (Some('#'), raw[1..].trim()),
         Some('/') => (Some('/'), raw[1..].trim()),
-        Some('@') => (Some('@'), raw[1..].trim()),
         _ => (None, raw),
     };
 
@@ -64,7 +54,6 @@ pub async fn handler(
         return Json(PaletteResponse {
             documents: Vec::new(),
             tags: Vec::new(),
-            chats: Vec::new(),
         });
     }
 
@@ -113,28 +102,7 @@ pub async fn handler(
         Vec::new()
     };
 
-    let chats = if matches!(prefix, None | Some('@')) {
-        ChatThread::list_for_user(user.id(), &state.database)
-            .await
-            .unwrap_or_default()
-            .into_iter()
-            .filter(|t| t.title().to_lowercase().contains(&needle))
-            .take(CHAT_LIMIT)
-            .map(|t| ChatHit {
-                url: format!("/chat/{}", t.id()),
-                id: t.id().to_string(),
-                title: t.title().to_string(),
-            })
-            .collect()
-    } else {
-        Vec::new()
-    };
-
-    Json(PaletteResponse {
-        documents,
-        tags,
-        chats,
-    })
+    Json(PaletteResponse { documents, tags })
 }
 
 fn truncate(text: &str, max: usize) -> String {

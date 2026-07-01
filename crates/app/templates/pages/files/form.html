@@ -15,6 +15,31 @@
                 <uk-icon icon="folder-plus" ratio="0.7"></uk-icon>
             </button>
         </div>
+        <div class="tree-filter tag-chip-input" data-tag-picker
+             data-base="/files" data-selected="{{ filter_tags }}">
+            <div class="tree-filter__chips" data-role="chips"></div>
+            <div class="tree-filter__trigger-wrap">
+                <button type="button" class="tag-chip-input__trigger"
+                        data-role="trigger" aria-haspopup="listbox" aria-expanded="false">
+                    <span class="tag-chip-input__trigger-icon" aria-hidden="true">+</span>
+                    <span class="tag-chip-input__trigger-label">Filter by tag</span>
+                </button>
+                <div class="tag-chip-input__popover" data-role="popover" hidden>
+                    <div class="tag-chip-input__search">
+                        <input type="text" class="tag-chip-input__text"
+                               placeholder="Filter tags…" autocomplete="off"
+                               spellcheck="false" data-role="input" />
+                    </div>
+                    <div class="tag-chip-input__options" data-role="options" role="listbox"></div>
+                    <div class="tag-chip-input__empty-hint" data-role="empty-hint" hidden>
+                        No matching tags. <a href="/settings/tags">Create one</a>.
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% if !filter_tags.is_empty() && tree.is_empty() %}
+        <p class="tree-filter__empty">No files match this filter.</p>
+        {% endif %}
         <nav id="tree-list" class="tree-pane__list" data-drop-root="/">
             {% for entry in tree %}
             {% if entry.is_folder %}
@@ -22,6 +47,9 @@
                  draggable="true"
                  data-path="{{ entry.path }}"
                  data-kind="folder"
+                 hx-get="/files{{ entry.path }}"
+                 hx-target="#main-content"
+                 hx-push-url="true"
                  style="padding-left: {{ 8 + entry.depth * 14 }}px;">
                 <uk-icon icon="folder" ratio="0.6" class="tree-item__icon"></uk-icon>
                 <span class="tree-item__name">{{ entry.name }}</span>
@@ -94,8 +122,10 @@
                     </nav>
                 </div>
                 {% if chunks.is_none() && versions.is_none() && backlinks.is_none() %}
-                <div class="editor-metadata" id="editor-metadata" hidden>
-                    <!-- Metadata slot: authors, tags, etc. -->
+                <div class="editor-metadata" id="editor-metadata">
+                    <!-- Rust/WASM island: tag editor (own tags editable, inherited shown read-only) -->
+                    <div class="editor-metadata__label">Tags</div>
+                    <div data-island="tag-editor" data-path="{% match file_path %}{% when Some with (p) %}{{ p }}{% when None %}{% endmatch %}"></div>
                 </div>
                 {% endif %}
                 <div class="editor-byline">
@@ -294,9 +324,7 @@
         initEditor();
         const { initTree } = await import("/static/tree.js");
         initTree();
-        // Tag chip input — explicit call so it re-runs on every htmx swap
-        // (module-top-level auto-init fires only on the first import).
-        const { autoInitEditorTagChip } = await import("/static/tag-chip.js");
-        autoInitEditorTagChip();
+        // Tags are now handled by the Rust/WASM `tag-editor` island (mounted by
+        // the loader in base.html); the old tag-chip.js path is retired here.
     })();
 </script>

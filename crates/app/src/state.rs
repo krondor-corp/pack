@@ -8,11 +8,9 @@ use crate::ai::{Ai, AiSetupError};
 use crate::config::Config;
 use crate::database::Database;
 use crate::events::EventBus;
-use crate::http::mcp::tools::{
-    FsCatTool, FsEditTool, FsFindByTagsTool, FsLsTool, FsRmTool, FsStatTool, FsWriteTool,
-    ListTagsTool, SearchDocumentsTool, SetTagsTool,
-};
-use crate::http::mcp::{PingTool, ToolRegistry};
+use crate::http::auth::device::DeviceStore;
+use crate::http::mcp::McpServer;
+use crate::http::procedures::{self, ProcedureRegistry};
 use crate::sync::DocSyncManager;
 use crate::tasks::TaskProducer;
 
@@ -28,7 +26,9 @@ pub struct AppState {
     pub tasks: TaskProducer,
     pub sync: DocSyncManager,
     pub ai: Ai,
-    pub tools: ToolRegistry,
+    pub mcp: McpServer,
+    pub procedures: ProcedureRegistry,
+    pub device: DeviceStore,
     pub refs: Arc<RefRegistry>,
     pub ref_search: Arc<RefSearchRegistry>,
 }
@@ -56,19 +56,26 @@ impl AppState {
         let mut ref_search = RefSearchRegistry::new();
         ref_search.register(RefEntity::Doc, Box::new(DocSearch::new(database.clone())));
 
-        let tools = ToolRegistry::builder()
-            .with(PingTool)
-            .with(FsLsTool)
-            .with(FsCatTool)
-            .with(FsStatTool)
-            .with(FsFindByTagsTool)
-            .with(FsWriteTool)
-            .with(FsEditTool)
-            .with(FsRmTool)
-            .with(SearchDocumentsTool)
-            .with(ListTagsTool)
-            .with(SetTagsTool)
-            .build();
+        // Procedures are the single definition, registered once. The /rpc
+        // transport serves them all raw; the MCP server exposes an opt-in
+        // catalogue of them as tools to agents.
+        let procedures = procedures::registry();
+        let mcp = McpServer::new(
+            procedures.clone(),
+            &[
+                "ping",
+                "fs_ls",
+                "fs_cat",
+                "fs_stat",
+                "fs_find_by_tags",
+                "fs_write",
+                "fs_edit",
+                "fs_rm",
+                "search_documents",
+                "list_tags",
+                "set_tags",
+            ],
+        );
 
         Ok(Self {
             database,
@@ -81,7 +88,9 @@ impl AppState {
             tasks,
             sync,
             ai,
-            tools,
+            mcp,
+            procedures,
+            device: DeviceStore::new(),
             refs: Arc::new(refs),
             ref_search: Arc::new(ref_search),
         })

@@ -1,0 +1,71 @@
+# Pack — central configuration. Everything flows through here.
+# Providers resolve scheme:// URIs to real values; {ref} interpolates
+# between config values; secret:// masks values in output.
+#
+# Migrated from the old .env.project / .env.vault + bin/vault setup.
+# Values marked REVIEW were not recoverable from git (the old env files
+# were gitignored) — confirm them before deploying.
+
+[providers.op]
+cmd = "op read {uri}"
+
+[providers.tf]
+cmd = "TF_TOKEN_app_terraform_io=$(confit resolve --reveal credentials.cloud.tfc_token) terraform -chdir=iac/stages/{stage} output -raw {path}"
+
+[project]
+name = "pack"
+dns_zone = "krondor.org"            # REVIEW — parent Cloudflare zone
+dns_root_zone = "pack.krondor.org"  # REVIEW — production hostname
+tfc_org = "pack-org"                # REVIEW — Terraform Cloud org
+admin_email = "al@krondor.org"      # REVIEW
+use_private_repos = false
+
+[vars]
+stage = "production"
+
+[vaults]
+cloud = "cloud-providers"           # REVIEW — 1Password vault holding cloud creds
+app = "pack-{vars.stage}"
+
+# Local container runtime (podman or docker). Used by bin/postgres and
+# the bin/config runtime check.
+[runtime]
+container = "podman"
+
+[services.app]
+domain = "{project.dns_root_zone}"
+port = 3000
+
+[credentials.server]
+ip = "tf://server_ip"
+
+[credentials.ssh]
+private_key = "secret://tf://ssh_private_key"
+
+[credentials.cloud]
+docker_hub_username = "amiller68"   # REVIEW
+docker_hub_token = "secret://op://{vaults.cloud}/DOCKER_HUB_TOKEN/credential"
+cloudflare_api_token = "secret://op://{vaults.cloud}/CLOUDFLARE_API_TOKEN/credential"
+cloudflare_account_id = "op://{vaults.cloud}/CLOUDFLARE_API_TOKEN/username"
+digitalocean_token = "secret://op://{vaults.cloud}/DO_API_TOKEN/credential"
+tfc_token = "secret://op://{vaults.cloud}/TERRAFORM_CLOUD_API_TOKEN/credential"
+
+[credentials.app]
+anthropic_api_key = "secret://op://{vaults.app}/ANTHROPIC/credential"
+voyage_api_key = "secret://op://{vaults.app}/VOYAGE_AI/credential"
+google_o_auth_client_id = "secret://op://{vaults.app}/GOOGLE_O_AUTH_CLIENT/username"
+google_o_auth_client_secret = "secret://op://{vaults.app}/GOOGLE_O_AUTH_CLIENT/credential"
+
+# Co-located Postgres with pgvector. Pack's startup migrations run
+# `CREATE EXTENSION IF NOT EXISTS vector;`, so the image must ship pgvector.
+[accessories.postgres]
+image = "pgvector/pgvector:pg17"
+port = "$(source bin/config && echo $POSTGRES_PORT)"
+url = "$(bin/postgres endpoint)"
+
+# Branch-aware values (db name, port offset) for multi-worktree dev.
+[worktree]
+branch = "$(source bin/config && echo $BRANCH)"
+branch_slug = "$(source bin/config && echo $BRANCH_SLUG)"
+port_offset = "$(source bin/config && echo $PORT_OFFSET)"
+db_name = "$(source bin/config && echo $DB_NAME)"

@@ -24,7 +24,8 @@ use crate::database::models::{
     ChatMessageRole, ContentPart, User,
 };
 use crate::events::{AppEvent, ChatEvent, Envelope, Scope};
-use crate::http::mcp::{ToolError, ToolRegistry};
+use crate::http::mcp::McpServer;
+use crate::http::procedures::Ctx;
 use crate::state::AppState;
 
 use super::adapter::{from_rig_streamed, to_rig_message, to_rig_tools, StopReason};
@@ -74,12 +75,6 @@ pub enum RunnerError {
 impl From<CompletionError> for RunnerError {
     fn from(e: CompletionError) -> Self {
         RunnerError::Provider(e.to_string())
-    }
-}
-
-impl From<ToolError> for RunnerError {
-    fn from(e: ToolError) -> Self {
-        RunnerError::Tool(e.to_string())
     }
 }
 
@@ -202,7 +197,7 @@ impl<'a> CompletionRunner<'a> {
         user: &User,
     ) -> Result<TurnTotals, RunnerError> {
         let db = &self.state.database;
-        let tools = to_rig_tools(&self.state.tools);
+        let tools = to_rig_tools(&self.state.mcp);
         let mut totals = TurnTotals::default();
 
         for _ in 0..MAX_ITERATIONS {
@@ -262,7 +257,7 @@ impl<'a> CompletionRunner<'a> {
             let mut result_parts = Vec::new();
             for (tool_id, tool_name, input) in turn.tool_uses() {
                 let result =
-                    execute_tool(&self.state.tools, tool_name, user, input, self.state).await;
+                    execute_tool(&self.state.mcp, tool_name, user, input, self.state).await;
                 let (text, is_error) = match result {
                     Ok(v) => (tool_result_text(&v), false),
                     Err(e) => (e.to_string(), true),
@@ -325,16 +320,20 @@ fn build_request(
 }
 
 async fn execute_tool(
-    registry: &ToolRegistry,
+    mcp: &McpServer,
     name: &str,
     user: &User,
     input: &Value,
     state: &AppState,
 ) -> Result<Value, RunnerError> {
-    registry
-        .call(name, user, input, state)
+    let ctx = Ctx {
+        user,
+        state,
+        api_key: None,
+    };
+    mcp.call(name, &ctx, input.clone())
         .await
-        .map_err(Into::into)
+        .map_err(|(_, message)| RunnerError::Tool(message))
 }
 
 /// Flatten the MCP tool envelope `{ content: [{type:"text", text: ...}], isError }`

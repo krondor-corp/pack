@@ -45,6 +45,22 @@ impl TagDefinition {
         self.description.as_deref()
     }
 
+    /// The namespace (facet) this tag belongs to — the `name` prefix before the
+    /// first `:`. `None` for a loose tag (no colon). Derived, not stored.
+    pub fn namespace(&self) -> Option<&str> {
+        self.name.split_once(':').map(|(prefix, _)| prefix)
+    }
+
+    /// True if this tag belongs to the given namespace (for UI grouping).
+    pub fn in_namespace(&self, namespace: &str) -> bool {
+        self.namespace() == Some(namespace)
+    }
+
+    /// True if this tag has no namespace (loose — no `:` in the name).
+    pub fn is_loose(&self) -> bool {
+        !self.name.contains(':')
+    }
+
     pub fn archived_at(&self) -> Option<&DateTime<Utc>> {
         self.archived_at.as_ref()
     }
@@ -61,7 +77,8 @@ impl TagDefinition {
         &self.updated_at
     }
 
-    /// Register a new tag under `user_id`.
+    /// Register a new tag under `user_id`. If `name` is `namespace:value`, the
+    /// namespace is simply the prefix — there's no separate row to create.
     pub async fn create(
         name: &str,
         color: &str,
@@ -81,10 +98,68 @@ impl TagDefinition {
         .await
     }
 
+    /// Distinct active namespace names (tag-name prefixes), ordered. Derived
+    /// from `name` — namespaces aren't stored.
+    pub async fn namespaces(user_id: Uuid, db: &Database) -> Result<Vec<String>, sqlx::Error> {
+        let rows: Vec<(String,)> = sqlx::query_as(
+            "SELECT DISTINCT split_part(name, ':', 1) AS ns FROM tag_definition \
+             WHERE user_id = $1 AND archived_at IS NULL AND position(':' IN name) > 0 \
+             ORDER BY ns",
+        )
+        .bind(user_id)
+        .fetch_all(&**db)
+        .await?;
+        Ok(rows.into_iter().map(|(n,)| n).collect())
+    }
+
+    /// Rename a namespace by rewriting the `prefix:` of every active tag in it
+    /// (`old:* → new:*`) in one statement. Tags are referenced by id through
+    /// `fs_node_tag`/`profile_tag` and the doc view joins names live, so the
+    /// rename flows to documents + search automatically. Scoped to the owner.
+    pub async fn rename_namespace(
+        user_id: Uuid,
+        old: &str,
+        new: &str,
+        db: &Database,
+    ) -> Result<(), sqlx::Error> {
+        sqlx::query(
+            "UPDATE tag_definition \
+             SET name = $1 || substring(name FROM position(':' IN name)), updated_at = NOW() \
+             WHERE user_id = $2 AND archived_at IS NULL \
+               AND split_part(name, ':', 1) = $3 AND position(':' IN name) > 0",
+        )
+        .bind(new)
+        .bind(user_id)
+        .bind(old)
+        .execute(&**db)
+        .await?;
+        Ok(())
+    }
+
+    /// Archive every active tag in a namespace (the namespace then "disappears"
+    /// since it has no active tags). Scoped to the owner.
+    pub async fn archive_namespace(
+        user_id: Uuid,
+        namespace: &str,
+        db: &Database,
+    ) -> Result<(), sqlx::Error> {
+        sqlx::query(
+            "UPDATE tag_definition SET archived_at = NOW() \
+             WHERE user_id = $1 AND archived_at IS NULL \
+               AND split_part(name, ':', 1) = $2 AND position(':' IN name) > 0",
+        )
+        .bind(user_id)
+        .bind(namespace)
+        .execute(&**db)
+        .await?;
+        Ok(())
+    }
+
     /// Update an existing tag. Only the owner's row is affected. Returns
     /// `Ok(None)` if no active row for `(user_id, id)` exists. Name changes
-    /// require external cascade — callers are responsible for rewriting any
-    /// `fs_node.tags` entries that reference the old name.
+    /// propagate automatically — `fs_node`/`api_key` reference the tag by id
+    /// through junction tables and resolve names live, so there is nothing to
+    /// cascade.
     pub async fn update(
         id: Uuid,
         name: &str,

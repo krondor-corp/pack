@@ -16,18 +16,6 @@
 .main-content:has(.sidebar--pinned) .editor-layout,
 .sidebar--collapsed:hover ~ .main-content .editor-layout { left: var(--sidebar-w); width: calc(100vw - var(--sidebar-w)); }
 
-/* When the chat drawer is open, editor-layout shrinks on the right so the
-   drawer pushes content instead of overlaying it. Driven by cleanup's
-   #chat-drawer[data-state="drawer"] signal + --chat-drawer-w CSS var. */
-body:has(#chat-drawer[data-state="drawer"]:not([hidden])) .editor-layout {
-    width: calc(100vw - var(--sidebar-icon-col) - var(--chat-drawer-w));
-}
-
-body:has(.sidebar--pinned):has(#chat-drawer[data-state="drawer"]:not([hidden])) .editor-layout,
-body:has(.sidebar--collapsed:hover):has(#chat-drawer[data-state="drawer"]:not([hidden])) .editor-layout {
-    width: calc(100vw - var(--sidebar-w) - var(--chat-drawer-w));
-}
-
 /* Tree pane — file tree alongside the editor */
 .tree-pane {
     flex-shrink: 0;
@@ -796,3 +784,73 @@ body:has(.sidebar--collapsed:hover):has(#chat-drawer[data-state="drawer"]:not([h
     text-overflow: ellipsis;
     max-width: 50%;
 }
+
+/* --- File tree tag filter --- */
+.tree-filter {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.35rem 0.5rem;
+    border-bottom: 1px solid hsl(var(--border));
+}
+.tree-filter__icon { color: hsl(var(--muted-foreground)); flex-shrink: 0; }
+.tree-filter__input {
+    flex: 1;
+    min-width: 0;
+    background: transparent;
+    border: none;
+    outline: none;
+    font-size: 0.8rem;
+    color: hsl(var(--foreground));
+}
+.tree-filter__input::placeholder { color: hsl(var(--muted-foreground)); }
+.tree-filter__clear {
+    flex-shrink: 0;
+    color: hsl(var(--muted-foreground));
+    display: inline-flex;
+    cursor: pointer;
+}
+.tree-filter__clear:hover { color: hsl(var(--foreground)); }
+.tree-filter__empty {
+    font-size: 0.78rem;
+    color: hsl(var(--muted-foreground));
+    padding: 0.5rem 0.6rem;
+}
+
+/* Folder rows open the folder view (tags + contents) on click */
+.tree-item--folder[draggable="true"] { cursor: pointer; }
+.tree-item--folder:hover { color: hsl(var(--foreground)); background: hsl(var(--muted)); }
+
+/* Focused folder view */
+.folder-view { max-width: 44rem; margin: 0 auto; padding: 2.5rem 2rem 4rem; }
+.folder-view__head { display: flex; align-items: baseline; gap: 0.75rem; margin-bottom: 1.25rem; }
+.folder-view__back { font-size: 0.8rem; color: hsl(var(--muted-foreground)); text-decoration: none; }
+.folder-view__back:hover { color: hsl(var(--foreground)); }
+.folder-view__title { font-size: 1.4rem; font-weight: 300; margin: 0; }
+.folder-view__tags { margin-bottom: 1.5rem; }
+.folder-view__list { list-style: none; margin: 0; padding: 0; }
+.folder-view__item { border-top: 1px solid hsl(var(--border)); }
+.folder-view__link {
+    display: flex; align-items: center; gap: 0.5rem; padding: 0.5rem 0.25rem;
+    color: hsl(var(--foreground)); text-decoration: none; font-size: 0.9rem;
+}
+.folder-view__link:hover { background: hsl(var(--muted)); }
+
+/* --- File tree tag-filter picker --- */
+.tree-filter {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.4rem 0.6rem;
+    border-bottom: 1px solid hsl(var(--border));
+    position: relative;
+}
+.tree-filter__chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+    width: 100%;
+}
+.tree-filter__chips:empty { display: none; }
+.tree-filter__trigger-wrap { position: relative; }

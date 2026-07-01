@@ -155,7 +155,7 @@ async fn execute(fs_node_id: Uuid, ai: &Ai, db: &Database) -> Result<(), ChunkEm
             .collect();
         ai.embedder.embed_document(&texts).await?
     };
-    let mut fresh_iter = fresh_indexes.into_iter().zip(fresh_vectors.into_iter());
+    let mut fresh_iter = fresh_indexes.into_iter().zip(fresh_vectors);
     let mut next_fresh = fresh_iter.next();
 
     let mut tx = db.begin().await?;

@@ -4,7 +4,7 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::response::{Html, IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::Router;
-use pack_core::database::models::ApiKey;
+use pack_core::database::models::{ApiKey, Profile};
 use serde::Deserialize;
 use uuid::Uuid;
 
@@ -22,6 +22,7 @@ pub fn router() -> Router<AppState> {
 #[template(path = "pages/settings/api_keys.html")]
 struct ApiKeysPageTemplate {
     keys: Vec<ApiKey>,
+    profiles: Vec<Profile>,
     new_token: Option<NewTokenView>,
     error: Option<String>,
 }
@@ -46,6 +47,9 @@ async fn list_page(
 #[derive(Deserialize)]
 struct CreateForm {
     name: String,
+    /// Profile id to attach (its tags are write-stamped). Empty = none.
+    #[serde(default)]
+    profile_id: String,
 }
 
 async fn create(
@@ -76,7 +80,18 @@ async fn create(
         .await;
     }
 
-    match ApiKey::mint(&state.database, user.id(), &name).await {
+    // Attach the selected profile (empty/invalid → none). mint validates
+    // ownership.
+    let profile_id = {
+        let t = form.profile_id.trim();
+        if t.is_empty() {
+            None
+        } else {
+            Uuid::parse_str(t).ok()
+        }
+    };
+
+    match ApiKey::mint(&state.database, user.id(), &name, profile_id).await {
         Ok((_, raw)) => {
             let new_token = Some(NewTokenView { name, raw });
             render_page(&state, user.id(), new_token, None, &headers).await
@@ -129,9 +144,13 @@ async fn render_page(
             return (StatusCode::INTERNAL_SERVER_ERROR, "failed to load api keys").into_response();
         }
     };
+    let profiles = Profile::list(user_id, &state.database)
+        .await
+        .unwrap_or_default();
 
     let tmpl = ApiKeysPageTemplate {
         keys,
+        profiles,
         new_token,
         error,
     };

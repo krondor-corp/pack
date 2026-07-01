@@ -1,0 +1,232 @@
+//! Procedures: the transport-neutral core of a callable operation.
+//!
+//! A procedure is a concrete struct with concrete `Input`/`Output` types and a
+//! single `run`. It knows nothing about HTTP, JSON-RPC framing, or MCP — it's
+//! just the minimal `params -> result` logic. Transports wrap it:
+//!
+//!   - `http::rpc`  exposes procedures as plain JSON-RPC methods (raw result).
+//!   - `http::mcp`  wraps the same procedures as MCP tools (adds the
+//!     `content`/`structuredContent`/`isError` envelope) via the blanket
+//!     `impl<P: Procedure> Tool for P`.
+//!
+//! Object safety: [`Procedure`] has associated types so it isn't object-safe.
+//! The blanket [`ErasedProcedure`] impl erases the types to `Value -> Value` so
+//! procedures can live behind `dyn` in a registry and be dispatched by name.
+
+pub mod fs;
+pub mod ping;
+pub mod search;
+pub mod tags;
+
+use std::collections::HashMap;
+use std::sync::Arc;
+
+use async_trait::async_trait;
+use serde::de::DeserializeOwned;
+use serde::Serialize;
+use serde_json::{json, Value};
+
+use crate::database::models::{ApiKey, User};
+use crate::state::AppState;
+
+/// Per-call context. Bundles the authenticated principal and shared app state
+/// so procedures depend on neither the transport nor the extractor types.
+///
+/// `api_key` is `Some` only when the caller authenticated with an API key
+/// (bearer token); session-cookie callers have `None`. Procedures use it for
+/// tag write-stamping — see `ApiKey::tag_names`.
+pub struct Ctx<'a> {
+    pub user: &'a User,
+    pub state: &'a AppState,
+    pub api_key: Option<&'a ApiKey>,
+}
+
+/// Error from a procedure. `code()` maps to JSON-RPC error codes at the
+/// transport boundary; `Failed` covers domain failures (not found, conflict, …)
+/// in the implementation-defined server-error range.
+#[derive(Debug, thiserror::Error)]
+pub enum ProcedureError {
+    #[error("invalid params: {0}")]
+    InvalidParams(String),
+    #[error("{0}")]
+    Failed(String),
+    #[error("internal: {0}")]
+    Internal(String),
+}
+
+impl ProcedureError {
+    pub fn code(&self) -> i32 {
+        match self {
+            ProcedureError::InvalidParams(_) => -32602,
+            ProcedureError::Failed(_) => -32000,
+            ProcedureError::Internal(_) => -32603,
+        }
+    }
+}
+
+/// Derive the JSON Schema for a procedure's typed `Output`, for `outputSchema`.
+/// Procedures forward to this from `output_schema()`.
+pub fn schema_of<T: schemars::JsonSchema>() -> Value {
+    serde_json::to_value(schemars::schema_for!(T)).unwrap_or_else(|_| json!({}))
+}
+
+/// A callable operation with concrete, typed input and output. Implement this
+/// on a unit struct per operation.
+#[async_trait]
+pub trait Procedure: Send + Sync {
+    type Input: DeserializeOwned + Send;
+    type Output: Serialize;
+
+    fn name(&self) -> &'static str;
+    fn description(&self) -> &'static str;
+    fn input_schema(&self) -> Value;
+    fn output_schema(&self) -> Option<Value> {
+        None
+    }
+
+    async fn run(&self, ctx: &Ctx<'_>, input: Self::Input) -> Result<Self::Output, ProcedureError>;
+}
+
+/// Object-safe view of a [`Procedure`]: untyped `Value -> Value`, so procedures
+/// can be stored behind `dyn` and dispatched by name. Provided automatically
+/// for every `Procedure` — you never implement this by hand.
+#[async_trait]
+pub trait ErasedProcedure: Send + Sync {
+    fn name(&self) -> &'static str;
+    fn description(&self) -> &'static str;
+    fn input_schema(&self) -> Value;
+    fn output_schema(&self) -> Option<Value>;
+    async fn invoke(&self, ctx: &Ctx<'_>, params: Value) -> Result<Value, ProcedureError>;
+}
+
+#[async_trait]
+impl<P: Procedure> ErasedProcedure for P {
+    fn name(&self) -> &'static str {
+        Procedure::name(self)
+    }
+    fn description(&self) -> &'static str {
+        Procedure::description(self)
+    }
+    fn input_schema(&self) -> Value {
+        Procedure::input_schema(self)
+    }
+    fn output_schema(&self) -> Option<Value> {
+        Procedure::output_schema(self)
+    }
+
+    async fn invoke(&self, ctx: &Ctx<'_>, params: Value) -> Result<Value, ProcedureError> {
+        // Absent params arrive as null; coerce to `{}` so zero/optional-field
+        // input structs deserialize cleanly.
+        let params = if params.is_null() {
+            Value::Object(serde_json::Map::new())
+        } else {
+            params
+        };
+        let input: P::Input = serde_json::from_value(params)
+            .map_err(|e| ProcedureError::InvalidParams(e.to_string()))?;
+        let output = self.run(ctx, input).await?;
+        serde_json::to_value(output).map_err(|e| ProcedureError::Internal(e.to_string()))
+    }
+}
+
+/// Name-indexed catalog of procedures, shared by every transport.
+#[derive(Default, Clone)]
+pub struct ProcedureRegistry {
+    procs: Arc<HashMap<&'static str, Arc<dyn ErasedProcedure>>>,
+}
+
+impl ProcedureRegistry {
+    pub fn builder() -> ProcedureRegistryBuilder {
+        ProcedureRegistryBuilder::default()
+    }
+
+    pub fn get(&self, name: &str) -> Option<Arc<dyn ErasedProcedure>> {
+        self.procs.get(name).cloned()
+    }
+
+    /// Metadata for every procedure, sorted by name — `{name, description,
+    /// inputSchema, outputSchema?}`. Used by transports to advertise methods.
+    pub fn list(&self) -> Vec<Value> {
+        let mut entries: Vec<_> = self.procs.values().collect();
+        entries.sort_by_key(|p| p.name());
+        entries
+            .into_iter()
+            .map(|p| {
+                let mut spec = json!({
+                    "name": p.name(),
+                    "description": p.description(),
+                    "inputSchema": p.input_schema(),
+                });
+                if let Some(output) = p.output_schema() {
+                    spec["outputSchema"] = output;
+                }
+                spec
+            })
+            .collect()
+    }
+}
+
+/// The canonical set of procedures, registered once. Both transports build
+/// their catalog from this: `/rpc` over the `ProcedureRegistry` directly, and
+/// `/mcp` over the same procedures wrapped as `Tool`s.
+pub fn registry() -> ProcedureRegistry {
+    ProcedureRegistry::builder()
+        .with(ping::Ping)
+        .with(fs::FsLs)
+        .with(fs::FsCat)
+        .with(fs::FsStat)
+        .with(fs::FsFindByTags)
+        .with(fs::FsWrite)
+        .with(fs::FsEdit)
+        .with(fs::FsRm)
+        .with(search::SearchDocuments)
+        .with(tags::ListTags)
+        .with(tags::GetTags)
+        .with(tags::SetTags)
+        .build()
+}
+
+#[derive(Default)]
+pub struct ProcedureRegistryBuilder {
+    procs: HashMap<&'static str, Arc<dyn ErasedProcedure>>,
+}
+
+impl ProcedureRegistryBuilder {
+    pub fn with<P: Procedure + 'static>(mut self, procedure: P) -> Self {
+        let name = procedure.name();
+        self.procs
+            .insert(name, Arc::new(procedure) as Arc<dyn ErasedProcedure>);
+        self
+    }
+
+    pub fn build(self) -> ProcedureRegistry {
+        ProcedureRegistry {
+            procs: Arc::new(self.procs),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::http::procedures::ping::Ping;
+
+    #[test]
+    fn error_codes_map_to_jsonrpc() {
+        assert_eq!(ProcedureError::InvalidParams("x".into()).code(), -32602);
+        assert_eq!(ProcedureError::Failed("x".into()).code(), -32000);
+        assert_eq!(ProcedureError::Internal("x".into()).code(), -32603);
+    }
+
+    #[test]
+    fn registry_lists_procedure_metadata() {
+        let registry = ProcedureRegistry::builder().with(Ping).build();
+        let list = registry.list();
+        assert_eq!(list.len(), 1);
+        assert_eq!(list[0]["name"], "ping");
+        assert_eq!(list[0]["inputSchema"]["type"], "object");
+        assert!(list[0]["outputSchema"].is_object());
+        assert!(registry.get("ping").is_some());
+        assert!(registry.get("nope").is_none());
+    }
+}

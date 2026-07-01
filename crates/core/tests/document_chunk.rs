@@ -84,9 +84,14 @@ async fn sweep_orphaned_deletes_only_detached_rows() {
     // gone: one archived 10m ago — orphan but fresher than cutoff
     insert_chunk_at(&db, gone_id, Some(now - Duration::minutes(10))).await;
 
-    FsNode::rm(&db, &FsPath::new("/g.md").unwrap(), &RmOptions::default(), U)
-        .await
-        .unwrap();
+    FsNode::rm(
+        &db,
+        &FsPath::new("/g.md").unwrap(),
+        &RmOptions::default(),
+        U,
+    )
+    .await
+    .unwrap();
 
     let cutoff = now - Duration::hours(24);
     let removed = document_chunk::sweep_orphaned(&db, cutoff).await.unwrap();
@@ -167,9 +172,14 @@ async fn prune_fs_node_history_ignores_orphans() {
     insert_chunk_at(&db, node_id, Some(now - Duration::minutes(2))).await;
 
     // Delete the node → its chunks become orphans (fs_node_id NULL).
-    FsNode::rm(&db, &FsPath::new("/p.md").unwrap(), &RmOptions::default(), U)
-        .await
-        .unwrap();
+    FsNode::rm(
+        &db,
+        &FsPath::new("/p.md").unwrap(),
+        &RmOptions::default(),
+        U,
+    )
+    .await
+    .unwrap();
 
     let removed = document_chunk::prune_fs_node_history(&db, 1).await.unwrap();
     assert_eq!(removed, 0, "orphans are not touched by history prune");
@@ -202,9 +212,14 @@ async fn count_reports_live_archived_orphaned() {
     assert_eq!(before.archived, 1);
     assert_eq!(before.orphaned, 0);
 
-    FsNode::rm(&db, &FsPath::new("/b.md").unwrap(), &RmOptions::default(), U)
-        .await
-        .unwrap();
+    FsNode::rm(
+        &db,
+        &FsPath::new("/b.md").unwrap(),
+        &RmOptions::default(),
+        U,
+    )
+    .await
+    .unwrap();
 
     let after = document_chunk::count(&db).await.unwrap();
     assert_eq!(after.live, 1, "a's live chunk remains");

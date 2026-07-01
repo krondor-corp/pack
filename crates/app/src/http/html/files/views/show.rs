@@ -1,19 +1,30 @@
 use askama::Template;
-use axum::extract::{Path, State};
+use axum::extract::{Path, Query, State};
 use axum::response::{Html, IntoResponse, Redirect};
 use pack_core::database::models::{FsNode, ResolveState};
 use pack_core::database::types::FsPath;
 
 use crate::http::auth::RequireUser;
 use crate::http::html::files::template::FileFormTemplate;
-use crate::http::html::files::tree;
+use crate::http::html::files::tree::{self, parse_filter, FilterQuery, TreeEntry};
 use crate::http::html::{is_htmx, wrap};
 use crate::state::AppState;
+
+/// Folder view: the same editor-layout shell (tree kept), with the folder's
+/// tag editor (WASM island) in the editor space. Rendered when a folder path
+/// is opened; documents still open in the document editor.
+#[derive(Template)]
+#[template(path = "pages/files/folder.html")]
+struct FolderViewTemplate {
+    path: String,
+    tree: Vec<TreeEntry>,
+}
 
 pub async fn handler(
     RequireUser(user): RequireUser,
     State(state): State<AppState>,
     Path(path): Path<String>,
+    Query(filter): Query<FilterQuery>,
     request: axum::http::Request<axum::body::Body>,
 ) -> impl IntoResponse {
     let fs_path = match FsPath::new(&format!("/{path}")) {
@@ -26,24 +37,41 @@ pub async fn handler(
         Err(_) => return Redirect::to("/files").into_response(),
     };
 
-    let node = match resolved.state {
-        ResolveState::Document => resolved.node.unwrap(),
-        _ => return Redirect::to("/files").into_response(),
-    };
-
-    let tmpl = FileFormTemplate {
-        file_path: Some(node.path().clone()),
-        content: node.content().unwrap_or_default().to_string(),
-        node_id: node.id(),
-        tree: tree::load(&state.database, user.id()).await,
-        chunks: None,
-        versions: None,
-        backlinks: None,
-    };
-    let html = tmpl.render().unwrap_or_default();
-
-    if is_htmx(&request) {
-        return Html(html).into_response();
+    match resolved.state {
+        ResolveState::Document => {
+            let node = resolved.node.unwrap();
+            let tags = parse_filter(&filter);
+            let tmpl = FileFormTemplate {
+                file_path: Some(node.path().clone()),
+                content: node.content().unwrap_or_default().to_string(),
+                node_id: node.id(),
+                tree: tree::load(&state.database, user.id(), &tags).await,
+                filter_tags: filter.tags.unwrap_or_default(),
+                chunks: None,
+                versions: None,
+                backlinks: None,
+            };
+            let html = tmpl.render().unwrap_or_default();
+            if is_htmx(&request) {
+                Html(html).into_response()
+            } else {
+                Html(wrap("Files", html, user.is_admin())).into_response()
+            }
+        }
+        // A folder (real or virtual) opens the focused folder view — its tag
+        // editor island + a list of its children.
+        ResolveState::Folder | ResolveState::Virtual => {
+            let tmpl = FolderViewTemplate {
+                path: fs_path.as_str().to_string(),
+                tree: tree::load(&state.database, user.id(), &[]).await,
+            };
+            let html = tmpl.render().unwrap_or_default();
+            if is_htmx(&request) {
+                Html(html).into_response()
+            } else {
+                Html(wrap("Folder", html, user.is_admin())).into_response()
+            }
+        }
+        ResolveState::Nothing => Redirect::to("/files").into_response(),
     }
-    Html(wrap("Files", html, user.is_admin())).into_response()
 }

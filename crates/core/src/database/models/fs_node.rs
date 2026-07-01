@@ -72,7 +72,17 @@ pub struct FsNode {
     #[sqlx(rename = "type")]
     node_type: String,
     content: Option<String>,
+    // Sourced from the `fs_node_with_tags` view (aggregated from the
+    // `fs_node_tag` junction). `default` so base-table `RETURNING *` writes,
+    // which don't select a `tags` column, deserialize fine (empty until read
+    // back through the view).
+    #[sqlx(default)]
     tags: Vec<String>,
+    // Own tags PLUS every ancestor folder's tags (folder tags are inherited).
+    // From the view; `default` so base-table writes deserialize (empty until
+    // read back through the view).
+    #[sqlx(default)]
+    effective_tags: Vec<String>,
     created_at: DateTime<Utc>,
     updated_at: DateTime<Utc>,
 }
@@ -100,8 +110,14 @@ impl FsNode {
         self.content.as_deref()
     }
 
+    /// The node's own (directly-assigned) tags — what the tag editor edits.
     pub fn tags(&self) -> &[String] {
         &self.tags
+    }
+
+    /// Own tags plus tags inherited from ancestor folders.
+    pub fn effective_tags(&self) -> &[String] {
+        &self.effective_tags
     }
 
     pub fn created_at(&self) -> &DateTime<Utc> {
@@ -143,6 +159,7 @@ impl FsNode {
             node_type: "folder".to_string(),
             content: None,
             tags: Vec::new(),
+            effective_tags: Vec::new(),
             created_at,
             updated_at,
         }
@@ -163,7 +180,7 @@ impl FsNode {
         user_id: Uuid,
     ) -> Result<ResolveResult, FsError> {
         let row = sqlx::query_as::<_, FsNode>(
-            "SELECT * FROM fs_node WHERE user_id = $1 AND path = $2",
+            "SELECT * FROM fs_node_with_tags WHERE user_id = $1 AND path = $2",
         )
         .bind(user_id)
         .bind(path)
@@ -304,7 +321,7 @@ impl FsNode {
     /// Read a document at the given path, scoped to the user's pack.
     pub async fn cat(db: &Database, path: &FsPath, user_id: Uuid) -> Result<FsNode, FsError> {
         let node = sqlx::query_as::<_, FsNode>(
-            "SELECT * FROM fs_node WHERE user_id = $1 AND path = $2",
+            "SELECT * FROM fs_node_with_tags WHERE user_id = $1 AND path = $2",
         )
         .bind(user_id)
         .bind(path)
@@ -318,12 +335,25 @@ impl FsNode {
         }
     }
 
+    /// Fetch any node (document OR folder) by UUID. **Unscoped** — the returned
+    /// node carries its owner in `user_id()`; callers at the HTTP boundary must
+    /// compare and return `NotFound` on mismatch. Used where folders are also
+    /// valid targets (e.g. tagging).
+    pub async fn node_by_id(db: &Database, id: Uuid) -> Result<Option<FsNode>, FsError> {
+        Ok(
+            sqlx::query_as::<_, FsNode>("SELECT * FROM fs_node_with_tags WHERE id = $1")
+                .bind(id)
+                .fetch_optional(&**db)
+                .await?,
+        )
+    }
+
     /// Read a document by UUID. **Unscoped** — the returned node carries its
     /// owner in `user_id()`; callers at the HTTP boundary must compare and
     /// return `NotFound` on mismatch. Background tasks (chunk_embed) and the
     /// sync persist loop use this as-is.
     pub async fn cat_by_id(db: &Database, id: Uuid) -> Result<FsNode, FsError> {
-        let node = sqlx::query_as::<_, FsNode>("SELECT * FROM fs_node WHERE id = $1")
+        let node = sqlx::query_as::<_, FsNode>("SELECT * FROM fs_node_with_tags WHERE id = $1")
             .bind(id)
             .fetch_optional(&**db)
             .await?;
@@ -359,8 +389,27 @@ impl FsNode {
             format!("{path}/")
         };
 
+        // Tag filter → flat list of nodes at/under `path` whose *effective* tags
+        // (own ∪ inherited from ancestor folders) match. Applies to both shallow
+        // and deep listing: a filter means "show what matches, wherever it is".
+        if !opts.tags.is_empty() {
+            let query = if opts.match_all {
+                "SELECT * FROM fs_node_with_tags \
+                 WHERE user_id = $1 AND path LIKE $2 AND effective_tags @> $3 ORDER BY path"
+            } else {
+                "SELECT * FROM fs_node_with_tags \
+                 WHERE user_id = $1 AND path LIKE $2 AND effective_tags && $3 ORDER BY path"
+            };
+            return Ok(sqlx::query_as::<_, FsNode>(query)
+                .bind(user_id)
+                .bind(format!("{prefix}%"))
+                .bind(&opts.tags)
+                .fetch_all(&**db)
+                .await?);
+        }
+
         let all = sqlx::query_as::<_, FsNode>(
-            "SELECT * FROM fs_node WHERE user_id = $1 AND path LIKE $2 ORDER BY path",
+            "SELECT * FROM fs_node_with_tags WHERE user_id = $1 AND path LIKE $2 ORDER BY path",
         )
         .bind(user_id)
         .bind(format!("{prefix}%"))
@@ -629,7 +678,7 @@ impl FsNode {
         .await?;
 
         let node = sqlx::query_as::<_, FsNode>(
-            "SELECT * FROM fs_node WHERE user_id = $1 AND path = $2",
+            "SELECT * FROM fs_node_with_tags WHERE user_id = $1 AND path = $2",
         )
         .bind(user_id)
         .bind(dst)
@@ -683,7 +732,7 @@ impl FsNode {
     /// Export all nodes across every user's pack. Admin-only usage.
     pub async fn dump(db: &Database) -> Result<Vec<FsNode>, FsError> {
         Ok(
-            sqlx::query_as::<_, FsNode>("SELECT * FROM fs_node ORDER BY user_id, path")
+            sqlx::query_as::<_, FsNode>("SELECT * FROM fs_node_with_tags ORDER BY user_id, path")
                 .fetch_all(&**db)
                 .await?,
         )
@@ -706,14 +755,62 @@ impl FsNode {
         raw_tags: &[String],
         user_id: Uuid,
     ) -> Result<FsNode, FsError> {
+        // Validate names against the user's active tag_definition rows, then
+        // resolve them to ids. validate() rejects unknown names, so every name
+        // here maps to exactly one active row.
         let validated = tags::validate(raw_tags, user_id, db).await?;
-        let names: Vec<String> = validated.into_iter().map(|t| t.into_inner()).collect();
+        let mut names: Vec<String> = validated.into_iter().map(|t| t.into_inner()).collect();
+        names.sort();
+        names.dedup();
+
+        let mut tx = db.begin().await?;
+
+        // Ownership: only the owner may retag their node.
+        let owns: bool = sqlx::query_scalar(
+            "SELECT EXISTS(SELECT 1 FROM fs_node WHERE id = $1 AND user_id = $2)",
+        )
+        .bind(id)
+        .bind(user_id)
+        .fetch_one(&mut *tx)
+        .await?;
+        if !owns {
+            return Err(FsError::NotFound(format!("node {id} not found")));
+        }
+
+        let ids: Vec<Uuid> = if names.is_empty() {
+            Vec::new()
+        } else {
+            sqlx::query_scalar(
+                "SELECT id FROM tag_definition \
+                 WHERE user_id = $1 AND name = ANY($2) AND archived_at IS NULL",
+            )
+            .bind(user_id)
+            .bind(&names)
+            .fetch_all(&mut *tx)
+            .await?
+        };
+
+        // Replace the junction set.
+        sqlx::query("DELETE FROM fs_node_tag WHERE fs_node_id = $1")
+            .bind(id)
+            .execute(&mut *tx)
+            .await?;
+        if !ids.is_empty() {
+            sqlx::query(
+                "INSERT INTO fs_node_tag (fs_node_id, tag_definition_id) \
+                 SELECT $1, tid FROM UNNEST($2::uuid[]) AS tid",
+            )
+            .bind(id)
+            .bind(&ids)
+            .execute(&mut *tx)
+            .await?;
+        }
+
+        tx.commit().await?;
 
         let node = sqlx::query_as::<_, FsNode>(
-            "UPDATE fs_node SET tags = $1 \
-             WHERE id = $2 AND user_id = $3 RETURNING *",
+            "SELECT * FROM fs_node_with_tags WHERE id = $1 AND user_id = $2",
         )
-        .bind(&names)
         .bind(id)
         .bind(user_id)
         .fetch_optional(&**db)
@@ -722,8 +819,10 @@ impl FsNode {
         node.ok_or_else(|| FsError::NotFound(format!("node {id} not found")))
     }
 
-    /// Find documents in the user's pack whose tag set overlaps any of the
-    /// given tag names. Tag names are not validated here.
+    /// Find nodes in the user's pack whose *effective* tag set (own tags plus
+    /// tags inherited from ancestor folders) overlaps any of the given names
+    /// (ANY semantics). So a doc under a folder tagged `project:pack` matches
+    /// `project:pack` even without its own tag. Tag names are not validated.
     pub async fn find_by_tags(
         db: &Database,
         tags: &[&str],
@@ -734,7 +833,9 @@ impl FsNode {
         }
         let owned: Vec<String> = tags.iter().map(|s| s.to_string()).collect();
         Ok(sqlx::query_as::<_, FsNode>(
-            "SELECT * FROM fs_node WHERE user_id = $1 AND tags && $2 ORDER BY path",
+            "SELECT * FROM fs_node_with_tags \
+             WHERE user_id = $1 AND effective_tags && $2 \
+             ORDER BY path",
         )
         .bind(user_id)
         .bind(&owned)
@@ -751,7 +852,7 @@ impl FsNode {
     ) -> Result<Vec<FsNode>, FsError> {
         let needle = format!("%ref:doc:{id}%");
         Ok(sqlx::query_as::<_, FsNode>(
-            "SELECT * FROM fs_node \
+            "SELECT * FROM fs_node_with_tags \
              WHERE user_id = $1 \
                AND type = 'document' \
                AND id <> $2 \
@@ -778,7 +879,7 @@ impl FsNode {
         E: sqlx::Executor<'e, Database = sqlx::Postgres>,
     {
         let row = sqlx::query_as::<_, FsNode>(
-            "SELECT * FROM fs_node WHERE user_id = $1 AND path = $2",
+            "SELECT * FROM fs_node_with_tags WHERE user_id = $1 AND path = $2",
         )
         .bind(user_id)
         .bind(path)
@@ -808,6 +909,11 @@ impl FsNode {
 #[derive(Debug, Default)]
 pub struct LsOptions {
     pub deep: bool,
+    /// When non-empty, `ls` returns a flat list of nodes at/under the path whose
+    /// effective tags (own ∪ inherited) match — backs the file-viewer filter.
+    pub tags: Vec<String>,
+    /// Tag match mode: `true` = must carry ALL `tags`; `false` = ANY overlap.
+    pub match_all: bool,
 }
 
 #[derive(Debug, Default)]

@@ -1,7 +1,6 @@
 ARGS ?=
 
 PROJECT_ROOT := $(shell pwd)
-VAULT_CMD := $(PROJECT_ROOT)/bin/vault
 DB_SCRIPT := ./bin/db.sh
 
 .PHONY: help
@@ -28,25 +27,19 @@ help: ## Show this help message
 	@echo '  clean:      Clean build artifacts'
 
 .PHONY: dev wiki
-DEV_PORT ?= 9000
+DEV_PORT ?= 9090
 
 wiki: ## Serve the Jekyll wiki at http://localhost:4000
 	@$(MAKE) -C wiki serve
 
-dev: db-setup db-reset-workers ## Run the dev server with hot reload and vault secrets
-	@bash -c '\
-		export PROJECT_ROOT="$(PROJECT_ROOT)" && \
-		source "$(PROJECT_ROOT)/bin/utils" && \
-		source "$(PROJECT_ROOT)/bin/config" && \
-		echo "Starting on http://localhost:$(DEV_PORT) ..." && \
-		source "$(PROJECT_ROOT)/bin/vault" && \
-		run_with_vault --stage development -- \
-			env DATABASE_URL=$$(./bin/db.sh endpoint) \
-			    LISTEN_ADDRESS=127.0.0.1:$(DEV_PORT) \
-			    HOST_NAME=http://localhost:$(DEV_PORT) \
-			    SERVICE_SECRET=dev-secret-change-in-prod \
-			cargo watch -w crates -w crates/app/static -w crates/app/templates -x "run --bin pack-app" \
-	'
+dev: db-setup db-reset-workers ## Run the dev server with hot reload (confit secrets)
+	@confit log "Starting on http://localhost:$(DEV_PORT) ..."
+	@env DATABASE_URL=$$(./bin/db.sh endpoint) \
+	     LISTEN_ADDRESS=127.0.0.1:$(DEV_PORT) \
+	     HOST_NAME=http://localhost:$(DEV_PORT) \
+	     SERVICE_SECRET=dev-secret-change-in-prod \
+	     confit --set stage=development run --upper credentials.app -- \
+	     cargo watch -w crates -w crates/app/static -w crates/app/templates -x "run --bin pack-app"
 
 .PHONY: db-reset-workers
 db-reset-workers: ## Clear stale apalis worker state (pre-boot safety sweep)
@@ -56,16 +49,15 @@ db-reset-workers: ## Clear stale apalis worker state (pre-boot safety sweep)
 
 .PHONY: deploy
 deploy: ## Deploy the web app to production via Kamal
-	@./bin/kamal app production deploy
+	@./bin/kamal app deploy
 
 .PHONY: deploy-setup
-deploy-setup: ## First-time bootstrap: install Kamal infra + boot the Postgres accessory
-	@./bin/kamal app production setup
-	@./bin/kamal app production accessory boot postgres
+deploy-setup: ## First-time bootstrap: install Docker + boot the Postgres accessory
+	@./bin/bootstrap
 
 .PHONY: deploy-logs
 deploy-logs: ## Tail the production app logs
-	@./bin/kamal app production app logs -f
+	@./bin/kamal app app logs -f
 
 # -- Database targets (delegate to bin/db.sh) --
 
@@ -111,9 +103,23 @@ check: ## Check all Rust code
 install: ## Install dependencies
 	cargo fetch
 
+.PHONY: validate
+validate: ## Validate that all confit config values resolve
+	@confit validate
+
+.PHONY: services
+services: ## List configured services
+	@confit keys services
+
 .PHONY: build
 build: ## Build all Rust packages
 	cargo build --all
+
+.PHONY: wasm
+wasm: ## Build the browser WASM islands into static/wasm (needs wasm-pack)
+	@wasm-pack build crates/app/wasm --target web --release \
+		--out-dir ../static/wasm --out-name pack_wasm --no-typescript
+	@rm -f crates/app/static/wasm/.gitignore crates/app/static/wasm/package.json
 
 .PHONY: test
 test: ## Run all tests (unit + integration)

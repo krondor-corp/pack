@@ -1,0 +1,13 @@
+pub mod cat;
+pub mod edit;
+pub mod find_by_tags;
+pub mod list_tags;
+pub mod login;
+pub mod ls;
+pub mod ping;
+pub mod rm;
+pub mod search;
+pub mod set_tags;
+pub mod stat;
+pub mod version;
+pub mod write;

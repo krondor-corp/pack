@@ -2,6 +2,8 @@ pub mod auth;
 pub mod health;
 pub mod html;
 pub mod mcp;
+pub mod procedures;
+pub mod rpc;
 pub mod sse;
 
 use std::time::Duration;
@@ -51,6 +53,7 @@ pub fn build_router(state: AppState) -> Router {
         .nest("/_status", health::router(state.clone()))
         .nest("/auth", auth::router())
         .nest("/mcp", mcp::router())
+        .nest("/rpc", rpc::router())
         .merge(html::router(state.clone()))
         .layer(timeout);
 

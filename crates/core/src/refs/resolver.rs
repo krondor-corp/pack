@@ -141,10 +141,10 @@ mod tests {
         let id = Uuid::new_v4();
         let r = Ref::new(RefEntity::Doc, id);
 
-        cache.populate(&reg, &[r.clone()]).await;
+        cache.populate(&reg, std::slice::from_ref(&r)).await;
         assert!(cache.get(&r).is_some());
 
-        cache.populate(&reg, &[r.clone()]).await;
+        cache.populate(&reg, std::slice::from_ref(&r)).await;
         assert!(cache.get(&r).is_some());
     }
 }

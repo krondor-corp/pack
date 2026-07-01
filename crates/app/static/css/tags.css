@@ -640,3 +640,188 @@
     color: hsl(var(--muted-foreground));
     white-space: nowrap;
 }
+
+/* --- Profiles + namespaces (settings) --- */
+
+/* Tag picker: namespaces stacked, tags as toggle chips within each. */
+.profile-picker {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    margin: 0.25rem 0 1rem;
+}
+.profile-facet {
+    border: 0;
+    padding: 0;
+    margin: 0;
+    min-width: 0;
+}
+.profile-facet__legend {
+    display: block;
+    width: 100%;
+    font-size: 0.68rem;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: hsl(var(--muted-foreground));
+    padding: 0;
+    margin-bottom: 0.5rem;
+}
+.profile-facet__chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+}
+
+/* One selectable tag chip. The checkbox is visually hidden; the chip label
+   carries the state. `--tag-color` is set inline per tag. */
+.tagpick {
+    display: inline-flex;
+    margin: 0;
+}
+.tagpick input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+    pointer-events: none;
+}
+.tagpick__chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.28rem 0.7rem;
+    border-radius: 999px;
+    border: 1px solid hsl(var(--border));
+    background: hsl(var(--muted) / 0.35);
+    font-size: 0.8rem;
+    line-height: 1;
+    color: hsl(var(--foreground));
+    cursor: pointer;
+    user-select: none;
+    transition: background 0.12s ease, border-color 0.12s ease;
+}
+.tagpick__chip::before {
+    content: "";
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 50%;
+    background: var(--tag-color, hsl(var(--muted-foreground)));
+    flex: none;
+}
+.tagpick__chip:hover {
+    border-color: var(--tag-color);
+}
+.tagpick input:checked + .tagpick__chip {
+    border-color: var(--tag-color);
+    background: color-mix(in srgb, var(--tag-color) 20%, transparent);
+    font-weight: 500;
+}
+.tagpick input:focus-visible + .tagpick__chip {
+    outline: 2px solid var(--tag-color);
+    outline-offset: 2px;
+}
+
+/* Existing profiles list */
+.profile-item {
+    border-top: 1px solid hsl(var(--border));
+    padding: 0.85rem 0;
+}
+.profile-item:first-of-type {
+    border-top: 0;
+}
+.profile-item__head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 1rem;
+}
+.profile-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    font-size: 0.72rem;
+    padding: 0.12rem 0.5rem;
+    margin: 0 0.3rem 0.3rem 0;
+    border: 1px solid hsl(var(--border));
+    border-radius: 999px;
+    background: hsl(var(--muted) / 0.3);
+}
+.profile-chip::before {
+    content: "";
+    width: 0.45rem;
+    height: 0.45rem;
+    border-radius: 50%;
+    background: var(--tag-color, hsl(var(--muted-foreground)));
+}
+.profile-edit {
+    margin-top: 0.6rem;
+}
+.profile-edit summary {
+    font-size: 0.8rem;
+    color: hsl(var(--muted-foreground));
+    cursor: pointer;
+    width: fit-content;
+}
+.profile-edit[open] summary {
+    margin-bottom: 0.75rem;
+}
+
+/* --- Namespace group headers (Tags page) --- */
+.ns-header {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+}
+.ns-rename {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+}
+.ns-rename__input {
+    width: 9rem;
+    padding: 0.2rem 0.45rem;
+    font-size: 0.85rem;
+}
+
+/* --- Rust/WASM tag-editor island --- */
+.editor-metadata__label {
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: hsl(var(--muted-foreground));
+    margin-bottom: 0.4rem;
+}
+.tag-island { font-size: 0.85rem; }
+.tag-island--loading { color: hsl(var(--muted-foreground)); }
+.tag-island__chips { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-bottom: 0.5rem; }
+.tag-chip--inherited { opacity: 0.6; font-style: italic; }
+.tag-chip--removable .tag-chip__remove {
+    background: none; border: none; cursor: pointer; padding: 0 0.15rem;
+    color: inherit; opacity: 0.6;
+}
+.tag-chip--removable .tag-chip__remove:hover { opacity: 1; }
+.tag-island__add { display: flex; gap: 0.35rem; align-items: center; }
+.tag-island__input {
+    flex: 1; min-width: 6rem; padding: 0.2rem 0.45rem; font-size: 0.85rem;
+    border: 1px solid hsl(var(--border)); border-radius: 4px; background: transparent;
+}
+.tag-island__btn {
+    border: 1px solid hsl(var(--border)); border-radius: 4px; background: transparent;
+    cursor: pointer; padding: 0.2rem 0.5rem;
+}
+.tag-island__error { color: hsl(var(--destructive, 0 70% 50%)); font-size: 0.75rem; margin-top: 0.35rem; }
+
+/* Tag-editor island: autocomplete picker */
+.tag-island__picker { position: relative; max-width: 22rem; }
+.tag-island__menu {
+    position: absolute; z-index: 20; left: 0; right: 0; margin: 0.15rem 0 0; padding: 0.25rem;
+    list-style: none; background: hsl(var(--background)); border: 1px solid hsl(var(--border));
+    border-radius: 6px; box-shadow: 0 6px 20px rgba(0,0,0,0.15); max-height: 14rem; overflow-y: auto;
+}
+.tag-island__option {
+    display: flex; align-items: center; gap: 0.45rem; padding: 0.3rem 0.45rem;
+    border-radius: 4px; cursor: pointer; font-size: 0.85rem;
+}
+.tag-island__option:hover { background: hsl(var(--muted)); }
+.tag-island__dot { width: 0.6rem; height: 0.6rem; border-radius: 50%; flex-shrink: 0; }

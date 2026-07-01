@@ -52,14 +52,24 @@
     <script src="https://unpkg.com/htmx.org@2.0.0"></script>
     <script src="https://unpkg.com/htmx-ext-sse@2.2.2/sse.js"></script>
 
-    <!-- Chat drawer -->
-    <script src="/static/chat.js" defer></script>
-
     <!-- Command palette -->
     <script src="/static/palette.js" defer></script>
 
     <!-- Toast notifications -->
     <script src="/static/toast.js" defer></script>
+
+    <!-- Tag-filter picker (file tree, etc.) -->
+    <script src="/static/tag-picker.js" defer></script>
+
+    <!-- Rust/WASM islands: mount interactive widgets into [data-island] slots
+         emitted by the server-rendered templates. Re-mount after htmx swaps. -->
+    <script type="module">
+      import init, { mount_all } from "/static/wasm/pack_wasm.js";
+      init().then(() => {
+        mount_all();
+        document.body.addEventListener("htmx:afterSettle", () => mount_all());
+      }).catch((e) => console.error("wasm islands failed to load:", e));
+    </script>
 
     <!-- Static Assets -->
     <link rel="icon" type="image/svg+xml" href="/static/favicon.svg" />

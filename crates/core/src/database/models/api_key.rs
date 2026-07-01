@@ -5,7 +5,7 @@ use serde::Serialize;
 use sha2::{Digest, Sha256};
 use uuid::Uuid;
 
-use crate::database::models::User;
+use crate::database::models::{TagDefinition, User};
 use crate::database::Database;
 
 const TOKEN_PREFIX: &str = "pk_";
@@ -21,9 +21,16 @@ pub struct ApiKey {
     created_at: DateTime<Utc>,
     last_used_at: Option<DateTime<Utc>>,
     revoked_at: Option<DateTime<Utc>>,
+    /// Profile this key is attached to (`profile`); its tags are write-stamped.
+    profile_id: Option<Uuid>,
+    // Tags from the attached profile. Not a column — `skip` so FromRow ignores
+    // it; populated by `load_profile_tags`.
+    #[sqlx(skip)]
+    tags: Vec<TagDefinition>,
 }
 
-const SELECT_COLS: &str = "id, user_id, name, prefix, created_at, last_used_at, revoked_at";
+const SELECT_COLS: &str =
+    "id, user_id, name, prefix, created_at, last_used_at, revoked_at, profile_id";
 
 impl ApiKey {
     pub fn id(&self) -> Uuid {
@@ -54,11 +61,48 @@ impl ApiKey {
         self.revoked_at.as_ref()
     }
 
-    /// Mint a new key. Returns the row plus the raw token (shown to user once).
+    /// The profile attached to this key, if any.
+    pub fn profile_id(&self) -> Option<Uuid> {
+        self.profile_id
+    }
+
+    /// Tags from the attached profile (hydrated).
+    pub fn tags(&self) -> &[TagDefinition] {
+        &self.tags
+    }
+
+    /// Just the tag names, e.g. for write-stamping documents.
+    pub fn tag_names(&self) -> Vec<String> {
+        self.tags.iter().map(|t| t.name().to_string()).collect()
+    }
+
+    /// Load the tag rows of a key's attached profile (empty if no profile).
+    async fn load_profile_tags(
+        db: &Database,
+        profile_id: Option<Uuid>,
+    ) -> Result<Vec<TagDefinition>, sqlx::Error> {
+        let Some(profile_id) = profile_id else {
+            return Ok(Vec::new());
+        };
+        sqlx::query_as::<_, TagDefinition>(
+            "SELECT td.* FROM tag_definition td \
+             JOIN profile_tag pt ON pt.tag_definition_id = td.id \
+             WHERE pt.profile_id = $1 \
+             ORDER BY td.name",
+        )
+        .bind(profile_id)
+        .fetch_all(&**db)
+        .await
+    }
+
+    /// Mint a new key attached to `profile_id` (must belong to `user_id`; an
+    /// unowned/unknown profile is dropped to NULL). Returns the row plus the
+    /// raw token (shown once).
     pub async fn mint(
         db: &Database,
         user_id: Uuid,
         name: &str,
+        profile_id: Option<Uuid>,
     ) -> Result<(Self, String), sqlx::Error> {
         let mut bytes = [0u8; TOKEN_RANDOM_BYTES];
         rand::rng().fill_bytes(&mut bytes);
@@ -67,48 +111,69 @@ impl ApiKey {
         let hash = Sha256::digest(raw_token.as_bytes()).to_vec();
         let prefix: String = raw_token.chars().take(DISPLAY_PREFIX_LEN).collect();
 
+        // Only attach a profile the user owns.
+        let valid_profile: Option<Uuid> = match profile_id {
+            Some(pid) => {
+                sqlx::query_scalar("SELECT id FROM profile WHERE id = $1 AND user_id = $2")
+                    .bind(pid)
+                    .bind(user_id)
+                    .fetch_optional(&**db)
+                    .await?
+            }
+            None => None,
+        };
+
         let sql = format!(
-            "INSERT INTO api_keys (user_id, name, token_hash, prefix) \
-             VALUES ($1, $2, $3, $4) RETURNING {SELECT_COLS}"
+            "INSERT INTO api_keys (user_id, name, token_hash, prefix, profile_id) \
+             VALUES ($1, $2, $3, $4, $5) RETURNING {SELECT_COLS}"
         );
-        let row = sqlx::query_as::<_, ApiKey>(&sql)
+        let mut row = sqlx::query_as::<_, ApiKey>(&sql)
             .bind(user_id)
             .bind(name)
             .bind(&hash)
             .bind(&prefix)
+            .bind(valid_profile)
             .fetch_one(&**db)
             .await?;
 
+        row.tags = Self::load_profile_tags(db, row.profile_id).await?;
         Ok((row, raw_token))
     }
 
-    /// Verify a raw bearer token. Returns the owning user if valid + not revoked.
-    /// Updates `last_used_at` best-effort in a detached task.
-    pub async fn verify(db: &Database, raw_token: &str) -> Result<Option<User>, sqlx::Error> {
+    /// Verify a raw bearer token. Returns the owning user and the (tag-hydrated)
+    /// key if valid + not revoked. Updates `last_used_at` best-effort.
+    pub async fn verify(
+        db: &Database,
+        raw_token: &str,
+    ) -> Result<Option<(User, Self)>, sqlx::Error> {
         if !raw_token.starts_with(TOKEN_PREFIX) {
             return Ok(None);
         }
         let hash = Sha256::digest(raw_token.as_bytes()).to_vec();
 
-        let row: Option<(Uuid, Uuid)> = sqlx::query_as(
-            r#"
-            SELECT id, user_id FROM api_keys
-            WHERE token_hash = $1 AND revoked_at IS NULL
-            "#,
-        )
-        .bind(&hash)
-        .fetch_optional(&**db)
-        .await?;
-
-        let (key_id, user_id) = match row {
-            Some(r) => r,
+        let sql = format!(
+            "SELECT {SELECT_COLS} FROM api_keys \
+             WHERE token_hash = $1 AND revoked_at IS NULL"
+        );
+        let mut key = match sqlx::query_as::<_, ApiKey>(&sql)
+            .bind(&hash)
+            .fetch_optional(&**db)
+            .await?
+        {
+            Some(k) => k,
             None => return Ok(None),
         };
 
-        let user = User::find_by_id(user_id, db).await?;
+        let user = match User::find_by_id(key.user_id, db).await? {
+            Some(u) => u,
+            None => return Ok(None),
+        };
+
+        key.tags = Self::load_profile_tags(db, key.profile_id).await?;
 
         // Fire-and-forget last_used_at update — don't block auth on the write.
         let db_clone = db.clone();
+        let key_id = key.id;
         tokio::spawn(async move {
             let res = sqlx::query("UPDATE api_keys SET last_used_at = NOW() WHERE id = $1")
                 .bind(key_id)
@@ -119,7 +184,7 @@ impl ApiKey {
             }
         });
 
-        Ok(user)
+        Ok(Some((user, key)))
     }
 
     pub async fn list_for_user(db: &Database, user_id: Uuid) -> Result<Vec<Self>, sqlx::Error> {
@@ -128,10 +193,14 @@ impl ApiKey {
              WHERE user_id = $1 AND revoked_at IS NULL \
              ORDER BY created_at DESC"
         );
-        sqlx::query_as::<_, ApiKey>(&sql)
+        let mut keys = sqlx::query_as::<_, ApiKey>(&sql)
             .bind(user_id)
             .fetch_all(&**db)
-            .await
+            .await?;
+        for key in &mut keys {
+            key.tags = Self::load_profile_tags(db, key.profile_id).await?;
+        }
+        Ok(keys)
     }
 
     pub async fn revoke(db: &Database, id: Uuid, user_id: Uuid) -> Result<(), sqlx::Error> {

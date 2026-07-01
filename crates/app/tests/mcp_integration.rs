@@ -61,6 +61,14 @@ async fn spawn_app() -> (SocketAddr, String) {
             .expect("create test user");
     }
 
+    // RequireUser gates on approval (added after these tests were written), so
+    // approve the forged test user or every /mcp call 403s.
+    sqlx::query("UPDATE users SET approved_at = NOW() WHERE email = $1 AND approved_at IS NULL")
+        .bind(TEST_EMAIL)
+        .execute(&*state.database)
+        .await
+        .expect("approve test user");
+
     seed_fs(&state.database).await;
 
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
@@ -123,6 +131,28 @@ fn forge_jwt(secret: &str, email: &str) -> String {
     .expect("jwt encode")
 }
 
+/// Call a procedure over the plain JSON-RPC `/rpc` transport (raw result, no
+/// MCP envelope). The procedures are the same ones `/mcp` serves as tools.
+async fn rpc_call(
+    client: &reqwest::Client,
+    addr: SocketAddr,
+    jwt: &str,
+    method: &str,
+    params: Value,
+) -> Value {
+    client
+        .post(format!("http://{addr}/rpc"))
+        .header("content-type", "application/json")
+        .header("cookie", format!("session={jwt}"))
+        .json(&json!({"jsonrpc":"2.0","id":300,"method":method,"params":params}))
+        .send()
+        .await
+        .expect("request")
+        .json()
+        .await
+        .expect("json")
+}
+
 async fn post(
     client: &reqwest::Client,
     addr: SocketAddr,
@@ -158,7 +188,7 @@ async fn initialize_returns_expected_envelope() {
     let body: Value = resp.json().await.expect("json");
     assert_eq!(body["jsonrpc"], "2.0");
     assert_eq!(body["id"], 1);
-    assert_eq!(body["result"]["protocolVersion"], "2024-11-05");
+    assert_eq!(body["result"]["protocolVersion"], "2025-06-18");
     assert_eq!(body["result"]["serverInfo"]["name"], "pack");
     assert!(body["result"]["capabilities"]["tools"].is_object());
 }
@@ -215,6 +245,10 @@ async fn ping_echoes_email() {
     assert!(text.contains("pong"));
     assert!(text.contains(TEST_EMAIL));
     assert_eq!(body["result"]["isError"], false);
+    // 2025-06-18 structured content: the typed result is machine-readable
+    // without parsing the text block.
+    assert_eq!(body["result"]["structuredContent"]["message"], "pong");
+    assert_eq!(body["result"]["structuredContent"]["user"], TEST_EMAIL);
 }
 
 #[tokio::test]
@@ -265,7 +299,7 @@ async fn unknown_tool_returns_32602() {
 
 #[tokio::test]
 #[ignore]
-async fn unauthenticated_request_redirects() {
+async fn unauthenticated_request_returns_401_bearer_challenge() {
     let (addr, _secret) = spawn_app().await;
     let client = reqwest::Client::builder()
         .redirect(reqwest::redirect::Policy::none())
@@ -280,19 +314,24 @@ async fn unauthenticated_request_redirects() {
     )
     .await;
 
-    // RequireUser returns a 303/307 redirect to /auth/google/login when the
-    // session cookie is missing or invalid.
-    assert!(
-        resp.status().is_redirection(),
-        "expected redirect, got {}",
+    // /mcp is an API surface: an unauthenticated caller gets 401 + a Bearer
+    // challenge so downstream MCP/JSON-RPC clients can authenticate. Only
+    // browser routes redirect to /auth/google/login.
+    assert_eq!(
+        resp.status(),
+        401,
+        "expected 401 for unauthenticated /mcp, got {}",
         resp.status()
     );
-    let location = resp
+    let www_auth = resp
         .headers()
-        .get("location")
+        .get("www-authenticate")
         .and_then(|h| h.to_str().ok())
         .unwrap_or("");
-    assert!(location.contains("/auth/google/login"));
+    assert!(
+        www_auth.to_lowercase().contains("bearer"),
+        "expected a Bearer challenge, got {www_auth:?}"
+    );
 }
 
 // ---------------------------------------------------------------------------
@@ -1138,4 +1177,95 @@ async fn fs_edit_missing_old_str_errors() {
     assert!(tool_is_error(&body), "missing old_str should error: {body}");
 
     let _ = call_tool(&client, addr, &jwt, "fs_rm", json!({ "path": path })).await;
+}
+
+// ---------------------------------------------------------------------------
+// /rpc transport — the same procedures served as plain JSON-RPC (raw result)
+// ---------------------------------------------------------------------------
+
+/// `/rpc` returns the procedure's structured output directly as `result` — no
+/// MCP `content`/`structuredContent`/`isError` envelope.
+#[tokio::test]
+#[ignore]
+async fn rpc_ping_returns_raw_result() {
+    let (addr, secret) = spawn_app().await;
+    let jwt = forge_jwt(&secret, TEST_EMAIL);
+    let client = reqwest::Client::new();
+
+    let body = rpc_call(&client, addr, &jwt, "ping", json!({})).await;
+    assert_eq!(body["jsonrpc"], "2.0");
+    assert_eq!(body["result"]["message"], "pong");
+    assert_eq!(body["result"]["user"], TEST_EMAIL);
+    // Raw result — not wrapped in the MCP envelope.
+    assert!(body["result"]["content"].is_null());
+    assert!(body["result"]["structuredContent"].is_null());
+}
+
+/// A real data procedure (`fs_cat`) over `/rpc` returns its typed JSON directly.
+#[tokio::test]
+#[ignore]
+async fn rpc_fs_cat_returns_document() {
+    let (addr, secret) = spawn_app().await;
+    let jwt = forge_jwt(&secret, TEST_EMAIL);
+    let client = reqwest::Client::new();
+
+    let body = rpc_call(
+        &client,
+        addr,
+        &jwt,
+        "fs_cat",
+        json!({ "path": TEST_FS_DOC }),
+    )
+    .await;
+    assert_eq!(body["result"]["path"], TEST_FS_DOC);
+    assert_eq!(body["result"]["content"], TEST_FS_CONTENT);
+}
+
+/// Unknown method → JSON-RPC `-32601` (method not found).
+#[tokio::test]
+#[ignore]
+async fn rpc_unknown_method_returns_32601() {
+    let (addr, secret) = spawn_app().await;
+    let jwt = forge_jwt(&secret, TEST_EMAIL);
+    let client = reqwest::Client::new();
+
+    let body = rpc_call(&client, addr, &jwt, "does_not_exist", json!({})).await;
+    assert_eq!(body["error"]["code"], -32601);
+}
+
+/// A domain failure (missing doc) surfaces as a JSON-RPC error on `/rpc`
+/// (`-32000`), where `/mcp` would instead return an `isError` result.
+#[tokio::test]
+#[ignore]
+async fn rpc_fs_cat_missing_path_is_jsonrpc_error() {
+    let (addr, secret) = spawn_app().await;
+    let jwt = forge_jwt(&secret, TEST_EMAIL);
+    let client = reqwest::Client::new();
+
+    let body = rpc_call(
+        &client,
+        addr,
+        &jwt,
+        "fs_cat",
+        json!({ "path": "/does-not-exist-rpc-xyz/file.md" }),
+    )
+    .await;
+    assert_eq!(body["error"]["code"], -32000);
+    assert!(body["error"]["message"]
+        .as_str()
+        .unwrap_or("")
+        .contains("not found"));
+}
+
+/// Missing required param → JSON-RPC `-32602` (invalid params), produced by
+/// typed deserialization of the procedure's input.
+#[tokio::test]
+#[ignore]
+async fn rpc_missing_required_param_returns_32602() {
+    let (addr, secret) = spawn_app().await;
+    let jwt = forge_jwt(&secret, TEST_EMAIL);
+    let client = reqwest::Client::new();
+
+    let body = rpc_call(&client, addr, &jwt, "fs_cat", json!({})).await;
+    assert_eq!(body["error"]["code"], -32602);
 }

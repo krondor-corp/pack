@@ -1,3 +1,4 @@
+pub mod device;
 mod google;
 mod logout;
 
@@ -18,6 +19,7 @@ use crate::state::AppState;
 pub fn router() -> Router<AppState> {
     Router::new()
         .nest("/google", google::router())
+        .nest("/device", device::router())
         .route("/logout", get(logout::handler))
 }
 
@@ -38,6 +40,33 @@ pub struct RequireUser(pub User);
 
 /// Extractor: requires a logged-in admin user. Returns 403 if not admin.
 pub struct RequireAdmin(pub User);
+
+/// Extractor: the authenticated principal plus the API key it used, if any.
+/// `api_key` is `Some` only on the bearer-token path (session cookies → `None`).
+/// Same approval gate as [`RequireUser`]. Used by the `/mcp` and `/rpc`
+/// transports so procedures can see the key (e.g. for tag write-stamping).
+pub struct Caller {
+    pub user: User,
+    pub api_key: Option<ApiKey>,
+}
+
+#[async_trait]
+impl FromRequestParts<crate::state::AppState> for Caller {
+    type Rejection = axum::response::Response;
+
+    async fn from_request_parts(
+        parts: &mut Parts,
+        state: &crate::state::AppState,
+    ) -> Result<Self, Self::Rejection> {
+        match resolve_principal(parts, &state.database, &state.service_secret).await {
+            Some((user, api_key)) if user.is_approved() || user.is_admin() => {
+                Ok(Caller { user, api_key })
+            }
+            Some(_) => Err(pending_approval_response(parts)),
+            None => Err(unauthorized_response(parts)),
+        }
+    }
+}
 
 #[async_trait]
 impl FromRequestParts<crate::state::AppState> for OptionalUser {
@@ -128,8 +157,13 @@ fn pending_approval_response(parts: &Parts) -> axum::response::Response {
 }
 
 /// Decode the session JWT or fall back to an `Authorization: Bearer <api_key>`
-/// header, then look up the user in the database.
-async fn resolve_user(parts: &Parts, db: &Database, secret: &str) -> Option<User> {
+/// header, then look up the user in the database. Also returns the matched
+/// `ApiKey` on the bearer path (session-cookie callers get `None`).
+async fn resolve_principal(
+    parts: &Parts,
+    db: &Database,
+    secret: &str,
+) -> Option<(User, Option<ApiKey>)> {
     if let Some(claims) = extract_claims(parts, secret) {
         let user = User::find_by_email(&claims.email, db).await.ok().flatten();
         if user.is_none() {
@@ -138,15 +172,26 @@ async fn resolve_user(parts: &Parts, db: &Database, secret: &str) -> Option<User
                 "session valid but user not found in DB"
             );
         }
-        return user;
+        return user.map(|u| (u, None));
     }
 
     if let Some(token) = extract_bearer(parts) {
-        return ApiKey::verify(db, &token).await.ok().flatten();
+        return ApiKey::verify(db, &token)
+            .await
+            .ok()
+            .flatten()
+            .map(|(user, key)| (user, Some(key)));
     }
 
     tracing::debug!("no session cookie and no bearer token");
     None
+}
+
+/// User-only resolution, for extractors that don't need the API key.
+async fn resolve_user(parts: &Parts, db: &Database, secret: &str) -> Option<User> {
+    resolve_principal(parts, db, secret)
+        .await
+        .map(|(user, _)| user)
 }
 
 fn extract_bearer(parts: &Parts) -> Option<String> {

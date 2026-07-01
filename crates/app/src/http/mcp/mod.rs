@@ -1,6 +1,5 @@
 mod handler;
-pub mod tool;
-pub mod tools;
+pub mod server;
 
 use axum::routing::post;
 use axum::Router;
@@ -9,7 +8,7 @@ use serde_json::Value;
 
 use crate::state::AppState;
 
-pub use tool::{PingTool, Tool, ToolError, ToolRegistry, ToolSpec};
+pub use server::McpServer;
 
 pub fn router() -> Router<AppState> {
     Router::new().route("/", post(handler::handler))

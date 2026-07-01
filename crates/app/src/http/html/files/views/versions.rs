@@ -40,7 +40,7 @@ pub async fn handler(
     let author_ids: Vec<Uuid> = rows.iter().filter_map(|r| r.author_id).collect();
     let authors = load_authors(&state, &author_ids).await;
 
-    rows.sort_by(|a, b| b.seq.cmp(&a.seq));
+    rows.sort_by_key(|b| std::cmp::Reverse(b.seq));
     let mut entries: Vec<VersionView> = Vec::with_capacity(rows.len());
     for (i, row) in rows.iter().enumerate() {
         let lines = row.content_text.lines().count();
@@ -67,7 +67,8 @@ pub async fn handler(
         file_path: Some(node.path().clone()),
         content: node.content().unwrap_or_default().to_string(),
         node_id: node.id(),
-        tree: tree::load(&state.database, user.id()).await,
+        tree: tree::load(&state.database, user.id(), &[]).await,
+        filter_tags: String::new(),
         chunks: None,
         versions: Some(VersionsPanel { entries }),
         backlinks: None,

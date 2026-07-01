@@ -1,5 +1,4 @@
 mod admin;
-mod chat;
 mod chunks;
 mod files;
 mod index;
@@ -24,7 +23,6 @@ pub fn router(state: AppState) -> Router<AppState> {
         .route("/login", get(login::handler))
         .route("/pending-approval", get(pending_approval::handler))
         .route("/static/*path", get(static_files::handler))
-        .nest("/chat", chat::router())
         .nest("/files", files::router())
         .nest("/chunks", chunks::router())
         .nest("/refs", refs::router())

@@ -1,24 +1,27 @@
 use askama::Template;
-use axum::extract::State;
+use axum::extract::{Query, State};
 use axum::response::{Html, IntoResponse};
 use uuid::Uuid;
 
 use crate::http::auth::RequireUser;
 use crate::http::html::files::template::FileFormTemplate;
-use crate::http::html::files::tree;
+use crate::http::html::files::tree::{self, parse_filter, FilterQuery};
 use crate::http::html::{is_htmx, wrap};
 use crate::state::AppState;
 
 pub async fn handler(
     RequireUser(user): RequireUser,
     State(state): State<AppState>,
+    Query(filter): Query<FilterQuery>,
     request: axum::http::Request<axum::body::Body>,
 ) -> impl IntoResponse {
+    let tags = parse_filter(&filter);
     let tmpl = FileFormTemplate {
         file_path: None,
         content: String::new(),
         node_id: Uuid::nil(),
-        tree: tree::load(&state.database, user.id()).await,
+        tree: tree::load(&state.database, user.id(), &tags).await,
+        filter_tags: filter.tags.unwrap_or_default(),
         chunks: None,
         versions: None,
         backlinks: None,
