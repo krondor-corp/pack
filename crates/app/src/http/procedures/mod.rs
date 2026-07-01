@@ -182,6 +182,7 @@ pub fn registry() -> ProcedureRegistry {
         .with(search::SearchDocuments)
         .with(tags::ListTags)
         .with(tags::GetTags)
+        .with(tags::CreateTag)
         .with(tags::SetTags)
         .build()
 }

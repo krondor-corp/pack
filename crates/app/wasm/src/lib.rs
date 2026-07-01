@@ -8,12 +8,30 @@
 //! All data flows over the same `/rpc` procedures agents and the CLI use, so
 //! the browser shares `pack-api`'s wire shapes — one contract, three clients.
 
-use pack_api::tags::{GetTagsOutput, ListTagsOutput, SetTagsOutput};
+use pack_api::tags::{CreateTagOutput, GetTagsOutput, ListTagsOutput, SetTagsOutput};
 use serde_json::json;
 use wasm_bindgen::prelude::*;
 use wasm_bindgen::JsCast;
 use wasm_bindgen_futures::spawn_local;
 use yew::prelude::*;
+
+/// (name, color) for a registered tag — used to populate the picker + color
+/// the chips.
+type TagInfo = (String, String);
+
+const DEFAULT_COLOR: &str = "#64748b";
+const COLORS: &[&str] = &[
+    "#ef4444", "#f59e0b", "#10b981", "#3b82f6", "#8b5cf6", "#ec4899", "#64748b", "#14b8a6",
+];
+
+/// Look up a tag's color from the registry, defaulting to slate.
+fn color_of(available: &[TagInfo], name: &str) -> String {
+    available
+        .iter()
+        .find(|(n, _)| n == name)
+        .map(|(_, c)| c.clone())
+        .unwrap_or_else(|| DEFAULT_COLOR.to_string())
+}
 
 /// POST a JSON-RPC 2.0 call to `/rpc` and return its `result` (cookies ride
 /// along — fetch is same-origin by default, so the session authenticates).
@@ -36,22 +54,40 @@ async fn rpc(method: &str, params: serde_json::Value) -> Result<serde_json::Valu
             return Err(msg.to_string());
         }
     }
-    Ok(val
-        .get("result")
-        .cloned()
-        .unwrap_or(serde_json::Value::Null))
+    Ok(val.get("result").cloned().unwrap_or(serde_json::Value::Null))
 }
 
-/// (name, color) for a registered tag — used to populate the picker.
-type TagInfo = (String, String);
+/// Load the registry of pickable tags via `list_tags`.
+async fn load_available() -> Vec<TagInfo> {
+    match rpc("list_tags", json!({})).await {
+        Ok(res) => serde_json::from_value::<ListTagsOutput>(res)
+            .map(|o| o.tags.into_iter().map(|t| (t.name, t.color)).collect())
+            .unwrap_or_default(),
+        Err(_) => Vec::new(),
+    }
+}
+
+/// A removable chip with its registry color.
+fn removable_chip(name: String, color: String, on_remove: Callback<String>) -> Html {
+    let n = name.clone();
+    html! {
+        <span class="tag-chip tag-chip--removable">
+            <span class="tag-chip__dot" style={format!("background:{color}")}></span>
+            <span class="tag-chip__name">{ name }</span>
+            <button type="button" class="tag-chip__remove" aria-label="Remove"
+                    onclick={move |_: MouseEvent| on_remove.emit(n.clone())}>{ "×" }</button>
+        </span>
+    }
+}
 
 #[derive(Properties, PartialEq)]
 struct TagEditorProps {
     path: String,
 }
 
-/// Chip editor for a document or folder's own tags, with inherited tags shown
-/// read-only and an autocomplete picker over the user's registered tags.
+/// Chip editor for a document or folder's own tags. Inherited tags are shown
+/// read-only; an autocomplete picker offers registered tags, and typing a new
+/// name offers to create it (via a modal).
 #[function_component(TagEditor)]
 fn tag_editor(props: &TagEditorProps) -> Html {
     let own = use_state(Vec::<String>::new);
@@ -60,8 +96,11 @@ fn tag_editor(props: &TagEditorProps) -> Html {
     let draft = use_state(String::new);
     let error = use_state(|| Option::<String>::None);
     let loading = use_state(|| true);
+    // `Some(name)` while the create-tag modal is open; `create_color` is its
+    // chosen swatch.
+    let creating = use_state(|| Option::<String>::None);
+    let create_color = use_state(|| DEFAULT_COLOR.to_string());
 
-    // Initial load: the node's tags + the registry of pickable tags.
     {
         let (own, inherited, available, error, loading) = (
             own.clone(),
@@ -88,18 +127,13 @@ fn tag_editor(props: &TagEditorProps) -> Html {
                     },
                     Err(e) => error.set(Some(e)),
                 }
-                if let Ok(res) = rpc("list_tags", json!({})).await {
-                    if let Ok(out) = serde_json::from_value::<ListTagsOutput>(res) {
-                        available.set(out.tags.into_iter().map(|t| (t.name, t.color)).collect());
-                    }
-                }
+                available.set(load_available().await);
                 loading.set(false);
             });
             || ()
         });
     }
 
-    // Persist a new own-set, then adopt what the server returns.
     let save = {
         let (own, error) = (own.clone(), error.clone());
         let path = props.path.clone();
@@ -117,7 +151,7 @@ fn tag_editor(props: &TagEditorProps) -> Html {
         })
     };
 
-    // Add a tag name to the own-set (no-op if empty/duplicate).
+    // Apply an existing tag name to the node.
     let add = {
         let (own, draft, save) = (own.clone(), draft.clone(), save.clone());
         move |name: String| {
@@ -134,14 +168,58 @@ fn tag_editor(props: &TagEditorProps) -> Html {
 
     let remove = {
         let (own, save) = (own.clone(), save.clone());
-        move |name: String| {
+        Callback::from(move |name: String| {
             let next: Vec<String> = (*own).iter().filter(|t| **t != name).cloned().collect();
             save.emit(next);
+        })
+    };
+
+    // Create a brand-new tag, then apply it.
+    let do_create = {
+        let (available, own, save, creating, error, draft) = (
+            available.clone(),
+            own.clone(),
+            save.clone(),
+            creating.clone(),
+            error.clone(),
+            draft.clone(),
+        );
+        move |name: String, color: String| {
+            let (available, own, save, creating, error, draft) = (
+                available.clone(),
+                own.clone(),
+                save.clone(),
+                creating.clone(),
+                error.clone(),
+                draft.clone(),
+            );
+            spawn_local(async move {
+                match rpc("create_tag", json!({ "name": name, "color": color })).await {
+                    Ok(res) => {
+                        let (nm, col) = serde_json::from_value::<CreateTagOutput>(res)
+                            .map(|o| (o.name, o.color))
+                            .unwrap_or((name.clone(), color.clone()));
+                        let mut av = (*available).clone();
+                        if !av.iter().any(|(n, _)| *n == nm) {
+                            av.push((nm.clone(), col));
+                        }
+                        available.set(av);
+                        if !own.contains(&nm) {
+                            let mut next = (*own).clone();
+                            next.push(nm.clone());
+                            save.emit(next);
+                        }
+                        creating.set(None);
+                        draft.set(String::new());
+                    }
+                    Err(e) => error.set(Some(e)),
+                }
+            });
         }
     };
 
-    // Suggestions: registered tags matching the draft, not already applied.
     let query = draft.trim().to_lowercase();
+    let exact_exists = available.iter().any(|(n, _)| n.to_lowercase() == query);
     let suggestions: Vec<TagInfo> = if query.is_empty() {
         Vec::new()
     } else {
@@ -152,6 +230,9 @@ fn tag_editor(props: &TagEditorProps) -> Html {
             .cloned()
             .collect()
     };
+    // Offer "create" when the typed name isn't a known tag and isn't applied.
+    let can_create =
+        !query.is_empty() && !exact_exists && !own.iter().any(|n| n.to_lowercase() == query);
 
     let on_input = {
         let draft = draft.clone();
@@ -165,17 +246,32 @@ fn tag_editor(props: &TagEditorProps) -> Html {
         })
     };
 
+    let open_create = {
+        let (creating, create_color, draft) = (creating.clone(), create_color.clone(), draft.clone());
+        Callback::from(move |_: ()| {
+            create_color.set(DEFAULT_COLOR.to_string());
+            creating.set(Some(draft.trim().to_string()));
+        })
+    };
+
     let on_key = {
-        let (add, draft, suggestions) = (add.clone(), draft.clone(), suggestions.clone());
+        let (add, draft, suggestions, can_create, open_create) = (
+            add.clone(),
+            draft.clone(),
+            suggestions.clone(),
+            can_create,
+            open_create.clone(),
+        );
         Callback::from(move |e: KeyboardEvent| {
             if e.key() == "Enter" {
                 e.prevent_default();
-                // Prefer the top suggestion; else whatever was typed.
-                let pick = suggestions
-                    .first()
-                    .map(|(n, _)| n.clone())
-                    .unwrap_or_else(|| (*draft).clone());
-                add(pick);
+                if let Some((n, _)) = suggestions.first() {
+                    add(n.clone());
+                } else if can_create {
+                    open_create.emit(());
+                } else {
+                    add((*draft).clone());
+                }
             }
         })
     };
@@ -188,26 +284,23 @@ fn tag_editor(props: &TagEditorProps) -> Html {
         <div class="tag-island">
             <div class="tag-island__chips">
                 { for own.iter().cloned().map(|name| {
-                    let remove = remove.clone();
-                    let n = name.clone();
+                    let color = color_of(&available, &name);
+                    removable_chip(name, color, remove.clone())
+                }) }
+                { for inherited.iter().cloned().map(|name| {
+                    let color = color_of(&available, &name);
                     html! {
-                        <span class="tag-chip tag-chip--removable">
+                        <span class="tag-chip tag-chip--inherited" title="Inherited from a parent folder">
+                            <span class="tag-chip__dot" style={format!("background:{color}")}></span>
                             <span class="tag-chip__name">{ name }</span>
-                            <button type="button" class="tag-chip__remove" aria-label="Remove"
-                                    onclick={move |_: MouseEvent| remove(n.clone())}>{ "×" }</button>
                         </span>
                     }
-                }) }
-                { for inherited.iter().cloned().map(|name| html! {
-                    <span class="tag-chip tag-chip--inherited" title="Inherited from a parent folder">
-                        <span class="tag-chip__name">{ name }</span>
-                    </span>
                 }) }
             </div>
             <div class="tag-island__picker">
                 <input type="text" class="tag-island__input" placeholder="add a tag…"
                        value={(*draft).clone()} oninput={on_input} onkeydown={on_key} />
-                { if suggestions.is_empty() { html! {} } else {
+                { if suggestions.is_empty() && !can_create { html! {} } else {
                     html! {
                         <ul class="tag-island__menu">
                             { for suggestions.into_iter().map(|(name, color)| {
@@ -221,12 +314,58 @@ fn tag_editor(props: &TagEditorProps) -> Html {
                                     </li>
                                 }
                             }) }
+                            { if can_create {
+                                let open_create = open_create.clone();
+                                let label = format!("Create \u{201c}{}\u{201d}", draft.trim());
+                                html! {
+                                    <li class="tag-island__option tag-island__option--create"
+                                        onclick={move |_: MouseEvent| open_create.emit(())}>
+                                        <span class="tag-island__plus">{ "+" }</span>
+                                        { label }
+                                    </li>
+                                }
+                            } else { html! {} } }
                         </ul>
                     }
                 } }
             </div>
             { if let Some(msg) = (*error).clone() {
                 html! { <div class="tag-island__error">{ msg }</div> }
+            } else { html! {} } }
+            { if let Some(name) = (*creating).clone() {
+                let confirm = {
+                    let (do_create, create_color, name) = (do_create.clone(), create_color.clone(), name.clone());
+                    Callback::from(move |_: MouseEvent| do_create(name.clone(), (*create_color).clone()))
+                };
+                let cancel = {
+                    let creating = creating.clone();
+                    Callback::from(move |_: MouseEvent| creating.set(None))
+                };
+                html! {
+                    <div class="tag-modal-overlay" onclick={cancel.clone()}>
+                        <div class="tag-modal" onclick={|e: MouseEvent| e.stop_propagation()}>
+                            <div class="tag-modal__title">{ format!("Create tag \u{201c}{name}\u{201d}") }</div>
+                            <div class="tag-modal__label">{ "Color" }</div>
+                            <div class="tag-modal__colors">
+                                { for COLORS.iter().map(|c| {
+                                    let selected = *create_color == **c;
+                                    let cc = c.to_string();
+                                    let create_color = create_color.clone();
+                                    html! {
+                                        <button type="button"
+                                            class={classes!("tag-modal__swatch", selected.then_some("tag-modal__swatch--sel"))}
+                                            style={format!("background:{c}")}
+                                            onclick={move |_: MouseEvent| create_color.set(cc.clone())}></button>
+                                    }
+                                }) }
+                            </div>
+                            <div class="tag-modal__actions">
+                                <button type="button" class="tag-modal__btn" onclick={cancel}>{ "Cancel" }</button>
+                                <button type="button" class="tag-modal__btn tag-modal__btn--primary" onclick={confirm}>{ "Create tag" }</button>
+                            </div>
+                        </div>
+                    </div>
+                }
             } else { html! {} } }
         </div>
     }
@@ -268,16 +407,14 @@ fn navigate(url: &str) {
 
 #[derive(Properties, PartialEq)]
 struct TagFilterProps {
-    /// Base path to navigate to, e.g. `/files` or `/search`.
     base: String,
-    /// Extra query string carried through, e.g. `q=foo` (no leading `?`/`&`).
     query: String,
-    /// Comma-separated currently-selected filter tags.
     selected: String,
 }
 
 /// Tag *filter* island: pick registered tags to filter a view. Shares the
-/// editor's picker UX; on change it navigates to `{base}?{query}&tags=…`.
+/// editor's picker + colored chips; on change it navigates to
+/// `{base}?{query}&tags=…`.
 #[function_component(TagFilter)]
 fn tag_filter(props: &TagFilterProps) -> Html {
     let selected: Vec<String> = props
@@ -294,17 +431,12 @@ fn tag_filter(props: &TagFilterProps) -> Html {
         let available = available.clone();
         use_effect_with((), move |_| {
             spawn_local(async move {
-                if let Ok(res) = rpc("list_tags", json!({})).await {
-                    if let Ok(out) = serde_json::from_value::<ListTagsOutput>(res) {
-                        available.set(out.tags.into_iter().map(|t| (t.name, t.color)).collect());
-                    }
-                }
+                available.set(load_available().await);
             });
             || ()
         });
     }
 
-    // Build `{base}?{query}&tags=<csv>` and navigate.
     let go = {
         let (base, query) = (props.base.clone(), props.query.clone());
         move |tags: Vec<String>| {
@@ -313,8 +445,7 @@ fn tag_filter(props: &TagFilterProps) -> Html {
                 parts.push(query.clone());
             }
             if !tags.is_empty() {
-                let csv = js_sys::encode_uri_component(&tags.join(",")).into();
-                let csv: String = csv;
+                let csv: String = js_sys::encode_uri_component(&tags.join(",")).into();
                 parts.push(format!("tags={csv}"));
             }
             let url = if parts.is_empty() {
@@ -342,10 +473,10 @@ fn tag_filter(props: &TagFilterProps) -> Html {
 
     let remove = {
         let (selected, go) = (selected.clone(), go.clone());
-        move |name: String| {
+        Callback::from(move |name: String| {
             let next: Vec<String> = selected.iter().filter(|t| **t != name).cloned().collect();
             go(next);
-        }
+        })
     };
 
     let query = draft.trim().to_lowercase();
@@ -390,15 +521,8 @@ fn tag_filter(props: &TagFilterProps) -> Html {
         <div class="tag-island tag-island--filter">
             <div class="tag-island__chips">
                 { for selected.iter().cloned().map(|name| {
-                    let remove = remove.clone();
-                    let n = name.clone();
-                    html! {
-                        <span class="tag-chip tag-chip--removable">
-                            <span class="tag-chip__name">{ name }</span>
-                            <button type="button" class="tag-chip__remove" aria-label="Remove"
-                                    onclick={move |_: MouseEvent| remove(n.clone())}>{ "×" }</button>
-                        </span>
-                    }
+                    let color = color_of(&available, &name);
+                    removable_chip(name, color, remove.clone())
                 }) }
             </div>
             <div class="tag-island__picker">

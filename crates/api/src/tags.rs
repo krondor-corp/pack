@@ -59,3 +59,20 @@ pub struct GetTagsOutput {
     /// Own tags plus tags inherited from ancestor folders.
     pub effective_tags: Vec<String>,
 }
+
+// ---------- create_tag ----------
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CreateTagInput {
+    pub name: String,
+    #[serde(default)]
+    pub color: Option<String>,
+    #[serde(default)]
+    pub description: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+pub struct CreateTagOutput {
+    pub name: String,
+    pub color: String,
+}

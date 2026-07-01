@@ -825,3 +825,34 @@
 }
 .tag-island__option:hover { background: hsl(var(--muted)); }
 .tag-island__dot { width: 0.6rem; height: 0.6rem; border-radius: 50%; flex-shrink: 0; }
+
+/* Tag-editor island: create-tag option + modal */
+.tag-island__option--create { color: hsl(var(--primary)); font-weight: 500; }
+.tag-island__plus {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 0.9rem; height: 0.9rem; border-radius: 3px; background: hsl(var(--muted)); font-weight: 700;
+}
+.tag-modal-overlay {
+    position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center;
+    background: rgba(0,0,0,0.4);
+}
+.tag-modal {
+    background: hsl(var(--background)); border: 1px solid hsl(var(--border)); border-radius: 10px;
+    padding: 1.25rem; width: 22rem; max-width: 90vw; box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+}
+.tag-modal__title { font-size: 0.95rem; font-weight: 500; margin-bottom: 0.9rem; }
+.tag-modal__label {
+    font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.05em;
+    color: hsl(var(--muted-foreground)); margin-bottom: 0.4rem;
+}
+.tag-modal__colors { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 1.1rem; }
+.tag-modal__swatch {
+    width: 1.4rem; height: 1.4rem; border-radius: 50%; border: 2px solid transparent; cursor: pointer; padding: 0;
+}
+.tag-modal__swatch--sel { border-color: hsl(var(--foreground)); }
+.tag-modal__actions { display: flex; justify-content: flex-end; gap: 0.5rem; }
+.tag-modal__btn {
+    padding: 0.35rem 0.8rem; border-radius: 6px; border: 1px solid hsl(var(--border));
+    background: transparent; cursor: pointer; font-size: 0.85rem;
+}
+.tag-modal__btn--primary { background: hsl(var(--primary)); color: hsl(var(--primary-foreground)); border-color: transparent; }
