@@ -15,27 +15,9 @@
                 <uk-icon icon="folder-plus" ratio="0.7"></uk-icon>
             </button>
         </div>
-        <div class="tree-filter tag-chip-input" data-tag-picker
-             data-base="/files" data-selected="{{ filter_tags }}">
-            <div class="tree-filter__chips" data-role="chips"></div>
-            <div class="tree-filter__trigger-wrap">
-                <button type="button" class="tag-chip-input__trigger"
-                        data-role="trigger" aria-haspopup="listbox" aria-expanded="false">
-                    <span class="tag-chip-input__trigger-icon" aria-hidden="true">+</span>
-                    <span class="tag-chip-input__trigger-label">Filter by tag</span>
-                </button>
-                <div class="tag-chip-input__popover" data-role="popover" hidden>
-                    <div class="tag-chip-input__search">
-                        <input type="text" class="tag-chip-input__text"
-                               placeholder="Filter tags…" autocomplete="off"
-                               spellcheck="false" data-role="input" />
-                    </div>
-                    <div class="tag-chip-input__options" data-role="options" role="listbox"></div>
-                    <div class="tag-chip-input__empty-hint" data-role="empty-hint" hidden>
-                        No matching tags. <a href="/settings/tags">Create one</a>.
-                    </div>
-                </div>
-            </div>
+        <div class="tree-filter">
+            <!-- WASM island: same tag picker as search + the tag editor -->
+            <div data-island="tag-filter" data-base="/files" data-selected="{{ filter_tags }}"></div>
         </div>
         {% if !filter_tags.is_empty() && tree.is_empty() %}
         <p class="tree-filter__empty">No files match this filter.</p>

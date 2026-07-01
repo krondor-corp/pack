@@ -3,7 +3,7 @@ use std::collections::HashSet;
 use askama::Template;
 use axum::extract::{Query, State};
 use axum::response::{Html, IntoResponse};
-use pack_core::database::models::{FsNode, TagDefinition};
+use pack_core::database::models::FsNode;
 use serde::Deserialize;
 use uuid::Uuid;
 
@@ -30,7 +30,6 @@ struct SearchPageTemplate {
     error: Option<String>,
     has_query: bool,
     selected_tags: Vec<String>,
-    tag_options: Vec<TagOption>,
     tag_param: String,
 }
 
@@ -39,13 +38,6 @@ struct HitView {
     heading_path: String,
     snippet: String,
     score_percent: i32,
-}
-
-struct TagOption {
-    name: String,
-    color: String,
-    selected: bool,
-    toggle_tags: String,
 }
 
 pub async fn handler(
@@ -62,30 +54,6 @@ pub async fn handler(
         .split(',')
         .map(|s| s.trim().to_string())
         .filter(|s| !s.is_empty())
-        .collect();
-    let selected_set: HashSet<&str> = selected_tags.iter().map(|s| s.as_str()).collect();
-
-    let all_tags = TagDefinition::list(user.id(), &state.database)
-        .await
-        .unwrap_or_default();
-    let tag_options: Vec<TagOption> = all_tags
-        .iter()
-        .map(|t| {
-            let mut after: Vec<&str> = selected_tags.iter().map(|s| s.as_str()).collect();
-            let name = t.name();
-            let selected = selected_set.contains(name);
-            if selected {
-                after.retain(|s| *s != name);
-            } else {
-                after.push(name);
-            }
-            TagOption {
-                name: name.to_string(),
-                color: t.color().to_string(),
-                selected,
-                toggle_tags: after.join(","),
-            }
-        })
         .collect();
 
     let tag_param = selected_tags.join(",");
@@ -130,7 +98,6 @@ pub async fn handler(
         error,
         has_query,
         selected_tags,
-        tag_options,
         tag_param,
     };
     let html = tmpl.render().unwrap_or_default();

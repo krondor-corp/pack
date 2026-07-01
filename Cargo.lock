@@ -2458,6 +2458,7 @@ name = "pack-wasm"
 version = "0.1.0"
 dependencies = [
  "gloo-net 0.6.0",
+ "js-sys",
  "pack-api",
  "serde",
  "serde_json",

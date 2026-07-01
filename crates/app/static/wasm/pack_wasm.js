@@ -1,7 +1,7 @@
 /**
- * Mount every un-mounted `[data-island="tag-editor"]` placeholder. Idempotent
- * (guards on `data-island-mounted`), so it's safe to call on load and after
- * each htmx swap.
+ * Mount every un-mounted island placeholder. Idempotent (guards on
+ * `data-island-mounted`), so it's safe to call on load and after each htmx
+ * swap. Handles both `tag-editor` and `tag-filter` islands.
  */
 export function mount_all() {
     wasm.mount_all();
@@ -50,6 +50,10 @@ function __wbg_get_imports() {
             const ret = arg0.__yew_subtree_cache_key;
             return isLikeNone(ret) ? 0x100000001 : (ret) >>> 0;
         },
+        __wbg_call_e3f63b0efdf71aa8: function() { return handleError(function (arg0, arg1, arg2, arg3, arg4) {
+            const ret = arg0.call(arg1, arg2, arg3, arg4);
+            return ret;
+        }, arguments); },
         __wbg_cancelBubble_26aa93f493097d64: function(arg0) {
             const ret = arg0.cancelBubble;
             return ret;
@@ -81,6 +85,10 @@ function __wbg_get_imports() {
         __wbg_document_cf512e4e2300751d: function(arg0) {
             const ret = arg0.document;
             return isLikeNone(ret) ? 0 : addToExternrefTable0(ret);
+        },
+        __wbg_encodeURIComponent_eb884a8ffd374587: function(arg0, arg1) {
+            const ret = encodeURIComponent(getStringFromWasm0(arg0, arg1));
+            return ret;
         },
         __wbg_error_4c20fd6d19d38f03: function(arg0, arg1) {
             var v0 = getArrayJsValueFromWasm0(arg0, arg1).slice();
@@ -117,6 +125,10 @@ function __wbg_get_imports() {
             const ret = arg0[arg1 >>> 0];
             return ret;
         },
+        __wbg_get_ff5f1fb220233477: function() { return handleError(function (arg0, arg1) {
+            const ret = Reflect.get(arg0, arg1);
+            return ret;
+        }, arguments); },
         __wbg_host_c563222bae213767: function(arg0) {
             const ret = arg0.host;
             return ret;
@@ -215,6 +227,10 @@ function __wbg_get_imports() {
         __wbg_listener_id_51707c1ea7d7f75c: function(arg0) {
             const ret = arg0.__yew_listener_id;
             return isLikeNone(ret) ? 0x100000001 : (ret) >>> 0;
+        },
+        __wbg_location_639bffbf5fe10651: function(arg0) {
+            const ret = arg0.location;
+            return ret;
         },
         __wbg_message_613f79663a57a145: function(arg0) {
             const ret = arg0.message;
@@ -328,6 +344,9 @@ function __wbg_get_imports() {
         __wbg_set_headers_22d4b01224273a83: function(arg0, arg1) {
             arg0.headers = arg1;
         },
+        __wbg_set_href_c8a400c2767018aa: function() { return handleError(function (arg0, arg1, arg2) {
+            arg0.href = getStringFromWasm0(arg1, arg2);
+        }, arguments); },
         __wbg_set_innerHTML_e2a0c521ebf9b8f3: function(arg0, arg1, arg2) {
             arg0.innerHTML = getStringFromWasm0(arg1, arg2);
         },
@@ -435,12 +454,12 @@ function __wbg_get_imports() {
             getDataViewMemory0().setInt32(arg0 + 4 * 0, ptr1, true);
         },
         __wbindgen_cast_0000000000000001: function(arg0, arg1) {
-            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [Externref], shim_idx: 177, ret: Result(Unit), inner_ret: Some(Result(Unit)) }, mutable: true }) -> Externref`.
+            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [Externref], shim_idx: 202, ret: Result(Unit), inner_ret: Some(Result(Unit)) }, mutable: true }) -> Externref`.
             const ret = makeMutClosure(arg0, arg1, wasm_bindgen__convert__closures_____invoke__hcd86743e639d33f4);
             return ret;
         },
         __wbindgen_cast_0000000000000002: function(arg0, arg1) {
-            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [Ref(NamedExternref("Event"))], shim_idx: 120, ret: Unit, inner_ret: Some(Unit) }, mutable: false }) -> Externref`.
+            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [Ref(NamedExternref("Event"))], shim_idx: 145, ret: Unit, inner_ret: Some(Unit) }, mutable: false }) -> Externref`.
             const ret = makeClosure(arg0, arg1, wasm_bindgen__convert__closures________invoke__h8e894e248645314e);
             return ret;
         },

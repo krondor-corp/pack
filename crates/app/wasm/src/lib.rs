@@ -232,29 +232,241 @@ fn tag_editor(props: &TagEditorProps) -> Html {
     }
 }
 
-/// Mount every un-mounted `[data-island="tag-editor"]` placeholder. Idempotent
-/// (guards on `data-island-mounted`), so it's safe to call on load and after
-/// each htmx swap.
+/// Navigate to `url`, preferring htmx (so the app shell + tree persist and the
+/// URL is pushed) and falling back to a full load.
+fn navigate(url: &str) {
+    let win = match web_sys::window() {
+        Some(w) => w,
+        None => return,
+    };
+    if let Ok(htmx) = js_sys::Reflect::get(&win, &JsValue::from_str("htmx")) {
+        if let Ok(ajax) = js_sys::Reflect::get(&htmx, &JsValue::from_str("ajax")) {
+            if let Ok(func) = ajax.dyn_into::<js_sys::Function>() {
+                let opts = js_sys::Object::new();
+                let _ = js_sys::Reflect::set(
+                    &opts,
+                    &JsValue::from_str("target"),
+                    &JsValue::from_str("#main-content"),
+                );
+                let _ = js_sys::Reflect::set(&opts, &JsValue::from_str("pushUrl"), &JsValue::TRUE);
+                if func
+                    .call3(
+                        &htmx,
+                        &JsValue::from_str("GET"),
+                        &JsValue::from_str(url),
+                        &opts,
+                    )
+                    .is_ok()
+                {
+                    return;
+                }
+            }
+        }
+    }
+    let _ = win.location().set_href(url);
+}
+
+#[derive(Properties, PartialEq)]
+struct TagFilterProps {
+    /// Base path to navigate to, e.g. `/files` or `/search`.
+    base: String,
+    /// Extra query string carried through, e.g. `q=foo` (no leading `?`/`&`).
+    query: String,
+    /// Comma-separated currently-selected filter tags.
+    selected: String,
+}
+
+/// Tag *filter* island: pick registered tags to filter a view. Shares the
+/// editor's picker UX; on change it navigates to `{base}?{query}&tags=…`.
+#[function_component(TagFilter)]
+fn tag_filter(props: &TagFilterProps) -> Html {
+    let selected: Vec<String> = props
+        .selected
+        .split(',')
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_string)
+        .collect();
+    let available = use_state(Vec::<TagInfo>::new);
+    let draft = use_state(String::new);
+
+    {
+        let available = available.clone();
+        use_effect_with((), move |_| {
+            spawn_local(async move {
+                if let Ok(res) = rpc("list_tags", json!({})).await {
+                    if let Ok(out) = serde_json::from_value::<ListTagsOutput>(res) {
+                        available.set(out.tags.into_iter().map(|t| (t.name, t.color)).collect());
+                    }
+                }
+            });
+            || ()
+        });
+    }
+
+    // Build `{base}?{query}&tags=<csv>` and navigate.
+    let go = {
+        let (base, query) = (props.base.clone(), props.query.clone());
+        move |tags: Vec<String>| {
+            let mut parts: Vec<String> = Vec::new();
+            if !query.is_empty() {
+                parts.push(query.clone());
+            }
+            if !tags.is_empty() {
+                let csv = js_sys::encode_uri_component(&tags.join(",")).into();
+                let csv: String = csv;
+                parts.push(format!("tags={csv}"));
+            }
+            let url = if parts.is_empty() {
+                base.clone()
+            } else {
+                format!("{base}?{}", parts.join("&"))
+            };
+            navigate(&url);
+        }
+    };
+
+    let add = {
+        let (selected, draft, go) = (selected.clone(), draft.clone(), go.clone());
+        move |name: String| {
+            let name = name.trim().to_string();
+            draft.set(String::new());
+            if name.is_empty() || selected.contains(&name) {
+                return;
+            }
+            let mut next = selected.clone();
+            next.push(name);
+            go(next);
+        }
+    };
+
+    let remove = {
+        let (selected, go) = (selected.clone(), go.clone());
+        move |name: String| {
+            let next: Vec<String> = selected.iter().filter(|t| **t != name).cloned().collect();
+            go(next);
+        }
+    };
+
+    let query = draft.trim().to_lowercase();
+    let suggestions: Vec<TagInfo> = if query.is_empty() {
+        Vec::new()
+    } else {
+        available
+            .iter()
+            .filter(|(n, _)| n.to_lowercase().contains(&query) && !selected.contains(n))
+            .take(8)
+            .cloned()
+            .collect()
+    };
+
+    let on_input = {
+        let draft = draft.clone();
+        Callback::from(move |e: InputEvent| {
+            let v = e
+                .target()
+                .and_then(|t| t.dyn_into::<web_sys::HtmlInputElement>().ok())
+                .map(|i| i.value())
+                .unwrap_or_default();
+            draft.set(v);
+        })
+    };
+
+    let on_key = {
+        let (add, draft, suggestions) = (add.clone(), draft.clone(), suggestions.clone());
+        Callback::from(move |e: KeyboardEvent| {
+            if e.key() == "Enter" {
+                e.prevent_default();
+                let pick = suggestions
+                    .first()
+                    .map(|(n, _)| n.clone())
+                    .unwrap_or_else(|| (*draft).clone());
+                add(pick);
+            }
+        })
+    };
+
+    html! {
+        <div class="tag-island tag-island--filter">
+            <div class="tag-island__chips">
+                { for selected.iter().cloned().map(|name| {
+                    let remove = remove.clone();
+                    let n = name.clone();
+                    html! {
+                        <span class="tag-chip tag-chip--removable">
+                            <span class="tag-chip__name">{ name }</span>
+                            <button type="button" class="tag-chip__remove" aria-label="Remove"
+                                    onclick={move |_: MouseEvent| remove(n.clone())}>{ "×" }</button>
+                        </span>
+                    }
+                }) }
+            </div>
+            <div class="tag-island__picker">
+                <input type="text" class="tag-island__input" placeholder="filter by tag…"
+                       value={(*draft).clone()} oninput={on_input} onkeydown={on_key} />
+                { if suggestions.is_empty() { html! {} } else {
+                    html! {
+                        <ul class="tag-island__menu">
+                            { for suggestions.into_iter().map(|(name, color)| {
+                                let add = add.clone();
+                                let n = name.clone();
+                                html! {
+                                    <li class="tag-island__option"
+                                        onclick={move |_: MouseEvent| add(n.clone())}>
+                                        <span class="tag-island__dot" style={format!("background:{color}")}></span>
+                                        { name }
+                                    </li>
+                                }
+                            }) }
+                        </ul>
+                    }
+                } }
+            </div>
+        </div>
+    }
+}
+
+/// Mount every un-mounted island placeholder. Idempotent (guards on
+/// `data-island-mounted`), so it's safe to call on load and after each htmx
+/// swap. Handles both `tag-editor` and `tag-filter` islands.
 #[wasm_bindgen]
 pub fn mount_all() {
     let Some(doc) = web_sys::window().and_then(|w| w.document()) else {
         return;
     };
-    let Ok(nodes) = doc.query_selector_all("[data-island='tag-editor']") else {
-        return;
-    };
-    for i in 0..nodes.length() {
-        let Some(el) = nodes
-            .item(i)
-            .and_then(|n| n.dyn_into::<web_sys::Element>().ok())
-        else {
-            continue;
-        };
-        if el.get_attribute("data-island-mounted").is_some() {
-            continue;
+
+    if let Ok(nodes) = doc.query_selector_all("[data-island='tag-editor']") {
+        for i in 0..nodes.length() {
+            let Some(el) = take_unmounted(&nodes, i) else {
+                continue;
+            };
+            let path = el.get_attribute("data-path").unwrap_or_default();
+            yew::Renderer::<TagEditor>::with_root_and_props(el, TagEditorProps { path }).render();
         }
-        el.set_attribute("data-island-mounted", "1").ok();
-        let path = el.get_attribute("data-path").unwrap_or_default();
-        yew::Renderer::<TagEditor>::with_root_and_props(el, TagEditorProps { path }).render();
     }
+
+    if let Ok(nodes) = doc.query_selector_all("[data-island='tag-filter']") {
+        for i in 0..nodes.length() {
+            let Some(el) = take_unmounted(&nodes, i) else {
+                continue;
+            };
+            let props = TagFilterProps {
+                base: el.get_attribute("data-base").unwrap_or_else(|| "/files".into()),
+                query: el.get_attribute("data-query").unwrap_or_default(),
+                selected: el.get_attribute("data-selected").unwrap_or_default(),
+            };
+            yew::Renderer::<TagFilter>::with_root_and_props(el, props).render();
+        }
+    }
+}
+
+/// Cast the `i`th node to an Element and claim it for mounting, or `None` if it
+/// isn't an element or was already mounted.
+fn take_unmounted(nodes: &web_sys::NodeList, i: u32) -> Option<web_sys::Element> {
+    let el = nodes.item(i)?.dyn_into::<web_sys::Element>().ok()?;
+    if el.get_attribute("data-island-mounted").is_some() {
+        return None;
+    }
+    el.set_attribute("data-island-mounted", "1").ok();
+    Some(el)
 }
