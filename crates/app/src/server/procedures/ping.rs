@@ -9,23 +9,10 @@ use pack_api::ping::{PingInput, PingOutput};
 
 use super::{schema_of, Ctx, Procedure, ProcedureError};
 
-pub struct Ping;
-
-impl Ping {
-    /// The wire name — sourced from `pack_api::method` so the server,
-    /// CLI, and browser islands share one definition.
-    pub const NAME: &'static str = pack_api::ping::NAME;
-}
+pub use pack_api::ping::Ping;
 
 #[async_trait]
 impl Procedure for Ping {
-    type Input = PingInput;
-    type Output = PingOutput;
-
-    fn name(&self) -> &'static str {
-        Self::NAME
-    }
-
     fn description(&self) -> &'static str {
         "Returns pong and the authenticated user email."
     }

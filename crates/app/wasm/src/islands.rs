@@ -11,7 +11,8 @@
 use std::cell::RefCell;
 
 use pack_api::tags::{
-    CreateTagOutput, GetTagsOutput, ListTagsOutput, SetTagsOutput, COLOR_PRESETS, DEFAULT_COLOR,
+    CreateTag, CreateTagInput, GetTags, GetTagsInput, ListTags, ListTagsInput, SetTags,
+    SetTagsInput, COLOR_PRESETS, DEFAULT_COLOR,
 };
 use serde_json::json;
 use wasm_bindgen::prelude::*;
@@ -72,17 +73,24 @@ async fn rpc(method: &str, params: serde_json::Value) -> Result<serde_json::Valu
         .unwrap_or(serde_json::Value::Null))
 }
 
+/// Typed RPC call over a `pack_api::Method` contract: the method name,
+/// request serialization, and response parsing all come from the one
+/// definition the server implements — no strings, no hand-parsing.
+async fn call<M: pack_api::Method>(input: &M::Input) -> Result<M::Output, String> {
+    let params = serde_json::to_value(input).map_err(|e| e.to_string())?;
+    let res = rpc(M::NAME, params).await?;
+    serde_json::from_value(res).map_err(|e| e.to_string())
+}
+
 /// The registry of pickable tags, served from the page-lifetime cache.
 async fn load_available() -> Vec<TagInfo> {
     if let Some(cached) = TAG_CACHE.with(|c| c.borrow().clone()) {
         return cached;
     }
-    let fresh: Vec<TagInfo> = match rpc(pack_api::tags::list::NAME, json!({})).await {
-        Ok(res) => serde_json::from_value::<ListTagsOutput>(res)
-            .map(|o| o.tags.into_iter().map(|t| (t.name, t.color)).collect())
-            .unwrap_or_default(),
-        Err(_) => Vec::new(),
-    };
+    let fresh: Vec<TagInfo> = call::<ListTags>(&ListTagsInput::default())
+        .await
+        .map(|o| o.tags.into_iter().map(|t| (t.name, t.color)).collect())
+        .unwrap_or_default();
     TAG_CACHE.with(|c| *c.borrow_mut() = Some(fresh.clone()));
     fresh
 }
@@ -294,19 +302,16 @@ fn tag_editor(props: &TagEditorProps) -> Html {
         let path = props.path.clone();
         use_effect_with(props.path.clone(), move |_| {
             spawn_local(async move {
-                match rpc(pack_api::tags::get::NAME, json!({ "path": path })).await {
-                    Ok(res) => match serde_json::from_value::<GetTagsOutput>(res) {
-                        Ok(out) => {
-                            let inh: Vec<String> = out
-                                .effective_tags
-                                .into_iter()
-                                .filter(|t| !out.tags.contains(t))
-                                .collect();
-                            own.set(out.tags);
-                            inherited.set(inh);
-                        }
-                        Err(e) => error.set(Some(e.to_string())),
-                    },
+                match call::<GetTags>(&GetTagsInput { path }).await {
+                    Ok(out) => {
+                        let inh: Vec<String> = out
+                            .effective_tags
+                            .into_iter()
+                            .filter(|t| !out.tags.contains(t))
+                            .collect();
+                        own.set(out.tags);
+                        inherited.set(inh);
+                    }
                     Err(e) => error.set(Some(e)),
                 }
                 available.set(load_available().await);
@@ -327,16 +332,8 @@ fn tag_editor(props: &TagEditorProps) -> Html {
             own.set(next.clone());
             let (own, error, path) = (own.clone(), error.clone(), path.clone());
             spawn_local(async move {
-                match rpc(
-                    pack_api::tags::set::NAME,
-                    json!({ "path": path, "tags": next }),
-                )
-                .await
-                {
-                    Ok(res) => match serde_json::from_value::<SetTagsOutput>(res) {
-                        Ok(out) => own.set(out.tags),
-                        Err(e) => error.set(Some(e.to_string())),
-                    },
+                match call::<SetTags>(&SetTagsInput { path, tags: next }).await {
+                    Ok(out) => own.set(out.tags),
                     Err(e) => error.set(Some(e)),
                 }
             });
@@ -387,16 +384,14 @@ fn tag_editor(props: &TagEditorProps) -> Html {
                 on_add.clone(),
             );
             spawn_local(async move {
-                match rpc(
-                    pack_api::tags::create::NAME,
-                    json!({ "name": name, "color": color }),
-                )
-                .await
-                {
-                    Ok(res) => {
-                        let (nm, col) = serde_json::from_value::<CreateTagOutput>(res)
-                            .map(|o| (o.name, o.color))
-                            .unwrap_or((name.clone(), color.clone()));
+                let input = CreateTagInput {
+                    name: name.clone(),
+                    color: Some(color.clone()),
+                    description: None,
+                };
+                match call::<CreateTag>(&input).await {
+                    Ok(out) => {
+                        let (nm, col) = (out.name, out.color);
                         cache_created_tag(&nm, &col);
                         let mut av = (*available).clone();
                         if !av.iter().any(|(n, _)| *n == nm) {

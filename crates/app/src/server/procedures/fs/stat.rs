@@ -11,23 +11,10 @@ use crate::server::procedures::{schema_of, Ctx, Procedure, ProcedureError};
 
 // ---------- fs_stat ----------
 
-pub struct FsStat;
-
-impl FsStat {
-    /// The wire name — sourced from `pack_api::method` so the server,
-    /// CLI, and browser islands share one definition.
-    pub const NAME: &'static str = pack_api::fs::stat::NAME;
-}
+pub use pack_api::fs::stat::FsStat;
 
 #[async_trait]
 impl Procedure for FsStat {
-    type Input = FsStatInput;
-    type Output = FsStatOutput;
-
-    fn name(&self) -> &'static str {
-        Self::NAME
-    }
-
     fn description(&self) -> &'static str {
         "Return metadata for a path without reading content: kind, size, tags, and timestamps."
     }

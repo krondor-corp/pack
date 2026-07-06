@@ -63,20 +63,20 @@ impl AppState {
         let mcp = McpServer::new(
             procedures.clone(),
             &[
-                procedures::ping::Ping::NAME,
-                procedures::fs::ls::FsLs::NAME,
-                procedures::fs::cat::FsCat::NAME,
-                procedures::fs::stat::FsStat::NAME,
-                procedures::fs::find_by_tags::FsFindByTags::NAME,
-                procedures::fs::write::FsWrite::NAME,
-                procedures::fs::edit::FsEdit::NAME,
-                procedures::fs::rm::FsRm::NAME,
-                procedures::search::documents::SearchDocuments::NAME,
-                procedures::tags::list::ListTags::NAME,
+                pack_api::ping::NAME,
+                pack_api::fs::ls::NAME,
+                pack_api::fs::cat::NAME,
+                pack_api::fs::stat::NAME,
+                pack_api::fs::find_by_tags::NAME,
+                pack_api::fs::write::NAME,
+                pack_api::fs::edit::NAME,
+                pack_api::fs::rm::NAME,
+                pack_api::search::documents::NAME,
+                pack_api::tags::list::NAME,
                 // get_tags pairs with replace-semantics set_tags: agents must
                 // read a node's current tags before replacing them.
-                procedures::tags::get::GetTags::NAME,
-                procedures::tags::set::SetTags::NAME,
+                pack_api::tags::get::NAME,
+                pack_api::tags::set::NAME,
             ],
         );
 

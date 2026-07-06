@@ -10,3 +10,16 @@ pub mod fs;
 pub mod ping;
 pub mod search;
 pub mod tags;
+
+use serde::{de::DeserializeOwned, Serialize};
+
+/// A wire method: one op's JSON-RPC name and typed input/output, bound
+/// together as a single compile-time contract. Each op module defines a
+/// marker type implementing this; the server hangs its `Procedure`
+/// (execution) off it, and clients use it for typed calls — neither side
+/// can drift from the contract or from each other.
+pub trait Method {
+    const NAME: &'static str;
+    type Input: Serialize + DeserializeOwned + Send;
+    type Output: Serialize + DeserializeOwned + Send;
+}

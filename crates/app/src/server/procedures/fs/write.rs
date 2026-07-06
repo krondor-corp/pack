@@ -11,23 +11,10 @@ use crate::server::procedures::{schema_of, Ctx, Procedure, ProcedureError};
 
 // ---------- fs_write ----------
 
-pub struct FsWrite;
-
-impl FsWrite {
-    /// The wire name — sourced from `pack_api::method` so the server,
-    /// CLI, and browser islands share one definition.
-    pub const NAME: &'static str = pack_api::fs::write::NAME;
-}
+pub use pack_api::fs::write::FsWrite;
 
 #[async_trait]
 impl Procedure for FsWrite {
-    type Input = FsWriteInput;
-    type Output = FsWriteOutput;
-
-    fn name(&self) -> &'static str {
-        Self::NAME
-    }
-
     fn description(&self) -> &'static str {
         "Create or overwrite a document at the given pg-fs path. The file is queued for \
          re-chunking + embedding, so it becomes searchable shortly after the call returns. \

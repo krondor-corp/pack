@@ -17,23 +17,10 @@ use crate::server::procedures::{schema_of, Ctx, Procedure, ProcedureError};
 /// hits from the embedder, then whittle down with the tag filter.
 const TAG_FILTER_OVERFETCH: u32 = 200;
 
-pub struct SearchDocuments;
-
-impl SearchDocuments {
-    /// The wire name — sourced from `pack_api::method` so the server,
-    /// CLI, and browser islands share one definition.
-    pub const NAME: &'static str = pack_api::search::documents::NAME;
-}
+pub use pack_api::search::documents::SearchDocuments;
 
 #[async_trait]
 impl Procedure for SearchDocuments {
-    type Input = SearchInput;
-    type Output = SearchOutput;
-
-    fn name(&self) -> &'static str {
-        Self::NAME
-    }
-
     fn description(&self) -> &'static str {
         "Semantic search over indexed document chunks. Returns up to `limit` hits ordered by \
          cosine similarity. Each hit carries the fs_node path, the heading-path breadcrumb, the \

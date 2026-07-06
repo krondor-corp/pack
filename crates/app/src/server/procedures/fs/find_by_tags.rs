@@ -10,23 +10,10 @@ use crate::server::procedures::{schema_of, Ctx, Procedure, ProcedureError};
 
 // ---------- fs_find_by_tags ----------
 
-pub struct FsFindByTags;
-
-impl FsFindByTags {
-    /// The wire name — sourced from `pack_api::method` so the server,
-    /// CLI, and browser islands share one definition.
-    pub const NAME: &'static str = pack_api::fs::find_by_tags::NAME;
-}
+pub use pack_api::fs::find_by_tags::FsFindByTags;
 
 #[async_trait]
 impl Procedure for FsFindByTags {
-    type Input = FsFindByTagsInput;
-    type Output = FsFindByTagsOutput;
-
-    fn name(&self) -> &'static str {
-        Self::NAME
-    }
-
     fn description(&self) -> &'static str {
         "List documents whose tag set overlaps ANY of the given tags. Tags must be canonical \
          (e.g. 'email', 'user:<uuid>'). Returns matching paths with their full tag sets."

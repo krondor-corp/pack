@@ -14,23 +14,10 @@ const MAX_CAT_BYTES: usize = 256 * 1024;
 
 // ---------- fs_cat ----------
 
-pub struct FsCat;
-
-impl FsCat {
-    /// The wire name — sourced from `pack_api::method` so the server,
-    /// CLI, and browser islands share one definition.
-    pub const NAME: &'static str = pack_api::fs::cat::NAME;
-}
+pub use pack_api::fs::cat::FsCat;
 
 #[async_trait]
 impl Procedure for FsCat {
-    type Input = FsCatInput;
-    type Output = FsCatOutput;
-
-    fn name(&self) -> &'static str {
-        Self::NAME
-    }
-
     fn description(&self) -> &'static str {
         "Read a document by its pg-fs path. Returns the file's text content (capped at 256 KiB) \
          and metadata."

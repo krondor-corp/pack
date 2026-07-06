@@ -5,6 +5,16 @@ use serde::{Deserialize, Serialize};
 
 pub const NAME: &str = "fs_write";
 
+/// Marker type binding `NAME` to its typed input/output — the server
+/// implements `Procedure` on this, clients call through it.
+pub struct FsWrite;
+
+impl crate::Method for FsWrite {
+    const NAME: &'static str = NAME;
+    type Input = FsWriteInput;
+    type Output = FsWriteOutput;
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct FsWriteInput {
     pub path: String,

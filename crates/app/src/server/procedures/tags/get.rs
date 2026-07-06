@@ -11,23 +11,10 @@ use crate::server::procedures::{schema_of, Ctx, Procedure, ProcedureError};
 
 // ---------- get_tags ----------
 
-pub struct GetTags;
-
-impl GetTags {
-    /// The wire name — sourced from `pack_api::method` so the server,
-    /// CLI, and browser islands share one definition.
-    pub const NAME: &'static str = pack_api::tags::get::NAME;
-}
+pub use pack_api::tags::get::GetTags;
 
 #[async_trait]
 impl Procedure for GetTags {
-    type Input = GetTagsInput;
-    type Output = GetTagsOutput;
-
-    fn name(&self) -> &'static str {
-        Self::NAME
-    }
-
     fn description(&self) -> &'static str {
         "Read the tags on a document or folder by path: its own (directly-assigned) tags and its \
          effective tags (own plus any inherited from ancestor folders). Non-existent / virtual \

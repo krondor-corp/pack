@@ -11,13 +11,13 @@ pub mod rm;
 pub mod stat;
 pub mod write;
 
-pub use cat::{FsCatInput, FsCatOutput};
-pub use edit::{FsEditInput, FsEditOutput};
-pub use find_by_tags::{FsFindByTagsInput, FsFindByTagsOutput};
-pub use ls::{FsLsInput, FsLsOutput};
-pub use rm::{FsRmInput, FsRmOutput};
-pub use stat::{FsStatInput, FsStatOutput};
-pub use write::{FsWriteInput, FsWriteOutput};
+pub use cat::{FsCat, FsCatInput, FsCatOutput};
+pub use edit::{FsEdit, FsEditInput, FsEditOutput};
+pub use find_by_tags::{FsFindByTags, FsFindByTagsInput, FsFindByTagsOutput};
+pub use ls::{FsLs, FsLsInput, FsLsOutput};
+pub use rm::{FsRm, FsRmInput, FsRmOutput};
+pub use stat::{FsStat, FsStatInput, FsStatOutput};
+pub use write::{FsWrite, FsWriteInput, FsWriteOutput};
 
 /// A directory entry / tag-match row.
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]

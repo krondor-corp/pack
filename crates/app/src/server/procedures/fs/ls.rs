@@ -11,23 +11,10 @@ use crate::server::procedures::{schema_of, Ctx, Procedure, ProcedureError};
 
 // ---------- fs_ls ----------
 
-pub struct FsLs;
-
-impl FsLs {
-    /// The wire name — sourced from `pack_api::method` so the server,
-    /// CLI, and browser islands share one definition.
-    pub const NAME: &'static str = pack_api::fs::ls::NAME;
-}
+pub use pack_api::fs::ls::FsLs;
 
 #[async_trait]
 impl Procedure for FsLs {
-    type Input = FsLsInput;
-    type Output = FsLsOutput;
-
-    fn name(&self) -> &'static str {
-        Self::NAME
-    }
-
     fn description(&self) -> &'static str {
         "List the immediate children of a directory in the document filesystem. \
          Returns each entry's path, kind (document|folder), size in bytes (for documents), \

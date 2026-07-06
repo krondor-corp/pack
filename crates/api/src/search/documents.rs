@@ -5,6 +5,16 @@ use serde::{Deserialize, Serialize};
 
 pub const NAME: &str = "search_documents";
 
+/// Marker type binding `NAME` to its typed input/output — the server
+/// implements `Procedure` on this, clients call through it.
+pub struct SearchDocuments;
+
+impl crate::Method for SearchDocuments {
+    const NAME: &'static str = NAME;
+    type Input = SearchInput;
+    type Output = SearchOutput;
+}
+
 /// How tag filters combine.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]

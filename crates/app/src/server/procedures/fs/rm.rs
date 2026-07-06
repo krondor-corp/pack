@@ -11,23 +11,10 @@ use crate::server::procedures::{schema_of, Ctx, Procedure, ProcedureError};
 
 // ---------- fs_rm ----------
 
-pub struct FsRm;
-
-impl FsRm {
-    /// The wire name — sourced from `pack_api::method` so the server,
-    /// CLI, and browser islands share one definition.
-    pub const NAME: &'static str = pack_api::fs::rm::NAME;
-}
+pub use pack_api::fs::rm::FsRm;
 
 #[async_trait]
 impl Procedure for FsRm {
-    type Input = FsRmInput;
-    type Output = FsRmOutput;
-
-    fn name(&self) -> &'static str {
-        Self::NAME
-    }
-
     fn description(&self) -> &'static str {
         "Delete a document at the given pg-fs path. The fs_node row is removed, but its \
          chunks are soft-archived so the search trail remains recoverable. \

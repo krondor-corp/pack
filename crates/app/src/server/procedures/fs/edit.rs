@@ -11,23 +11,10 @@ use crate::server::procedures::{schema_of, Ctx, Procedure, ProcedureError};
 
 // ---------- fs_edit ----------
 
-pub struct FsEdit;
-
-impl FsEdit {
-    /// The wire name — sourced from `pack_api::method` so the server,
-    /// CLI, and browser islands share one definition.
-    pub const NAME: &'static str = pack_api::fs::edit::NAME;
-}
+pub use pack_api::fs::edit::FsEdit;
 
 #[async_trait]
 impl Procedure for FsEdit {
-    type Input = FsEditInput;
-    type Output = FsEditOutput;
-
-    fn name(&self) -> &'static str {
-        Self::NAME
-    }
-
     fn description(&self) -> &'static str {
         const_format::formatcp!(
             "Make a targeted edit to an existing document by replacing a unique substring. \
@@ -37,7 +24,7 @@ impl Procedure for FsEdit {
              live CRDT room (if any editor session is open) is synchronised, and the document \
              is re-queued for embedding. Use this for surgical updates instead of rewriting \
              the file with `{}`.",
-            super::write::FsWrite::NAME
+            pack_api::fs::write::NAME
         )
     }
 

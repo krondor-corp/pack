@@ -5,6 +5,16 @@ use serde::{Deserialize, Serialize};
 
 pub const NAME: &str = "fs_stat";
 
+/// Marker type binding `NAME` to its typed input/output — the server
+/// implements `Procedure` on this, clients call through it.
+pub struct FsStat;
+
+impl crate::Method for FsStat {
+    const NAME: &'static str = NAME;
+    type Input = FsStatInput;
+    type Output = FsStatOutput;
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct FsStatInput {
     pub path: String,

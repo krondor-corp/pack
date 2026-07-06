@@ -9,10 +9,10 @@ pub mod get;
 pub mod list;
 pub mod set;
 
-pub use create::{CreateTagInput, CreateTagOutput};
-pub use get::{GetTagsInput, GetTagsOutput};
-pub use list::{ListTagsInput, ListTagsOutput};
-pub use set::{SetTagsInput, SetTagsOutput};
+pub use create::{CreateTag, CreateTagInput, CreateTagOutput};
+pub use get::{GetTags, GetTagsInput, GetTagsOutput};
+pub use list::{ListTags, ListTagsInput, ListTagsOutput};
+pub use set::{SetTags, SetTagsInput, SetTagsOutput};
 
 /// Fallback tag color (slate) used when none is chosen or a value is invalid.
 pub const DEFAULT_COLOR: &str = "#64748b";

@@ -10,23 +10,10 @@ use crate::server::procedures::{schema_of, Ctx, Procedure, ProcedureError};
 
 // ---------- create_tag ----------
 
-pub struct CreateTag;
-
-impl CreateTag {
-    /// The wire name — sourced from `pack_api::method` so the server,
-    /// CLI, and browser islands share one definition.
-    pub const NAME: &'static str = pack_api::tags::create::NAME;
-}
+pub use pack_api::tags::create::CreateTag;
 
 #[async_trait]
 impl Procedure for CreateTag {
-    type Input = CreateTagInput;
-    type Output = CreateTagOutput;
-
-    fn name(&self) -> &'static str {
-        Self::NAME
-    }
-
     fn description(&self) -> &'static str {
         "Register a new tag. The name may be namespaced (e.g. 'project:pack' files it under the \
          'project' facet). Optional color (hex) and description. Fails if the name already exists."

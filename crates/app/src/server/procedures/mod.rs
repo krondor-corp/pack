@@ -22,11 +22,11 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use serde::de::DeserializeOwned;
-use serde::Serialize;
 use serde_json::{json, Value};
 
 use crate::auth::{ApiKey, User};
+pub use pack_api::Method;
+
 use crate::state::AppState;
 
 /// Per-call context. Bundles the authenticated principal and shared app state
@@ -117,14 +117,11 @@ pub fn schema_of<T: schemars::JsonSchema>() -> Value {
     serde_json::to_value(schemars::schema_for!(T)).unwrap_or_else(|_| json!({}))
 }
 
-/// A callable operation with concrete, typed input and output. Implement this
-/// on a unit struct per operation.
+/// The server side of a wire [`Method`]: execution plus agent-facing
+/// metadata. The name and Input/Output types come from the `pack-api`
+/// contract — implement this on the api crate's marker type.
 #[async_trait]
-pub trait Procedure: Send + Sync {
-    type Input: DeserializeOwned + Send;
-    type Output: Serialize;
-
-    fn name(&self) -> &'static str;
+pub trait Procedure: Method + Send + Sync {
     fn description(&self) -> &'static str;
     fn input_schema(&self) -> Value;
     fn output_schema(&self) -> Option<Value> {
@@ -149,7 +146,7 @@ pub trait ErasedProcedure: Send + Sync {
 #[async_trait]
 impl<P: Procedure> ErasedProcedure for P {
     fn name(&self) -> &'static str {
-        Procedure::name(self)
+        P::NAME
     }
     fn description(&self) -> &'static str {
         Procedure::description(self)
@@ -241,7 +238,7 @@ pub struct ProcedureRegistryBuilder {
 
 impl ProcedureRegistryBuilder {
     pub fn with<P: Procedure + 'static>(mut self, procedure: P) -> Self {
-        let name = procedure.name();
+        let name = P::NAME;
         self.procs
             .insert(name, Arc::new(procedure) as Arc<dyn ErasedProcedure>);
         self

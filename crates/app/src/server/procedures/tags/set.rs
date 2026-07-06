@@ -11,23 +11,10 @@ use crate::server::procedures::{schema_of, Ctx, Procedure, ProcedureError};
 
 // ---------- set_tags ----------
 
-pub struct SetTags;
-
-impl SetTags {
-    /// The wire name — sourced from `pack_api::method` so the server,
-    /// CLI, and browser islands share one definition.
-    pub const NAME: &'static str = pack_api::tags::set::NAME;
-}
+pub use pack_api::tags::set::SetTags;
 
 #[async_trait]
 impl Procedure for SetTags {
-    type Input = SetTagsInput;
-    type Output = SetTagsOutput;
-
-    fn name(&self) -> &'static str {
-        Self::NAME
-    }
-
     fn description(&self) -> &'static str {
         const_format::formatcp!(
             "Replace the tag set on a document OR folder by path. Tagging a folder is inherited \
@@ -36,7 +23,7 @@ impl Procedure for SetTags {
              FULL intended tag set on every call — this REPLACES the target's own tags rather \
              than appending. To add a tag while keeping existing ones, call `{}` first and pass \
              the merged set.",
-            super::get::GetTags::NAME
+            pack_api::tags::get::NAME
         )
     }
 

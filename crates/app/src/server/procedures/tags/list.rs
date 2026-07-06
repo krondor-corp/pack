@@ -12,23 +12,10 @@ use pack_api::tags::TagSummary;
 
 // ---------- list_tags ----------
 
-pub struct ListTags;
-
-impl ListTags {
-    /// The wire name — sourced from `pack_api::method` so the server,
-    /// CLI, and browser islands share one definition.
-    pub const NAME: &'static str = pack_api::tags::list::NAME;
-}
+pub use pack_api::tags::list::ListTags;
 
 #[async_trait]
 impl Procedure for ListTags {
-    type Input = ListTagsInput;
-    type Output = ListTagsOutput;
-
-    fn name(&self) -> &'static str {
-        Self::NAME
-    }
-
     fn description(&self) -> &'static str {
         "List tag definitions with their metadata (id, name, color, description, timestamps). \
          Returns active tags by default, ordered by name. Set `include_archived=true` to also \
