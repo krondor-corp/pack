@@ -12,13 +12,19 @@ use crate::server::procedures::{schema_of, Ctx, Procedure, ProcedureError};
 
 pub struct FsFindByTags;
 
+impl FsFindByTags {
+    /// The wire name — referenced by the MCP catalogue and by other
+    /// procedures' descriptions, so it lives in one place.
+    pub const NAME: &'static str = "fs_find_by_tags";
+}
+
 #[async_trait]
 impl Procedure for FsFindByTags {
     type Input = FsFindByTagsInput;
     type Output = FsFindByTagsOutput;
 
     fn name(&self) -> &'static str {
-        "fs_find_by_tags"
+        Self::NAME
     }
 
     fn description(&self) -> &'static str {

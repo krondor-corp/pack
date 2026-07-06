@@ -14,13 +14,19 @@ use pack_api::tags::TagSummary;
 
 pub struct ListTags;
 
+impl ListTags {
+    /// The wire name — referenced by the MCP catalogue and by other
+    /// procedures' descriptions, so it lives in one place.
+    pub const NAME: &'static str = "list_tags";
+}
+
 #[async_trait]
 impl Procedure for ListTags {
     type Input = ListTagsInput;
     type Output = ListTagsOutput;
 
     fn name(&self) -> &'static str {
-        "list_tags"
+        Self::NAME
     }
 
     fn description(&self) -> &'static str {

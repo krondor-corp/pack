@@ -19,13 +19,19 @@ const TAG_FILTER_OVERFETCH: u32 = 200;
 
 pub struct SearchDocuments;
 
+impl SearchDocuments {
+    /// The wire name — referenced by the MCP catalogue and by other
+    /// procedures' descriptions, so it lives in one place.
+    pub const NAME: &'static str = "search_documents";
+}
+
 #[async_trait]
 impl Procedure for SearchDocuments {
     type Input = SearchInput;
     type Output = SearchOutput;
 
     fn name(&self) -> &'static str {
-        "search_documents"
+        Self::NAME
     }
 
     fn description(&self) -> &'static str {

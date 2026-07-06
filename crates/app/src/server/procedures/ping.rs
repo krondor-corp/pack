@@ -11,13 +11,19 @@ use super::{schema_of, Ctx, Procedure, ProcedureError};
 
 pub struct Ping;
 
+impl Ping {
+    /// The wire name — referenced by the MCP catalogue and by other
+    /// procedures' descriptions, so it lives in one place.
+    pub const NAME: &'static str = "ping";
+}
+
 #[async_trait]
 impl Procedure for Ping {
     type Input = PingInput;
     type Output = PingOutput;
 
     fn name(&self) -> &'static str {
-        "ping"
+        Self::NAME
     }
 
     fn description(&self) -> &'static str {

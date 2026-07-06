@@ -16,13 +16,19 @@ const MAX_CAT_BYTES: usize = 256 * 1024;
 
 pub struct FsCat;
 
+impl FsCat {
+    /// The wire name — referenced by the MCP catalogue and by other
+    /// procedures' descriptions, so it lives in one place.
+    pub const NAME: &'static str = "fs_cat";
+}
+
 #[async_trait]
 impl Procedure for FsCat {
     type Input = FsCatInput;
     type Output = FsCatOutput;
 
     fn name(&self) -> &'static str {
-        "fs_cat"
+        Self::NAME
     }
 
     fn description(&self) -> &'static str {

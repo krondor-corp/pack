@@ -13,23 +13,32 @@ use crate::server::procedures::{schema_of, Ctx, Procedure, ProcedureError};
 
 pub struct FsEdit;
 
+impl FsEdit {
+    /// The wire name — referenced by the MCP catalogue and by other
+    /// procedures' descriptions, so it lives in one place.
+    pub const NAME: &'static str = "fs_edit";
+}
+
 #[async_trait]
 impl Procedure for FsEdit {
     type Input = FsEditInput;
     type Output = FsEditOutput;
 
     fn name(&self) -> &'static str {
-        "fs_edit"
+        Self::NAME
     }
 
     fn description(&self) -> &'static str {
-        "Make a targeted edit to an existing document by replacing a unique substring. \
-         `old_str` must appear EXACTLY ONCE in the file — include enough surrounding context \
-         (whitespace, neighbouring lines) to disambiguate. \
-         The edit is recorded as a new `document_version` so history is preserved, the live \
-         CRDT room (if any editor session is open) is synchronised, and the document is \
-         re-queued for embedding. Use this for surgical updates instead of rewriting the file \
-         with `fs_write`."
+        const_format::formatcp!(
+            "Make a targeted edit to an existing document by replacing a unique substring. \
+             `old_str` must appear EXACTLY ONCE in the file — include enough surrounding \
+             context (whitespace, neighbouring lines) to disambiguate. \
+             The edit is recorded as a new `document_version` so history is preserved, the \
+             live CRDT room (if any editor session is open) is synchronised, and the document \
+             is re-queued for embedding. Use this for surgical updates instead of rewriting \
+             the file with `{}`.",
+            super::write::FsWrite::NAME
+        )
     }
 
     fn input_schema(&self) -> Value {

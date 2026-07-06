@@ -13,13 +13,19 @@ use crate::server::procedures::{schema_of, Ctx, Procedure, ProcedureError};
 
 pub struct GetTags;
 
+impl GetTags {
+    /// The wire name — referenced by the MCP catalogue and by other
+    /// procedures' descriptions, so it lives in one place.
+    pub const NAME: &'static str = "get_tags";
+}
+
 #[async_trait]
 impl Procedure for GetTags {
     type Input = GetTagsInput;
     type Output = GetTagsOutput;
 
     fn name(&self) -> &'static str {
-        "get_tags"
+        Self::NAME
     }
 
     fn description(&self) -> &'static str {

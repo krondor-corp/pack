@@ -13,21 +13,31 @@ use crate::server::procedures::{schema_of, Ctx, Procedure, ProcedureError};
 
 pub struct SetTags;
 
+impl SetTags {
+    /// The wire name — referenced by the MCP catalogue and by other
+    /// procedures' descriptions, so it lives in one place.
+    pub const NAME: &'static str = "set_tags";
+}
+
 #[async_trait]
 impl Procedure for SetTags {
     type Input = SetTagsInput;
     type Output = SetTagsOutput;
 
     fn name(&self) -> &'static str {
-        "set_tags"
+        Self::NAME
     }
 
     fn description(&self) -> &'static str {
-        "Replace the tag set on a document OR folder by path. Tagging a folder is inherited by \
-         every document inside it (recursively) — searches and tag lookups match descendants \
-         automatically, and they can still carry their own tags too. Pass the FULL intended tag \
-         set on every call — this REPLACES the target's own tags rather than appending. To add a \
-         tag while keeping existing ones, call `get_tags` first and pass the merged set."
+        const_format::formatcp!(
+            "Replace the tag set on a document OR folder by path. Tagging a folder is inherited \
+             by every document inside it (recursively) — searches and tag lookups match \
+             descendants automatically, and they can still carry their own tags too. Pass the \
+             FULL intended tag set on every call — this REPLACES the target's own tags rather \
+             than appending. To add a tag while keeping existing ones, call `{}` first and pass \
+             the merged set.",
+            super::get::GetTags::NAME
+        )
     }
 
     fn input_schema(&self) -> Value {

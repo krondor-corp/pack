@@ -13,13 +13,19 @@ use crate::server::procedures::{schema_of, Ctx, Procedure, ProcedureError};
 
 pub struct FsLs;
 
+impl FsLs {
+    /// The wire name — referenced by the MCP catalogue and by other
+    /// procedures' descriptions, so it lives in one place.
+    pub const NAME: &'static str = "fs_ls";
+}
+
 #[async_trait]
 impl Procedure for FsLs {
     type Input = FsLsInput;
     type Output = FsLsOutput;
 
     fn name(&self) -> &'static str {
-        "fs_ls"
+        Self::NAME
     }
 
     fn description(&self) -> &'static str {
