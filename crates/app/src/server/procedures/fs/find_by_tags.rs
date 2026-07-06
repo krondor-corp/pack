@@ -15,7 +15,7 @@ pub struct FsFindByTags;
 impl FsFindByTags {
     /// The wire name — sourced from `pack_api::method` so the server,
     /// CLI, and browser islands share one definition.
-    pub const NAME: &'static str = pack_api::method::FS_FIND_BY_TAGS;
+    pub const NAME: &'static str = pack_api::fs::find_by_tags::NAME;
 }
 
 #[async_trait]

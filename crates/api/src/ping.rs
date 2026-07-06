@@ -1,7 +1,9 @@
-//! `ping` shapes.
+//! `ping` wire contract: method name, input, and output.
 
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
+
+pub const NAME: &str = "ping";
 
 #[derive(Debug, Default, Clone, Serialize, Deserialize)]
 pub struct PingInput {}

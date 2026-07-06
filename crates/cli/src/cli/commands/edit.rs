@@ -1,7 +1,7 @@
 //! `pack edit <path> --old <s> --new <s>` — replace a unique substring.
 
 use clap::Args;
-use pack_api::{fs, method};
+use pack_api::fs;
 
 use crate::cli::ctx::{Ctx, RpcError};
 use crate::cli::op::{Json, Op};
@@ -26,7 +26,7 @@ impl Op for Edit {
 
     fn run(&self, ctx: &Ctx) -> Result<Self::Output, RpcError> {
         let out = ctx.call_typed(
-            method::FS_EDIT,
+            pack_api::fs::edit::NAME,
             &fs::FsEditInput {
                 path: self.path.clone(),
                 old_str: self.old.clone(),

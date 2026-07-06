@@ -77,7 +77,7 @@ async fn load_available() -> Vec<TagInfo> {
     if let Some(cached) = TAG_CACHE.with(|c| c.borrow().clone()) {
         return cached;
     }
-    let fresh: Vec<TagInfo> = match rpc(pack_api::method::LIST_TAGS, json!({})).await {
+    let fresh: Vec<TagInfo> = match rpc(pack_api::tags::list::NAME, json!({})).await {
         Ok(res) => serde_json::from_value::<ListTagsOutput>(res)
             .map(|o| o.tags.into_iter().map(|t| (t.name, t.color)).collect())
             .unwrap_or_default(),
@@ -294,7 +294,7 @@ fn tag_editor(props: &TagEditorProps) -> Html {
         let path = props.path.clone();
         use_effect_with(props.path.clone(), move |_| {
             spawn_local(async move {
-                match rpc(pack_api::method::GET_TAGS, json!({ "path": path })).await {
+                match rpc(pack_api::tags::get::NAME, json!({ "path": path })).await {
                     Ok(res) => match serde_json::from_value::<GetTagsOutput>(res) {
                         Ok(out) => {
                             let inh: Vec<String> = out
@@ -328,7 +328,7 @@ fn tag_editor(props: &TagEditorProps) -> Html {
             let (own, error, path) = (own.clone(), error.clone(), path.clone());
             spawn_local(async move {
                 match rpc(
-                    pack_api::method::SET_TAGS,
+                    pack_api::tags::set::NAME,
                     json!({ "path": path, "tags": next }),
                 )
                 .await
@@ -388,7 +388,7 @@ fn tag_editor(props: &TagEditorProps) -> Html {
             );
             spawn_local(async move {
                 match rpc(
-                    pack_api::method::CREATE_TAG,
+                    pack_api::tags::create::NAME,
                     json!({ "name": name, "color": color }),
                 )
                 .await

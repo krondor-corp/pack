@@ -1,7 +1,9 @@
-//! `search_documents` shapes.
+//! `search_documents` wire contract: method name, input, and output.
 
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
+
+pub const NAME: &str = "search_documents";
 
 /// How tag filters combine.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

@@ -1,7 +1,7 @@
 //! `pack rm <path>` — delete a document.
 
 use clap::Args;
-use pack_api::{fs, method};
+use pack_api::fs;
 
 use crate::cli::ctx::{Ctx, RpcError};
 use crate::cli::op::{Json, Op};
@@ -22,7 +22,7 @@ impl Op for Rm {
 
     fn run(&self, ctx: &Ctx) -> Result<Self::Output, RpcError> {
         let out = ctx.call_typed(
-            method::FS_RM,
+            pack_api::fs::rm::NAME,
             &fs::FsRmInput {
                 path: self.path.clone(),
                 recursive: self.recursive,

@@ -7,7 +7,6 @@
 //! carries no execution logic and no `AppState` coupling — only data shapes.
 
 pub mod fs;
-pub mod method;
 pub mod ping;
 pub mod search;
 pub mod tags;

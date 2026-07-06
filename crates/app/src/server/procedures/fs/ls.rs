@@ -16,7 +16,7 @@ pub struct FsLs;
 impl FsLs {
     /// The wire name — sourced from `pack_api::method` so the server,
     /// CLI, and browser islands share one definition.
-    pub const NAME: &'static str = pack_api::method::FS_LS;
+    pub const NAME: &'static str = pack_api::fs::ls::NAME;
 }
 
 #[async_trait]

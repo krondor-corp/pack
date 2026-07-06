@@ -16,7 +16,7 @@ pub struct FsRm;
 impl FsRm {
     /// The wire name — sourced from `pack_api::method` so the server,
     /// CLI, and browser islands share one definition.
-    pub const NAME: &'static str = pack_api::method::FS_RM;
+    pub const NAME: &'static str = pack_api::fs::rm::NAME;
 }
 
 #[async_trait]

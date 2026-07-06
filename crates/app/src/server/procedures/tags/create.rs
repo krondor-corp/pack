@@ -15,7 +15,7 @@ pub struct CreateTag;
 impl CreateTag {
     /// The wire name — sourced from `pack_api::method` so the server,
     /// CLI, and browser islands share one definition.
-    pub const NAME: &'static str = pack_api::method::CREATE_TAG;
+    pub const NAME: &'static str = pack_api::tags::create::NAME;
 }
 
 #[async_trait]

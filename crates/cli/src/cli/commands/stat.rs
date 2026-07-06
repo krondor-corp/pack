@@ -1,7 +1,7 @@
 //! `pack stat <path>` — metadata without content.
 
 use clap::Args;
-use pack_api::{fs, method};
+use pack_api::fs;
 
 use crate::cli::ctx::{Ctx, RpcError};
 use crate::cli::op::{Json, Op};
@@ -18,7 +18,7 @@ impl Op for Stat {
 
     fn run(&self, ctx: &Ctx) -> Result<Self::Output, RpcError> {
         let out = ctx.call_typed(
-            method::FS_STAT,
+            pack_api::fs::stat::NAME,
             &fs::FsStatInput {
                 path: self.path.clone(),
             },

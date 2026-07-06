@@ -1,7 +1,7 @@
 //! `pack set-tags <path> <tag>...` — replace a document's tag set.
 
 use clap::Args;
-use pack_api::{method, tags};
+use pack_api::tags;
 
 use crate::cli::ctx::{Ctx, RpcError};
 use crate::cli::op::{Json, Op};
@@ -21,7 +21,7 @@ impl Op for SetTags {
 
     fn run(&self, ctx: &Ctx) -> Result<Self::Output, RpcError> {
         let out = ctx.call_typed(
-            method::SET_TAGS,
+            pack_api::tags::set::NAME,
             &tags::SetTagsInput {
                 path: self.path.clone(),
                 tags: self.tags.clone(),

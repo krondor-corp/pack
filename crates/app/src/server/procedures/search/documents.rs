@@ -22,7 +22,7 @@ pub struct SearchDocuments;
 impl SearchDocuments {
     /// The wire name — sourced from `pack_api::method` so the server,
     /// CLI, and browser islands share one definition.
-    pub const NAME: &'static str = pack_api::method::SEARCH_DOCUMENTS;
+    pub const NAME: &'static str = pack_api::search::documents::NAME;
 }
 
 #[async_trait]

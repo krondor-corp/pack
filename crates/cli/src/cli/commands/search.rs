@@ -1,7 +1,7 @@
 //! `pack search <query>` — semantic search over indexed documents.
 
 use clap::{Args, ValueEnum};
-use pack_api::{method, search};
+use pack_api::search;
 
 use crate::cli::ctx::{Ctx, RpcError};
 use crate::cli::op::{Json, Op};
@@ -51,7 +51,7 @@ impl Op for Search {
             Some(self.tags.clone())
         };
         let out = ctx.call_typed(
-            method::SEARCH_DOCUMENTS,
+            pack_api::search::documents::NAME,
             &search::SearchInput {
                 query: self.query.clone(),
                 limit: self.limit,

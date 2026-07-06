@@ -1,7 +1,7 @@
 //! `pack write <path> <content>` — create or overwrite a document.
 
 use clap::Args;
-use pack_api::{fs, method};
+use pack_api::fs;
 
 use crate::cli::ctx::{Ctx, RpcError};
 use crate::cli::op::{Json, Op};
@@ -34,7 +34,7 @@ impl Op for Write {
             Some(self.tags.clone())
         };
         let out = ctx.call_typed(
-            method::FS_WRITE,
+            pack_api::fs::write::NAME,
             &fs::FsWriteInput {
                 path: self.path.clone(),
                 content: self.content.clone(),

@@ -16,7 +16,7 @@ pub struct SetTags;
 impl SetTags {
     /// The wire name — sourced from `pack_api::method` so the server,
     /// CLI, and browser islands share one definition.
-    pub const NAME: &'static str = pack_api::method::SET_TAGS;
+    pub const NAME: &'static str = pack_api::tags::set::NAME;
 }
 
 #[async_trait]

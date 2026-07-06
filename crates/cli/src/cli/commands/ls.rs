@@ -2,7 +2,7 @@
 //! entries to those carrying at least one of the given tags.
 
 use clap::Args;
-use pack_api::{fs, method};
+use pack_api::fs;
 
 use crate::cli::ctx::{Ctx, RpcError};
 use crate::cli::op::{Json, Op};
@@ -23,7 +23,7 @@ impl Op for Ls {
 
     fn run(&self, ctx: &Ctx) -> Result<Self::Output, RpcError> {
         let mut out: fs::FsLsOutput = ctx.call_typed(
-            method::FS_LS,
+            pack_api::fs::ls::NAME,
             &fs::FsLsInput {
                 path: self.path.clone(),
             },

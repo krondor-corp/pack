@@ -1,7 +1,7 @@
 //! `pack find-by-tags <tag>...` — documents whose tags overlap ANY given tag.
 
 use clap::Args;
-use pack_api::{fs, method};
+use pack_api::fs;
 
 use crate::cli::ctx::{Ctx, RpcError};
 use crate::cli::op::{Json, Op};
@@ -19,7 +19,7 @@ impl Op for FindByTags {
 
     fn run(&self, ctx: &Ctx) -> Result<Self::Output, RpcError> {
         let out = ctx.call_typed(
-            method::FS_FIND_BY_TAGS,
+            pack_api::fs::find_by_tags::NAME,
             &fs::FsFindByTagsInput {
                 tags: self.tags.clone(),
             },

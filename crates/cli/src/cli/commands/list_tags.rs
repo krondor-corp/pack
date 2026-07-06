@@ -1,7 +1,7 @@
 //! `pack list-tags` — list tag definitions.
 
 use clap::Args;
-use pack_api::{method, tags};
+use pack_api::tags;
 
 use crate::cli::ctx::{Ctx, RpcError};
 use crate::cli::op::{Json, Op};
@@ -23,7 +23,7 @@ impl Op for ListTags {
 
     fn run(&self, ctx: &Ctx) -> Result<Self::Output, RpcError> {
         let out = ctx.call_typed(
-            method::LIST_TAGS,
+            pack_api::tags::list::NAME,
             &tags::ListTagsInput {
                 include_archived: self.include_archived,
                 prefix: self.prefix.clone(),

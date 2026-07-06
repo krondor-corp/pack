@@ -16,7 +16,7 @@ pub struct GetTags;
 impl GetTags {
     /// The wire name — sourced from `pack_api::method` so the server,
     /// CLI, and browser islands share one definition.
-    pub const NAME: &'static str = pack_api::method::GET_TAGS;
+    pub const NAME: &'static str = pack_api::tags::get::NAME;
 }
 
 #[async_trait]
