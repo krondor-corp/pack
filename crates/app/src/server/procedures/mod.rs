@@ -13,10 +13,20 @@
 //! The blanket [`ErasedProcedure`] impl erases the types to `Value -> Value` so
 //! procedures can live behind `dyn` in a registry and be dispatched by name.
 
-pub mod fs;
+mod common;
+pub mod create_tag;
+pub mod fs_cat;
+pub mod fs_edit;
+pub mod fs_find_by_tags;
+pub mod fs_ls;
+pub mod fs_rm;
+pub mod fs_stat;
+pub mod fs_write;
+pub mod get_tags;
+pub mod list_tags;
 pub mod ping;
-pub mod search;
-pub mod tags;
+pub mod search_documents;
+pub mod set_tags;
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -192,18 +202,18 @@ impl ProcedureRegistry {
 pub fn registry() -> ProcedureRegistry {
     ProcedureRegistry::builder()
         .with(ping::Ping)
-        .with(fs::FsLs)
-        .with(fs::FsCat)
-        .with(fs::FsStat)
-        .with(fs::FsFindByTags)
-        .with(fs::FsWrite)
-        .with(fs::FsEdit)
-        .with(fs::FsRm)
-        .with(search::SearchDocuments)
-        .with(tags::ListTags)
-        .with(tags::GetTags)
-        .with(tags::CreateTag)
-        .with(tags::SetTags)
+        .with(fs_ls::FsLs)
+        .with(fs_cat::FsCat)
+        .with(fs_stat::FsStat)
+        .with(fs_find_by_tags::FsFindByTags)
+        .with(fs_write::FsWrite)
+        .with(fs_edit::FsEdit)
+        .with(fs_rm::FsRm)
+        .with(search_documents::SearchDocuments)
+        .with(list_tags::ListTags)
+        .with(get_tags::GetTags)
+        .with(create_tag::CreateTag)
+        .with(set_tags::SetTags)
         .build()
 }
 
