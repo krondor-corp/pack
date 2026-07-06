@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use pack_core::database::models::{FsNode, LsOptions};
+use pack_core::database::models::FsNode;
 use pack_core::database::types::FsPath;
 use pack_core::database::Database;
 use serde::Deserialize;
@@ -22,14 +22,7 @@ pub struct FilterQuery {
 
 /// Parse the comma-separated `tags` filter into trimmed, non-empty names.
 pub fn parse_filter(q: &FilterQuery) -> Vec<String> {
-    q.tags
-        .as_deref()
-        .unwrap_or("")
-        .split(',')
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
-        .map(str::to_string)
-        .collect()
+    pack_api::tags::parse_csv(q.tags.as_deref().unwrap_or(""))
 }
 
 /// Load the file tree. When `filter_tags` is non-empty, only nodes whose
@@ -37,23 +30,16 @@ pub fn parse_filter(q: &FilterQuery) -> Vec<String> {
 /// their ancestor folders are still synthesized so matches show in context
 /// (a pruned tree). Empty filter → the full tree.
 pub async fn load(db: &Database, user_id: Uuid, filter_tags: &[String]) -> Vec<TreeEntry> {
-    let nodes = FsNode::ls(
-        db,
-        &FsPath::root(),
-        &LsOptions {
-            deep: true,
-            tags: filter_tags.to_vec(),
-            match_all: false,
-        },
-        user_id,
-    )
-    .await
-    .unwrap_or_default();
+    // Paths + kinds only — the sidebar renders on every /files page and must
+    // not haul document content or per-row tag arrays out of the DB.
+    let nodes = FsNode::list_paths(db, user_id, filter_tags, false)
+        .await
+        .unwrap_or_default();
 
     // Collect: path -> is_folder. Real rows first.
     let mut map: BTreeMap<String, bool> = BTreeMap::new();
-    for n in &nodes {
-        map.insert(n.path().as_str().to_string(), n.is_folder());
+    for (path, is_folder) in &nodes {
+        map.insert(path.as_str().to_string(), *is_folder);
     }
 
     // Synthesize virtual ancestor folders.

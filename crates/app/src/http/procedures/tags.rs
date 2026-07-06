@@ -139,8 +139,8 @@ impl Procedure for CreateTag {
             .map_err(|e| ProcedureError::InvalidParams(format!("invalid tag name: {e}")))?;
 
         let color = match input.color.as_deref().map(str::trim) {
-            Some(c) if is_hex_color(c) => c.to_string(),
-            _ => "#64748b".to_string(),
+            Some(c) if pack_api::tags::is_hex_color(c) => c.to_string(),
+            _ => pack_api::tags::DEFAULT_COLOR.to_string(),
         };
         let description = input
             .description
@@ -172,11 +172,6 @@ impl Procedure for CreateTag {
             Err(e) => Err(ProcedureError::Internal(format!("create tag failed: {e}"))),
         }
     }
-}
-
-fn is_hex_color(s: &str) -> bool {
-    let b = s.as_bytes();
-    b.len() == 7 && b[0] == b'#' && b[1..].iter().all(u8::is_ascii_hexdigit)
 }
 
 // ---------- get_tags ----------
@@ -225,7 +220,14 @@ impl Procedure for GetTags {
         let (tags, effective_tags) = match FsNode::resolve(db, &path, ctx.user.id()).await {
             Ok(res) => match res.node {
                 Some(n) => (n.tags().to_vec(), n.effective_tags().to_vec()),
-                None => (Vec::new(), Vec::new()),
+                // Virtual folders have no row (no own tags) but their
+                // descendants DO inherit ancestor-folder tags — report them.
+                None => {
+                    let inherited = FsNode::inherited_tag_names(db, &path, ctx.user.id())
+                        .await
+                        .map_err(|e| ProcedureError::Internal(format!("tag lookup failed: {e}")))?;
+                    (Vec::new(), inherited)
+                }
             },
             Err(e) => return Err(ProcedureError::Failed(format!("resolve failed: {e}"))),
         };
@@ -256,8 +258,7 @@ impl Procedure for SetTags {
          every document inside it (recursively) — searches and tag lookups match descendants \
          automatically, and they can still carry their own tags too. Pass the FULL intended tag \
          set on every call — this REPLACES the target's own tags rather than appending. To add a \
-         tag while keeping existing ones, read the current tags first (`fs_stat`/`fs_cat`) then \
-         pass the merged set. Friendly names are accepted case-insensitively."
+         tag while keeping existing ones, call `get_tags` first and pass the merged set."
     }
 
     fn input_schema(&self) -> Value {
@@ -309,14 +310,10 @@ impl Procedure for SetTags {
             Err(e) => return Err(ProcedureError::Failed(format!("resolve failed: {e}"))),
         };
 
-        // API-key write-stamp: always include the key's scope tags so a
-        // project-scoped key can't drop its own project tag on a replace.
-        let mut names = input.tags;
-        if let Some(key) = ctx.api_key {
-            names.extend(key.tag_names());
-        }
-        names.sort();
-        names.dedup();
+        // API-key write-stamp (Ctx::stamp_tags): always include the key's
+        // scope tags so a project-scoped key can't drop its own project tag
+        // on a replace.
+        let names = ctx.stamp_tags(input.tags);
 
         match FsNode::set_tags(db, node_id, &names, ctx.user.id()).await {
             Ok(node) => Ok(SetTagsOutput {

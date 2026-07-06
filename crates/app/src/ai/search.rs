@@ -11,7 +11,10 @@ use crate::ai::{Ai, EmbedError};
 use crate::database::Database;
 
 const DEFAULT_LIMIT: i64 = 20;
-const MAX_LIMIT: i64 = 50;
+// Generous safety cap only — callers enforce their own user-facing limits
+// (the search procedure caps user input at 50 but over-fetches 200 when
+// post-filtering by tags; a cap of 50 here silently neutered that).
+const MAX_LIMIT: i64 = 500;
 
 #[derive(Debug, thiserror::Error)]
 pub enum SearchError {

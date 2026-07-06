@@ -86,7 +86,7 @@ fn banner(config: &Config) {
     tracing::info!("  listen   {}", config.listen_address);
     tracing::info!("  host     {}", config.host_name);
     tracing::info!("  database {}", mask_db_url(&config.database_url));
-    tracing::info!("  services http, tasks (chunk_embed, chat_completion, thread_title), chunk_cleanup, crdt_sync");
+    tracing::info!("  services http, tasks (chunk_embed), chunk_cleanup, crdt_sync");
     tracing::info!("─────────────────────────────────────────");
 }
 

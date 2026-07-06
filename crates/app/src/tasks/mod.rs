@@ -128,8 +128,11 @@ impl runtime::Service for TaskWorker {
 
         let monitor = Monitor::new();
         let monitor = ChunkAndEmbedTask::register(monitor, &ctx);
-        let monitor = ChatCompletionTask::register(monitor, &ctx);
-        let monitor = GenerateThreadTitleTask::register(monitor, &ctx);
+        // Chat is sunset: its UI (the only enqueue site) is gone, so these
+        // workers would poll forever for jobs nothing can create. Re-enable by
+        // uncommenting when a chat surface returns.
+        // let monitor = ChatCompletionTask::register(monitor, &ctx);
+        // let monitor = GenerateThreadTitleTask::register(monitor, &ctx);
         let monitor = KeepalivePingTask::register(monitor, &ctx);
         let monitor = monitor.on_event(|wctx, event| {
             use apalis::prelude::Event;
@@ -149,9 +152,7 @@ impl runtime::Service for TaskWorker {
             }
         });
 
-        tracing::info!(
-            "task workers registered: chunk_embed, chat_completion, thread_title, keepalive_ping"
-        );
+        tracing::info!("task workers registered: chunk_embed, keepalive_ping");
 
         // Keepalive pusher — push a no-op ping every 60s so the Postgres
         // poll-fetcher's exponential backoff (capped at 5min in rc.6) never

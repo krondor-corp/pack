@@ -41,6 +41,26 @@ pub struct Ctx<'a> {
     pub api_key: Option<&'a ApiKey>,
 }
 
+impl Ctx<'_> {
+    /// The API-key write-stamp, applied by every tag-mutating procedure:
+    /// a key scoped to profile tags carries them onto each write through it,
+    /// so an agent can't forget to label its project. Merges the key's tags
+    /// into `names`, sorted and deduped. Session callers pass through as-is.
+    pub fn stamp_tags(&self, mut names: Vec<String>) -> Vec<String> {
+        if let Some(key) = self.api_key {
+            names.extend(key.tag_names());
+        }
+        names.sort();
+        names.dedup();
+        names
+    }
+
+    /// True when the caller's API key carries stampable tags.
+    pub fn has_stamp(&self) -> bool {
+        self.api_key.is_some_and(|k| !k.tags().is_empty())
+    }
+}
+
 /// Error from a procedure. `code()` maps to JSON-RPC error codes at the
 /// transport boundary; `Failed` covers domain failures (not found, conflict, …)
 /// in the implementation-defined server-error range.

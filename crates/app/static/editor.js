@@ -311,23 +311,6 @@ export async function initEditor() {
                     }
                     return;
                 }
-                const payload = await res.json().catch(() => ({}));
-                const metadata = document.getElementById("editor-metadata");
-                const staged = metadata && metadata.dataset.stagedTags
-                    ? metadata.dataset.stagedTags.split(",").filter(Boolean)
-                    : [];
-                if (payload.node_id && staged.length) {
-                    const body = new URLSearchParams();
-                    for (const n of staged) body.append("tags", n);
-                    try {
-                        await fetch(`/tags/for/${payload.node_id}`, {
-                            method: "POST",
-                            credentials: "same-origin",
-                            headers: { "Content-Type": "application/x-www-form-urlencoded" },
-                            body: body.toString(),
-                        });
-                    } catch { /* tags are best-effort; doc still created */ }
-                }
                 window.location.href = `/files/edit/${savePath}`;
             } catch {
                 setStatus("Create failed");

@@ -132,7 +132,13 @@ impl Procedure for FsCat {
         let full = node.content().unwrap_or("");
         let truncated = full.len() > MAX_CAT_BYTES;
         let content = if truncated {
-            &full[..MAX_CAT_BYTES]
+            // Back off to a char boundary — a fixed byte slice panics when the
+            // cap lands inside a multi-byte character.
+            let mut cut = MAX_CAT_BYTES;
+            while !full.is_char_boundary(cut) {
+                cut -= 1;
+            }
+            &full[..cut]
         } else {
             full
         };
@@ -187,6 +193,8 @@ impl Procedure for FsStat {
             path: stat.path.as_str().to_string(),
             kind: stat.node_type.as_str().to_string(),
             size_bytes: stat.size.map(|s| s as u64),
+            tags: stat.tags,
+            effective_tags: stat.effective_tags,
             created_at: stat.created_at.to_rfc3339(),
             updated_at: stat.updated_at.to_rfc3339(),
         })
@@ -331,25 +339,24 @@ impl Procedure for FsWrite {
         // the file without chunks/embeddings.
         state.tasks.enqueue_chunk_embed(node.id());
 
-        // API-key write-stamp: a key scoped to project tags applies them to
-        // every write through it, so an agent can't forget to label its
-        // project. Merge the key's tags with the explicit `tags`; when none are
-        // given, preserve the document's current tags and add the key's.
-        let key_tags = ctx.api_key.map(|k| k.tag_names()).unwrap_or_default();
-
-        let final_node = if input.tags.is_none() && key_tags.is_empty() {
-            node
+        // API-key write-stamp (Ctx::stamp_tags): explicit `tags` replace the
+        // set; with none given, the document's current tags are preserved and
+        // the key's tags merged in. `tag_names` is a junction-only read — the
+        // write's RETURNING row is base-table and carries no tags, and there's
+        // no reason to re-read content we just wrote.
+        let tags = if input.tags.is_none() && !ctx.has_stamp() {
+            // No tag changes — report the document's real (surviving) tags.
+            FsNode::tag_names(&state.database, node.id())
+                .await
+                .map_err(fs_failed)?
         } else {
-            let mut names = match input.tags {
+            let base = match input.tags {
                 Some(v) => v,
-                None => FsNode::cat(&state.database, &path, ctx.user.id())
+                None => FsNode::tag_names(&state.database, node.id())
                     .await
-                    .map(|n| n.tags().to_vec())
-                    .unwrap_or_default(),
+                    .map_err(fs_failed)?,
             };
-            names.extend(key_tags);
-            names.sort();
-            names.dedup();
+            let names = ctx.stamp_tags(base);
             FsNode::set_tags(&state.database, node.id(), &names, ctx.user.id())
                 .await
                 .map_err(|e| {
@@ -357,13 +364,15 @@ impl Procedure for FsWrite {
                     // but don't lose the path.
                     ProcedureError::Failed(format!("wrote {path} but failed to apply tags: {e}"))
                 })?
+                .tags()
+                .to_vec()
         };
 
         Ok(FsWriteOutput {
-            path: final_node.path().as_str().to_string(),
-            node_id: final_node.id().to_string(),
-            size_bytes: final_node.content().map(|c| c.len()).unwrap_or(0) as u64,
-            tags: final_node.tags().to_vec(),
+            path: node.path().as_str().to_string(),
+            node_id: node.id().to_string(),
+            size_bytes: node.content().map(|c| c.len()).unwrap_or(0) as u64,
+            tags,
             indexing: "queued".to_string(),
         })
     }
@@ -475,6 +484,20 @@ impl Procedure for FsEdit {
             .map_err(fs_failed)?;
 
         state.tasks.enqueue_chunk_embed(node_id);
+
+        // An edit is a write — it carries the API-key stamp like fs_write and
+        // set_tags do, so a scoped agent's edits stay labeled.
+        if ctx.has_stamp() {
+            let current = FsNode::tag_names(&state.database, node_id)
+                .await
+                .map_err(fs_failed)?;
+            let names = ctx.stamp_tags(current);
+            FsNode::set_tags(&state.database, node_id, &names, ctx.user.id())
+                .await
+                .map_err(|e| {
+                    ProcedureError::Failed(format!("edited {path} but failed to apply tags: {e}"))
+                })?;
+        }
 
         Ok(FsEditOutput {
             path: path.as_str().to_string(),

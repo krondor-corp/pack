@@ -67,5 +67,11 @@ pub(crate) fn wrap_bare(title: &str, content: String) -> String {
 }
 
 pub(crate) fn is_htmx(request: &axum::http::Request<axum::body::Body>) -> bool {
-    request.headers().get("HX-Request").is_some()
+    is_htmx_headers(request.headers())
+}
+
+/// Header-map variant for handlers that extract `HeaderMap` instead of the
+/// whole request (the settings views).
+pub(crate) fn is_htmx_headers(headers: &axum::http::HeaderMap) -> bool {
+    headers.contains_key("HX-Request")
 }

@@ -6,113 +6,91 @@ Overview of the codebase structure.
 
 ```
 .
-├── py/                          # Python workspace (FastAPI)
-│   ├── apps/
-│   │   └── py-app/              # Main FastAPI application
-│   │       ├── src/             # Application source
-│   │       │   ├── main.py      # Entry point
-│   │       │   ├── routes/      # API route handlers
-│   │       │   ├── models/      # SQLAlchemy models
-│   │       │   ├── services/    # Business logic
-│   │       │   ├── tasks/       # Taskiq background jobs
-│   │       │   └── templates/   # Jinja2 templates
-│   │       └── tests/           # pytest tests
-│   ├── packages/
-│   │   └── py-core/             # Shared Python package
-│   ├── pyproject.toml           # Workspace configuration
-│   ├── Makefile                 # Build/test commands
-│   └── Dockerfile               # Production container
+├── crates/                      # Rust workspace
+│   ├── core/                    # pack-core: the domain (no HTTP)
+│   │   ├── src/
+│   │   │   ├── database/        # Postgres pool + models (fs_node, tag, profile, …)
+│   │   │   ├── tags/            # Tag parsing + validation
+│   │   │   ├── refs/            # [[ref]] parsing, rendering, backlink resolution
+│   │   │   └── ai/              # Chunking
+│   │   └── migrations/          # SQL migrations (forward-only)
+│   ├── crdt/                    # pack-crdt: CRDT for collaborative editing
+│   ├── api/                     # pack-api: shared wire shapes (server ⇄ CLI ⇄ WASM)
+│   ├── app/                     # pack-app: the server process
+│   │   ├── src/
+│   │   │   ├── main.rs          # Entry point
+│   │   │   ├── http/            # Axum router: html/, auth/, mcp, rpc, sse, health
+│   │   │   ├── tasks/           # Apalis background jobs
+│   │   │   ├── events/          # EventBus for SSE
+│   │   │   └── runtime/         # Service trait + shutdown
+│   │   ├── bin/seed.rs          # Seed binary
+│   │   ├── templates/           # Askama: layouts/, pages/, partials/ (tree_pane.html, tag_row.html, …)
+│   │   ├── static/              # JS/CSS + wasm/ (built bundle, via `make wasm`)
+│   │   └── wasm/                # pack-wasm: Rust/WASM islands (excluded from default build)
+│   └── cli/                     # pack CLI (device-code login, fs/search commands)
 │
-├── ts/                          # TypeScript workspace (pnpm + Turbo)
-│   ├── apps/
-│   │   ├── web/                 # Vite + React frontend
-│   │   │   ├── src/
-│   │   │   │   ├── main.tsx     # React entry point
-│   │   │   │   └── components/  # React components
-│   │   │   └── vite.config.ts
-│   │   └── api/                 # Express API server
-│   │       ├── src/
-│   │       │   └── index.ts     # Express entry point
-│   │       └── vitest.config.ts
-│   ├── packages/
-│   │   ├── http-api/            # Shared HTTP types
-│   │   └── typescript-config/   # Shared TS configs
-│   ├── package.json             # Workspace root
-│   ├── pnpm-workspace.yaml      # pnpm workspace config
-│   ├── turbo.json               # Turbo build config
-│   └── Makefile                 # Build/test commands
-│
-├── bin/                         # Deployment scripts
-│   ├── dev                      # Multi-project tmux runner
-│   ├── vault                    # 1Password secrets access
-│   ├── kamal                    # Deployment orchestration
+├── bin/                         # Scripts (all read config through confit)
+│   ├── bootstrap                # First-time server setup + Postgres accessory
+│   ├── config                   # Sourceable: derives BRANCH/BRANCH_SLUG/DB_NAME
+│   ├── db.sh                    # Branch-database lifecycle (setup/reset/seed/…)
+│   ├── deploy                   # Deploy helper
 │   ├── iac                      # Terraform wrapper
-│   ├── tfc                      # Terraform Cloud management
-│   └── ssh                      # Server SSH access
+│   ├── kamal                    # Kamal wrapper (SSH key via `confit ssh`)
+│   ├── postgres                 # Local Postgres container (podman, port 5434)
+│   ├── ssh                      # SSH into the production server
+│   └── tfc                      # Terraform Cloud management
 │
 ├── config/
-│   └── deploy/                  # Kamal service configs
-│       ├── py.yml               # Python API deployment
-│       ├── ts-web.yml           # TypeScript web deployment
-│       └── static.yml           # Static assets deployment
+│   └── deploy/                  # Kamal service configs (ERB calling `confit resolve`)
+│       ├── app.yml              # The app + Postgres accessory
+│       └── docs.yml             # Docs (Jekyll) site
 │
 ├── iac/                         # Infrastructure as Code
 │   ├── modules/                 # Reusable Terraform modules
-│   │   ├── digitalocean/        # DO droplet, DNS, etc.
-│   │   ├── cloudflare/          # DNS records
-│   │   └── common/              # Shared resources
-│   └── stages/                  # Environment configs
-│       ├── production/          # Production infrastructure
-│       └── container-registry/  # Docker registry setup
-│
-├── branding/                    # Shared brand assets
-│   └── assets/                  # CSS, icons, fonts
-│
-├── static/                      # Static file serving
+│   └── stages/                  # production/, container-registry/
 │
 ├── docs/                        # Documentation
-├── issues/                      # File-based issue tracking
+├── wiki/                        # Jekyll wiki site
+├── fixtures/                    # Test fixtures
 │
-├── .env.project                 # Project configuration
-├── .env.vault                   # 1Password vault paths
-├── docker-compose.yml           # Local dev services
+├── confit.toml                  # Project config + secret references (op://, tf://)
+├── Dockerfile                   # Production container (multi-stage Rust build)
 ├── Makefile                     # Root-level commands
 └── CLAUDE.md                    # Project guide
 ```
 
 ## Key Files
 
-- `py/apps/py-app/src/main.py` — FastAPI application entry point
-- `ts/apps/web/src/main.tsx` — React application entry point
-- `ts/apps/api/src/index.ts` — Express API entry point
-- `.env.project` — Project-wide configuration (name, DNS, services)
-- `.env.vault` — 1Password secret paths (not committed)
-- `Makefile` — Root build orchestration
+- `crates/app/src/main.rs` — server entry point (`pack-app` binary)
+- `crates/app/bin/seed.rs` — idempotent sample-data seeder (`cargo run --bin seed`)
+- `crates/cli/src/main.rs` — the `pack` CLI entry point
+- `crates/app/wasm/src/lib.rs` — WASM island mount points (built by `make wasm`)
+- `confit.toml` — single source of truth for project config, vaults, and credentials
+- `Makefile` — root build orchestration
 
 ## Entry Points
 
-| Service | Entry Point | Port |
-|---------|-------------|------|
-| Python API | `py/apps/py-app/src/main.py` | 8000 |
-| TypeScript Web | `ts/apps/web/src/main.tsx` | 5173 |
-| TypeScript API | `ts/apps/api/src/index.ts` | 3001 |
+| Binary | Entry Point | Notes |
+|---------|-------------|-------|
+| `pack-app` | `crates/app/src/main.rs` | The only production binary; serves HTTP on `LISTEN_ADDRESS` (dev: 9090, prod: 3000) |
+| `seed` | `crates/app/bin/seed.rs` | Dev tool, idempotent |
+| `pack` (CLI) | `crates/cli/src/main.rs` | Talks to the server over `/rpc` with an API key |
+
+`crates/app/wasm` (`pack-wasm`) is a workspace member but excluded from `default-members` — it only builds for wasm32 via `make wasm`, which outputs `pack_wasm.js` + `pack_wasm_bg.wasm` into `crates/app/static/wasm/`. See [development/FRONTEND.md](development/FRONTEND.md).
 
 ## Configuration
 
-- `.env.project` — Project name, DNS zone, service list
-- `.env.vault` — 1Password paths for secrets (per environment)
+- `confit.toml` — project name, DNS, vaults, credentials (`op://` 1Password and `tf://` terraform references, `secret://` masking, `{ref}` interpolation)
+- `bin/config` — sourceable shell helpers; derives branch slug + database name
 - `config/deploy/*.yml` — Kamal deployment configs
 - `iac/stages/*` — Terraform environment configs
 
 ## Tests
 
-- `py/apps/py-app/tests/` — Python tests (pytest)
-- `ts/apps/*/src/**/*.test.ts` — TypeScript tests (Vitest, co-located)
-- `ts/tests/` — TypeScript integration tests
+- `crates/*/src/**` — unit tests, co-located
+- `crates/app/tests/` — integration tests (share the branch DB; run single-threaded)
 
 ## Build Output
 
-- `py/.venv/` — Python virtual environment
-- `ts/node_modules/` — Node.js dependencies
-- `ts/apps/*/dist/` — Built TypeScript bundles
-- `target/` — Docker build artifacts (not committed)
+- `target/` — Cargo build artifacts (not committed)
+- `crates/app/static/wasm/` — WASM island bundle (committed; regenerate with `make wasm`)

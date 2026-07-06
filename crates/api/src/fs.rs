@@ -56,6 +56,10 @@ pub struct FsStatOutput {
     pub path: String,
     pub kind: String,
     pub size_bytes: Option<u64>,
+    /// Own (directly-assigned) tags.
+    pub tags: Vec<String>,
+    /// Own tags plus tags inherited from ancestor folders.
+    pub effective_tags: Vec<String>,
     pub created_at: String,
     pub updated_at: String,
 }

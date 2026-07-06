@@ -276,194 +276,6 @@
     background: hsl(var(--border));
 }
 
-/* Chip input (document editor metadata slot) —
-   overrides only the top margin so tags sit snug under the title;
-   keeps the divider (border-bottom) from .editor-metadata intact. */
-.editor-metadata:has(.tag-chip-input) {
-    margin-top: 0.75rem;
-    margin-bottom: 1.5rem;
-    padding-bottom: 1rem;
-    max-width: 28rem;
-}
-
-.tag-chip-input {
-    display: flex;
-    flex-direction: row;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.35rem;
-    padding: 0;
-    font-size: 0.8rem;
-    color: hsl(var(--muted-foreground));
-}
-
-.tag-chip-input__label {
-    font-size: 0.7rem;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-    color: hsl(var(--muted-foreground));
-    font-weight: 500;
-}
-
-.tag-chip-input__chips {
-    display: contents;
-}
-
-.tag-chip-input__empty {
-    display: none;
-}
-
-.tag-chip-input__header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-}
-
-.tag-chip-input__trigger-wrap {
-    position: relative;
-    display: inline-block;
-    align-self: flex-start;
-}
-
-.tag-chip-input__trigger {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.35rem;
-    padding: 0.2rem 0.6rem 0.2rem 0.5rem;
-    font-size: 0.8rem;
-    color: hsl(var(--muted-foreground));
-    background: transparent;
-    border: 1px dashed hsl(var(--border));
-    border-radius: 9999px;
-    cursor: pointer;
-    transition: border-color 0.1s, color 0.1s, background-color 0.1s;
-}
-
-.tag-chip-input__trigger:hover,
-.tag-chip-input__trigger[aria-expanded="true"] {
-    color: hsl(var(--foreground));
-    border-color: hsl(var(--foreground) / 0.4);
-    background: hsl(var(--muted) / 0.3);
-}
-
-.tag-chip-input__trigger-icon {
-    font-size: 1rem;
-    line-height: 1;
-    font-weight: 400;
-}
-
-.tag-chip-input__popover {
-    position: absolute;
-    top: calc(100% + 0.35rem);
-    left: 0;
-    min-width: 18rem;
-    max-width: 22rem;
-    background: hsl(var(--background));
-    border: 1px solid hsl(var(--border));
-    border-radius: 0.5rem;
-    box-shadow: 0 8px 28px hsl(0 0% 0% / 0.18);
-    z-index: 30;
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
-}
-
-.tag-chip-input__search {
-    padding: 0.4rem;
-    border-bottom: 1px solid hsl(var(--border));
-}
-
-.tag-chip-input__text {
-    width: 100%;
-    background: hsl(var(--background));
-    border: 1px solid hsl(var(--border));
-    border-radius: 0.375rem;
-    padding: 0.4rem 0.6rem;
-    font-size: 0.875rem;
-    color: hsl(var(--foreground));
-}
-
-.tag-chip-input__text:focus {
-    outline: none;
-    border-color: hsl(var(--foreground) / 0.4);
-}
-
-.tag-chip-input__options {
-    display: flex;
-    flex-direction: column;
-    max-height: 18rem;
-    overflow-y: auto;
-    padding: 0.25rem;
-}
-
-.tag-chip-input__option {
-    display: grid;
-    grid-template-columns: auto 1fr auto auto;
-    column-gap: 0.6rem;
-    align-items: center;
-    width: 100%;
-    background: none;
-    border: 0;
-    padding: 0.45rem 0.6rem;
-    text-align: left;
-    cursor: pointer;
-    border-radius: 0.3rem;
-    font-size: 0.875rem;
-    color: hsl(var(--foreground));
-}
-
-.tag-chip-input__option--active,
-.tag-chip-input__option:hover {
-    background: hsl(var(--muted));
-}
-
-.tag-chip-input__option-name {
-    font-weight: 500;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.tag-chip-input__option-desc {
-    color: hsl(var(--muted-foreground));
-    font-size: 0.75rem;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    max-width: 10rem;
-}
-
-.tag-chip-input__check {
-    width: 1rem;
-    text-align: right;
-    color: hsl(var(--foreground));
-    font-size: 0.8rem;
-    opacity: 0.9;
-}
-
-.tag-chip-input__empty-hint {
-    padding: 0.75rem;
-    font-size: 0.8rem;
-    color: hsl(var(--muted-foreground));
-    text-align: center;
-}
-
-.tag-chip-input__empty-hint a {
-    color: hsl(var(--foreground));
-    text-decoration: underline;
-}
-
-.tag-chip-input__status {
-    margin: 0;
-    font-size: 0.7rem;
-    min-height: 1em;
-    color: hsl(var(--muted-foreground));
-}
-
-.tag-chip-input__status[data-kind="ok"] { color: hsl(142 70% 40%); }
-.tag-chip-input__status[data-kind="error"] { color: hsl(0 70% 45%); }
-.tag-chip-input__status[data-kind="pending"] { opacity: 0.7; }
-
 /* Search page bar + tag filter */
 .search-bar {
     display: flex;
@@ -504,26 +316,6 @@
     align-items: center;
     gap: 0.35rem;
     flex-wrap: wrap;
-}
-
-.search-tag-picker__chips {
-    display: flex;
-    gap: 0.35rem;
-    flex-wrap: wrap;
-}
-
-.search-tag-picker__chips:empty {
-    display: none;
-}
-
-.search-tag-picker__trigger-wrap {
-    position: relative;
-    display: inline-block;
-}
-
-.search-tag-picker__popover {
-    right: 0;
-    left: auto;
 }
 
 /* Browse by tag page (/tags/browse) */
@@ -856,3 +648,10 @@
     background: transparent; cursor: pointer; font-size: 0.85rem;
 }
 .tag-modal__btn--primary { background: hsl(var(--primary)); color: hsl(var(--primary-foreground)); border-color: transparent; }
+
+/* Picker menu hint row (non-interactive) */
+.tag-island__hint {
+    padding: 0.3rem 0.45rem;
+    font-size: 0.8rem;
+    color: hsl(var(--muted-foreground));
+}

@@ -30,7 +30,7 @@ Each chunk knows its position in the document and its heading path. This matters
 
 ## Embedding
 
-Chunks are embedded in batch via an OpenAI-compatible endpoint (configurable via env). Vectors are written to `document_chunk.embedding` (pgvector column).
+Chunks are embedded in batch via Voyage's contextualized-embeddings API (`voyage-context-3` by default). Vectors are written to `document_chunk.embedding` (pgvector column).
 
 ## Archival, not replacement
 
@@ -38,24 +38,24 @@ A re-embed doesn't overwrite the prior chunks in place — it writes a new set o
 
 - A read mid-embed never sees a partial doc.
 - History is debuggable: you can inspect what the retriever saw last hour.
-- A late-arriving chat that grabbed an old chunk ID doesn't blow up; it sees archived content.
+- A late-arriving agent that grabbed an old chunk ID doesn't blow up; it sees archived content.
 
-Orphaned archives (`fs_node_id IS NULL`, source doc deleted) exist for a grace period so recent chats survive the delete. A sweeper (`document_chunk::sweep_archived`) purges them on a schedule.
+Orphaned archives (`fs_node_id IS NULL`, source doc deleted) exist for a grace period so in-flight readers survive the delete. A sweeper (`document_chunk::sweep_archived`) purges them on a schedule.
 
 ## Retrieval
 
-`/search` and the chat engine both hit the same query: embed the question, `ORDER BY embedding <=> :q LIMIT k`, with a filter on `archived_at IS NULL`. The results are `document_chunk` rows; the UI and the chat prompt both render them with their heading path for context.
+`/search` and the `search` MCP tool both hit the same query: embed the question, `ORDER BY embedding <=> :q LIMIT k`, with a filter on `archived_at IS NULL`. The results are `document_chunk` rows; both surfaces render them with their heading path for context.
 
 ## What you see
 
 - **Chunks tab** on any document: the live chunk set, plus archived chunks for that doc.
 - **`/search` results**: one row per matching chunk; click to open the source doc at the right heading.
-- **Chat context**: inline "Retrieved from" block under each assistant turn that used the retriever.
+- **Agent retrieval**: MCP clients calling the `search` tool get the same chunk rows, heading paths included.
 
 ## Configuration
 
 - **Debounce window** — constant in the task; not yet tunable at runtime.
-- **Embedding model / endpoint** — env (`EMBEDDING_MODEL`, `EMBEDDING_API_*` — see `crates/app/src/config.rs`).
+- **Embedding model / key** — env (`VOYAGE_EMBEDDING_MODEL`, `VOYAGE_API_KEY` — see `crates/app/src/config.rs`).
 - **Chunk size target** — constant in the chunker.
 
 Tuning these is a future ergonomic task, not a current one.

@@ -18,6 +18,11 @@ use crate::state::AppState;
 struct FolderViewTemplate {
     path: String,
     tree: Vec<TreeEntry>,
+    /// Active tree filter (comma-separated) — the shared tree_pane partial
+    /// needs it, and folder navigation must not drop the filter.
+    filter_tags: String,
+    /// Always `None` here; the shared partial highlights the active document.
+    file_path: Option<FsPath>,
 }
 
 pub async fn handler(
@@ -58,12 +63,15 @@ pub async fn handler(
                 Html(wrap("Files", html, user.is_admin())).into_response()
             }
         }
-        // A folder (real or virtual) opens the focused folder view — its tag
-        // editor island + a list of its children.
+        // A folder (real or virtual) opens the folder view — the shared tree
+        // (filter preserved) plus the folder's tag editor island.
         ResolveState::Folder | ResolveState::Virtual => {
+            let tags = parse_filter(&filter);
             let tmpl = FolderViewTemplate {
                 path: fs_path.as_str().to_string(),
-                tree: tree::load(&state.database, user.id(), &[]).await,
+                tree: tree::load(&state.database, user.id(), &tags).await,
+                filter_tags: filter.tags.unwrap_or_default(),
+                file_path: None,
             };
             let html = tmpl.render().unwrap_or_default();
             if is_htmx(&request) {

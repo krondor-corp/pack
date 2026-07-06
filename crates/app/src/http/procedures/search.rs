@@ -110,10 +110,13 @@ impl Procedure for SearchDocuments {
             None
         };
 
+        // The input schema documents 1..=50; enforce it here (schemas aren't
+        // validated at the transport) so callers can't push the raw limit up.
+        let user_limit = input.limit.map(|v| v.clamp(1, 50));
         let search_limit = if canonical_tags.is_some() {
             Some(TAG_FILTER_OVERFETCH)
         } else {
-            input.limit
+            user_limit
         };
 
         let hits = search_documents(
@@ -132,7 +135,7 @@ impl Procedure for SearchDocuments {
             hits
         };
 
-        let final_limit = input.limit.unwrap_or(20) as usize;
+        let final_limit = user_limit.unwrap_or(20) as usize;
         let hits: Vec<SearchHitOut> = filtered
             .iter()
             .take(final_limit)

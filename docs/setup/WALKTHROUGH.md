@@ -4,12 +4,12 @@ This guide walks you through the complete setup process for deploying the generi
 
 ## Overview
 
-The generic template is an **extensible Docker-based deployment framework** for different types of applications. It provides:
+Pack deploys as a **containerized Rust application** with everything driven from one config file. The stack provides:
 
-- **Multiple application stacks** - TypeScript (Vite + Express) and Python (FastAPI)
+- **A single Rust/Axum application** - built from the repo-root `Dockerfile`
 - **Container-first deployment** - Portable, reproducible builds with Docker
 - **Infrastructure as Code** - Terraform for server provisioning
-- **Automated secrets management** - 1Password integration
+- **Automated secrets management** - confit resolving 1Password (`op://`) and terraform (`tf://`) references from `confit.toml`
 - **Zero-downtime deployments** - Kamal orchestration
 
 This walkthrough will guide you through:
@@ -58,6 +58,7 @@ gem install kamal
 op --version
 terraform --version
 kamal version
+confit --version   # confit must be on your PATH — every bin/ script reads confit.toml through it
 ```
 
 ### Domain Setup
@@ -70,48 +71,46 @@ You need a domain name managed by Cloudflare:
 
 ## Step 1: Configure Project Settings
 
-### 1.1 Edit `.env.project`
+### 1.1 Edit `confit.toml`
 
 This is the single source of truth for your project configuration:
 
 ```bash
 # Edit the file
-vim .env.project
+vim confit.toml
 ```
 
-Set these values:
+Set these values in the `[project]`, `[vaults]`, and `[services.*]` sections:
 
-```bash
-# Must be globally unique (becomes your TFC org name)
-PROJECT_NAME=yourname-generic
+```toml
+[project]
+name = "pack"                       # project name (image + container prefix)
+dns_zone = "yourdomain.com"         # parent Cloudflare zone
+dns_root_zone = "pack.yourdomain.com"  # production hostname
+tfc_org = "pack-org"                # must be globally unique on Terraform Cloud
+admin_email = "you@yourdomain.com"
 
-# Your Cloudflare domain
-DNS_ROOT_ZONE=yourdomain.com
+[vaults]
+cloud = "cloud-providers"           # 1Password vault for cloud credentials
+app = "pack-{vars.stage}"           # per-stage app vault, e.g. pack-production
 
-# Services and subdomains (format: service:subdomain)
-# Empty subdomain means root domain
-SERVICES="py:app,ts-web:"
-
-# 1Password vault for cloud credentials
-CLOUD_VAULT=cloud-providers
+[services.app]
+domain = "{project.dns_root_zone}"
+port = 3000
 ```
 
 **Important**:
-- `PROJECT_NAME` must be globally unique (TFC org name = `${PROJECT_NAME}-org`)
-- For `SERVICES`, format is `service:subdomain`
-  - `py:app` → deploys Python API to `app.yourdomain.com`
-  - `ts-web:` → deploys web app to `yourdomain.com` (root)
+- `project.tfc_org` must be globally unique (it becomes your TFC org name)
+- `{ref}` values interpolate other config keys — `vaults.app` expands to `pack-production` when `vars.stage` is `production`
+- The `[credentials.*]` sections reference these vaults via `op://` URIs; `secret://` marks values that confit masks in output
 
 ### 1.2 Verify Configuration
 
 ```bash
-# Source the config
-source .env.project
-
-# Verify variables are set
-echo $PROJECT_NAME
-echo $DNS_ROOT_ZONE
-echo $SERVICES
+# Verify values resolve
+confit resolve project.name
+confit resolve project.dns_root_zone
+confit keys services
 ```
 
 ## Step 2: 1Password Setup
@@ -124,12 +123,12 @@ Create a vault for cloud provider credentials:
 # Create vault
 op vault create "cloud-providers"
 
-# Or use existing vault and update .env.project
+# Or use an existing vault and update `vaults.cloud` in confit.toml
 ```
 
 ### 2.2 Add Cloud Provider Credentials
 
-Add credentials to the cloud-providers vault:
+Add credentials to the cloud-providers vault. The item/field names below are what the `[credentials.cloud]` section of `confit.toml` resolves via `op://` URIs:
 
 **Terraform Cloud API Token:**
 ```bash
@@ -146,11 +145,12 @@ Get token from: https://app.terraform.io/app/settings/tokens
 ```bash
 op item create \
   --category=login \
-  --title=DOCKER_HUB_LOGIN \
+  --title=DOCKER_HUB_TOKEN \
   --vault=cloud-providers \
-  username=<your-docker-username> \
   credential=<your-docker-token>
 ```
+
+(Your Docker Hub *username* is not a secret — set it directly as `credentials.cloud.docker_hub_username` in `confit.toml`.)
 
 **Digital Ocean:**
 ```bash
@@ -165,8 +165,9 @@ op item create \
 ```bash
 op item create \
   --category=login \
-  --title=CLOUDFLARE_DNS_API_TOKEN \
+  --title=CLOUDFLARE_API_TOKEN \
   --vault=cloud-providers \
+  username=<your-cloudflare-account-id> \
   credential=<your-cloudflare-token>
 ```
 
@@ -187,9 +188,9 @@ op vault create "<project-name>-development"
 
 ### 2.4 Add Application Secrets
 
-Add application-specific secrets to stage vaults:
+Add application-specific secrets to stage vaults. These are the items the `[credentials.app]` section of `confit.toml` resolves:
 
-**Google OAuth (for Python app):**
+**Google OAuth:**
 ```bash
 op item create \
   --category=login \
@@ -201,51 +202,53 @@ op item create \
 
 Get credentials from: https://console.cloud.google.com/apis/credentials
 
-**Other secrets as needed:**
-- API keys
-- Third-party service tokens
-- Application-specific config
+**LLM + embedding API keys:**
+```bash
+op item create --category=login --title=ANTHROPIC \
+  --vault=<project>-production credential=<your-anthropic-api-key>
+
+op item create --category=login --title=VOYAGE_AI \
+  --vault=<project>-production credential=<your-voyage-api-key>
+```
 
 ### 2.5 Verify 1Password Setup
 
 ```bash
-# Test reading credentials
-bin/vault read DOCKER_HUB_USERNAME
-bin/vault read DO_API_TOKEN
+# Test reading credentials (--reveal unmasks secret:// values)
+confit resolve credentials.cloud.docker_hub_token --reveal
+confit resolve credentials.cloud.digitalocean_token --reveal
 
-# Should print values without errors
+# Or validate that every value in confit.toml resolves
+confit validate
 ```
 
-See [ONE_PASSWORD.md](./ONE_PASSWORD.md) for detailed vault structure.
+See the `[vaults]` and `[credentials.*]` sections of `confit.toml` for the full vault structure.
 
 ## Step 3: Terraform Cloud Setup
 
 ### 3.1 Create Organization and Workspaces
 
 ```bash
-# Create TFC org and workspaces
-make tfc up
+# Create TFC org and workspaces (org name + token come from confit)
+./bin/tfc setup
 ```
 
 This creates:
-- TFC organization: `<project-name>-org`
+- TFC organization: `project.tfc_org` from `confit.toml`
 - Workspaces:
   - `container-registry` - Docker Hub repos
   - `production` - Production infrastructure
-  - `staging` - Staging infrastructure (optional)
 
 ### 3.2 Verify TFC Setup
 
 ```bash
 # Check status
-make tfc status
+./bin/tfc status
 
 # Should show:
 # ✓ Organization exists
 # ✓ Workspaces created
 ```
-
-See [TERRAFORM_CLOUD.md](./TERRAFORM_CLOUD.md) for details.
 
 ## Step 4: Infrastructure Deployment
 
@@ -255,13 +258,13 @@ First, create Docker Hub repositories:
 
 ```bash
 # Initialize Terraform
-make iac container-registry init
+./bin/iac container-registry init
 
 # Review plan
-make iac container-registry plan
+./bin/iac container-registry plan
 
 # Deploy
-make iac container-registry apply
+./bin/iac container-registry apply
 ```
 
 This creates Docker Hub repos for each service.
@@ -270,13 +273,13 @@ This creates Docker Hub repos for each service.
 
 ```bash
 # Initialize Terraform
-make iac production init
+./bin/iac production init
 
 # Review plan
-make iac production plan
+./bin/iac production plan
 
 # Deploy infrastructure
-make iac production apply
+./bin/iac production apply
 ```
 
 This creates:
@@ -291,19 +294,19 @@ This creates:
 
 ```bash
 # Get infrastructure outputs
-make iac production output
+./bin/iac production output
 
 # Should show:
 # server_ip = "xxx.xxx.xxx.xxx"
 # ssh_connect_command = "ssh ..."
 # dns_records = { ... }
 
-# Test SSH access
-bin/ssh production
+# Test SSH access (server IP + deploy key come from terraform via confit)
+./bin/ssh
 # Should connect to server
 ```
 
-See [INFRASTRUCTURE.md](./INFRASTRUCTURE.md) for details.
+Once terraform has applied, `tf://` values in `confit.toml` (`credentials.server.ip`, `credentials.ssh.private_key`) resolve from its outputs.
 
 ## Step 5: Application Deployment
 
@@ -312,51 +315,32 @@ See [INFRASTRUCTURE.md](./INFRASTRUCTURE.md) for details.
 **First time only** - setup Kamal infrastructure on server:
 
 ```bash
-# Bootstrap server (installs Traefik, Docker networks, etc.)
-make kamal ARGS="py production setup"
+# Bootstrap server (installs Docker via Kamal, boots the Postgres accessory)
+make deploy-setup      # runs ./bin/bootstrap
 ```
 
-### 5.2 Deploy Python API
-
-If using the Python stack:
+### 5.2 Deploy the App
 
 ```bash
-# Boot PostgreSQL database
-make kamal ARGS="py production accessory boot postgres"
-
-# Deploy Python app
-make kamal ARGS="py production deploy"
+# Deploy (stage comes from confit vars — no stage argument)
+make deploy            # runs ./bin/kamal app deploy
 
 # Verify
-curl https://app.yourdomain.com/health
-# Should return: {"status": "ok"}
+curl https://pack.yourdomain.com/_status/livez
+# Should return 200
 ```
 
-### 5.3 Deploy TypeScript Web App
-
-If using the TypeScript stack:
+### 5.3 Verify Deployment
 
 ```bash
-# Deploy web app
-make kamal ARGS="ts-web production deploy"
-
-# Verify
-curl https://yourdomain.com
-# Should return HTML
-```
-
-### 5.4 Verify Deployments
-
-```bash
-# Check running containers
-make kamal ARGS="py production ps"
+# Container + health state
+./bin/kamal app details
 
 # View logs
-make kamal ARGS="py production logs"
-make kamal ARGS="ts-web production logs"
+make deploy-logs       # runs ./bin/kamal app app logs -f
 
 # Check SSL certificates
-curl -I https://yourdomain.com
+curl -I https://pack.yourdomain.com
 # Should show: HTTP/2 200
 ```
 
@@ -366,17 +350,16 @@ See [KAMAL.md](../deployment/KAMAL.md) for deployment details.
 
 ### 6.1 Test Services
 
-Visit your deployed services:
+Visit your deployed service:
 
-- **Web app**: https://yourdomain.com
-- **Python API**: https://app.yourdomain.com
-- **API health**: https://app.yourdomain.com/health
+- **App**: https://pack.yourdomain.com
+- **Health**: https://pack.yourdomain.com/_status/livez
 
 ### 6.2 Monitor Resources
 
 ```bash
 # SSH to server
-bin/ssh production
+./bin/ssh
 
 # Check resource usage
 docker stats
@@ -384,11 +367,9 @@ docker stats
 # Should show all containers running with reasonable CPU/RAM
 ```
 
-### 6.3 Test OAuth (if enabled)
+### 6.3 Test OAuth
 
-For Python app with Google OAuth:
-
-1. Visit: https://app.yourdomain.com/auth/google
+1. Visit: https://pack.yourdomain.com/auth/google/login
 2. Should redirect to Google login
 3. After auth, redirects back to app
 
@@ -396,7 +377,7 @@ For Python app with Google OAuth:
 
 ### "TFC organization already exists"
 
-Someone else is using that project name. Change `PROJECT_NAME` in `.env.project`.
+Someone else is using that org name. Change `project.tfc_org` in `confit.toml`.
 
 ### "DNS records not propagating"
 
@@ -419,12 +400,12 @@ curl ifconfig.me
 
 Check logs:
 ```bash
-make kamal ARGS="py production logs"
+./bin/kamal app app logs
 ```
 
 Common issues:
-- Missing environment variables in 1Password
-- Database not booted (for Python)
+- Missing 1Password items behind `[credentials.app]` (run `confit validate`)
+- Postgres accessory not booted
 - Health check endpoint not responding
 
 ### "SSL certificate not issued"
@@ -444,8 +425,8 @@ After successful deployment:
    - Log aggregation (if needed)
 
 2. **Configure backups**
-   - Database backups (for Python stack)
-   - Config backups (1Password handles this)
+   - Database backups (the Postgres accessory's `data` volume)
+   - Secret backups (1Password handles this; `confit.toml` is committed)
 
 3. **Set up CI/CD** (optional)
    - GitHub Actions for automated deploys
@@ -456,9 +437,9 @@ After successful deployment:
    - Add more servers for load balancing
 
 5. **Customize your application**
-   - Modify Python/TypeScript code
+   - Modify the Rust code
    - Add new features
-   - Deploy updates with `make kamal ARGS="<service> production deploy"`
+   - Deploy updates with `make deploy` (or `./bin/kamal app deploy`)
 
 ## Development Workflow
 
@@ -468,10 +449,10 @@ For local development:
 # Install dependencies
 make install
 
-# Build styles
-make styles
+# Build the WASM islands (once, and after changes under crates/app/wasm)
+make wasm
 
-# Run all dev servers
+# Run the dev server
 make dev
 ```
 
@@ -479,20 +460,19 @@ See [LOCAL.md](../development/LOCAL.md) for development guide.
 
 ## Resources
 
-- [1Password Setup](./ONE_PASSWORD.md)
-- [Terraform Cloud Setup](./TERRAFORM_CLOUD.md)
-- [Infrastructure Guide](./INFRASTRUCTURE.md)
+- `confit.toml` — the config file everything reads from (providers, project, vaults, credentials)
 - [Deployment Guide](../deployment/KAMAL.md)
 - [Development Guide](../development/LOCAL.md)
+- [Frontend Guide](../development/FRONTEND.md)
 - [DevOps Philosophy](../dev-ops/index.md)
 
 ## Support
 
 For issues:
 - Check troubleshooting sections in each guide
-- Review Kamal logs: `make kamal ARGS="<service> production logs"`
-- Check infrastructure: `make iac production output`
-- Verify 1Password: `bin/vault read <KEY>`
+- Review Kamal logs: `./bin/kamal app app logs`
+- Check infrastructure: `./bin/iac production output`
+- Verify config + secrets: `confit validate`, or `confit resolve <ref> --reveal` for a single value
 
 ## Cost Estimate
 

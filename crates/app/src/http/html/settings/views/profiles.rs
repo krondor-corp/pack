@@ -10,7 +10,7 @@ use serde::Deserialize;
 use uuid::Uuid;
 
 use crate::http::auth::RequireUser;
-use crate::http::html::wrap_bare;
+use crate::http::html::{is_htmx_headers, wrap_bare};
 use crate::state::AppState;
 
 /// Sub-router mounted at `/settings/profiles`.
@@ -19,10 +19,6 @@ pub fn router() -> Router<AppState> {
         .route("/", get(list_page).post(create))
         .route("/:id/tags", post(set_tags))
         .route("/:id/archive", post(archive))
-}
-
-fn is_htmx(headers: &HeaderMap) -> bool {
-    headers.contains_key("HX-Request")
 }
 
 #[derive(Template)]
@@ -67,7 +63,7 @@ async fn render(
     }
     .render()
     .unwrap_or_default();
-    if is_htmx(headers) {
+    if is_htmx_headers(headers) {
         Html(html).into_response()
     } else {
         Html(wrap_bare("Profiles — Settings", html)).into_response()

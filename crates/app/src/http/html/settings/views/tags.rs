@@ -4,13 +4,14 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::response::{Html, IntoResponse};
 use axum::routing::{get, post};
 use axum::Router;
+use pack_api::tags::{COLOR_PRESETS, DEFAULT_COLOR};
 use pack_core::database::models::TagDefinition;
 use pack_core::tags;
 use serde::Deserialize;
 use uuid::Uuid;
 
 use crate::http::auth::RequireUser;
-use crate::http::html::wrap_bare;
+use crate::http::html::{is_htmx_headers, wrap_bare};
 use crate::state::AppState;
 
 /// Sub-router mounted at `/settings/tags` by `settings::router()`.
@@ -26,19 +27,6 @@ pub fn router() -> Router<AppState> {
         .route("/:id/row", get(show_row))
 }
 
-const COLOR_PRESETS: &[&str] = &[
-    "#ef4444", // red
-    "#f59e0b", // amber
-    "#10b981", // emerald
-    "#3b82f6", // blue
-    "#8b5cf6", // violet
-    "#ec4899", // pink
-    "#64748b", // slate
-    "#14b8a6", // teal
-];
-
-const DEFAULT_COLOR: &str = "#64748b";
-
 struct ColorChoice {
     value: &'static str,
     selected: bool,
@@ -52,10 +40,6 @@ fn color_choices(selected: &str) -> Vec<ColorChoice> {
             selected: c == selected,
         })
         .collect()
-}
-
-fn is_htmx(headers: &HeaderMap) -> bool {
-    headers.contains_key("HX-Request")
 }
 
 // --- Page: full list ---
@@ -105,7 +89,7 @@ async fn render_list_page(
         error,
     };
     let html = tmpl.render().unwrap_or_default();
-    if is_htmx(headers) {
+    if is_htmx_headers(headers) {
         Html(html).into_response()
     } else {
         Html(wrap_bare("Tags — Settings", html)).into_response()
@@ -134,19 +118,8 @@ async fn create(
     }
 
     // A `namespace:value` name files the tag under that namespace (the prefix
-    // *is* the namespace — nothing to materialize). Just sanity-check shape.
-    if let Some((prefix, rest)) = name.split_once(':') {
-        if prefix.is_empty() || rest.is_empty() {
-            return render_list_page(
-                &state,
-                user.id(),
-                Some("Namespaced tags look like 'project:pack' — both sides required.".into()),
-                &headers,
-            )
-            .await;
-        }
-    }
-
+    // *is* the namespace — nothing to materialize). Shape is enforced by
+    // `tags::parse` inside `normalise_input` above.
     match TagDefinition::create(
         &name,
         &color,
@@ -397,34 +370,16 @@ fn normalise_input(
 
 fn normalise_color(input: &str) -> String {
     let trimmed = input.trim();
-    if is_valid_hex(trimmed) {
+    if pack_api::tags::is_hex_color(trimmed) {
         trimmed.to_string()
     } else {
         DEFAULT_COLOR.to_string()
     }
 }
 
-fn is_valid_hex(s: &str) -> bool {
-    let bytes = s.as_bytes();
-    if bytes.len() != 7 || bytes[0] != b'#' {
-        return false;
-    }
-    bytes[1..].iter().all(|b| b.is_ascii_hexdigit())
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn hex_validation() {
-        assert!(is_valid_hex("#ef4444"));
-        assert!(is_valid_hex("#EF4444"));
-        assert!(!is_valid_hex("ef4444"));
-        assert!(!is_valid_hex("#ef44"));
-        assert!(!is_valid_hex("#ef4444aa"));
-        assert!(!is_valid_hex("#xyz123"));
-    }
 
     #[test]
     fn color_normalisation_falls_back_to_default() {

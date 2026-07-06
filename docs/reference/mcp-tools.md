@@ -1,84 +1,54 @@
-# MCP tools
+# Procedures: the /rpc and /mcp tool surface
 
-The tool surface Pack exposes over MCP. Source: `crates/app/src/http/mcp/tools/`.
+One registry of **procedures** (typed `params -> result` operations) serves
+two JSON-RPC transports:
 
-## Read tools (shipped)
+- **`POST /rpc`** — every procedure, raw result. Used by the WASM islands and
+  the `pack` CLI. Method name = procedure name.
+- **`POST /mcp`** — an opt-in catalogue of the same procedures wrapped in the
+  MCP tool envelope (`content` + `structuredContent` + `isError`), for agents
+  (Claude Desktop, Cursor, …) via `initialize` / `tools/list` / `tools/call`.
 
-### `search_documents`
+Sources: procedures in `crates/app/src/http/procedures/`, the MCP catalogue in
+`crates/app/src/state.rs`, wire shapes in `crates/api/` (`pack-api` — shared
+by the server, the CLI, and the browser islands).
 
-Semantic search over embedded chunks.
+## Catalogue
 
-**Params:**
-- `query: string` — natural-language query, embedded for retrieval.
-- `tags?: string[]` — narrow to documents carrying all of these tags.
-- `limit?: number` (default 10) — max chunks returned.
+| Procedure | /mcp | What it does |
+|---|---|---|
+| `ping` | ✓ | Echo + authenticated user email. |
+| `fs_ls` | ✓ | List a directory's children: path, kind, size, tags, updated_at. |
+| `fs_cat` | ✓ | Read a document (content capped at 256 KiB) + metadata + tags. |
+| `fs_stat` | ✓ | Metadata without content: kind, size, **tags + effective_tags**, timestamps. Works for folders (incl. virtual). |
+| `fs_find_by_tags` | ✓ | Nodes whose **effective** tags (own ∪ inherited from ancestor folders) overlap ANY of the given tags. |
+| `fs_write` | ✓ | Create/overwrite a document; optional `tags` replaces its tag set; enqueues chunk+embed. `overwrite: true` required to clobber. |
+| `fs_edit` | ✓ | Targeted unique-substring replacement; records a `document_version`; re-embeds. |
+| `fs_rm` | ✓ | Delete a document/folder (chunks soft-archive). `recursive: true` for non-empty folders. |
+| `search_documents` | ✓ | Semantic search over chunks; optional `tags` filter (`match: all\|any`) against effective tags; `limit` 1–50. |
+| `list_tags` | ✓ | The tag registry: name, color, description, timestamps. `include_archived`, `prefix` filters. |
+| `get_tags` | ✓ | A node's `tags` (own) and `effective_tags` (own + inherited) by path. Works for folders and virtual paths. |
+| `set_tags` | ✓ | **Replace** a document or folder's own tag set. Folder tags are inherited by all descendants. Call `get_tags` first to merge rather than clobber. |
+| `create_tag` | — | Register a new tag (name may be namespaced `project:pack`; optional hex color). /rpc-only — used by the tag editor's create modal. |
 
-**Returns:** array of chunk records — content, source document path, heading path, score.
+## Tag semantics that matter to agents
 
-### `get_document`
+- `set_tags` **replaces** — read with `get_tags`, merge, then write.
+- Tagging a **folder** applies to everything inside it via `effective_tags`;
+  documents keep their own tags on top.
+- Tags must exist in the registry (`list_tags` / `create_tag`) — unknown names
+  are rejected, there is no auto-create on write.
+- If the caller authenticates with an **API key attached to a profile**, every
+  write (`fs_write`, `fs_edit`, `set_tags`) is stamped with the profile's tags
+  automatically. See [tags-and-refs](../concepts/tags-and-refs.md).
 
-Fetch one document's full content.
+## Authentication
 
-**Params:**
-- `path: string` — absolute Pack path (`/notes/hello.md`).
-
-**Returns:** `{ path, id, content, tags, created_at, updated_at }`.
-
-### `list_documents`
-
-Directory listing.
-
-**Params:**
-- `prefix?: string` — path prefix (`/notes/`, `/projects/alpha/`). Defaults to `/`.
-- `tags?: string[]` — intersect with tag filter.
-
-**Returns:** array of `{ path, id, tags, updated_at }`.
-
-### `list_tags`
-
-The distinct tag registry.
-
-**Returns:** array of `{ tag, document_count }`.
-
-## Write tools (in-flight — T-039)
-
-### `fs_write`
-
-Create or overwrite a document. Enqueues chunk+embed.
-
-**Params:**
-- `path: string`
-- `content: string`
-- `tags?: string[]`
-- `overwrite?: bool` (default false) — guards against clobber when the path exists.
-
-### `fs_rm`
-
-Archive (default) or hard-delete.
-
-**Params:**
-- `path: string`
-- `archive?: bool` (default true) — when false, hard-deletes.
-
-### `set_tags`
-
-Replace the tag set. Does not rewrite content.
-
-**Params:**
-- `path: string`
-- `tags: string[]`
-
-## Targeted-edit tool (in-flight — T-040)
-
-### `fs_edit`
-
-Claude-code-style string replacement. Requires `old_str` to be unique in the document.
-
-**Params:**
-- `path: string`
-- `old_str: string`
-- `new_str: string`
+Session cookie (browser) or `Authorization: Bearer <api key>` (minted at
+`/settings/api-keys`). Unauthenticated calls to `/rpc` or `/mcp` get a `401` +
+`WWW-Authenticate: Bearer` — never a login redirect.
 
 ---
 
-All tools accept MCP auth (session cookie or scoped API token). Single-tenant today; multi-user auth is a future task.
+This table is hand-maintained. Source of truth: `procedures::registry()` and
+the `McpServer::new` catalogue in `state.rs`. If this drifts, fix it.

@@ -5,7 +5,7 @@ use serde::Serialize;
 use sha2::{Digest, Sha256};
 use uuid::Uuid;
 
-use crate::database::models::{TagDefinition, User};
+use crate::database::models::{Profile, TagDefinition, User};
 use crate::database::Database;
 
 const TOKEN_PREFIX: &str = "pk_";
@@ -76,7 +76,9 @@ impl ApiKey {
         self.tags.iter().map(|t| t.name().to_string()).collect()
     }
 
-    /// Load the tag rows of a key's attached profile (empty if no profile).
+    /// Load the active tag rows of a key's attached profile (empty if no
+    /// profile). Archived tags are excluded — write-stamping an archived name
+    /// would fail `tags::validate` on every write through the key.
     async fn load_profile_tags(
         db: &Database,
         profile_id: Option<Uuid>,
@@ -87,7 +89,7 @@ impl ApiKey {
         sqlx::query_as::<_, TagDefinition>(
             "SELECT td.* FROM tag_definition td \
              JOIN profile_tag pt ON pt.tag_definition_id = td.id \
-             WHERE pt.profile_id = $1 \
+             WHERE pt.profile_id = $1 AND td.archived_at IS NULL \
              ORDER BY td.name",
         )
         .bind(profile_id)
@@ -197,8 +199,16 @@ impl ApiKey {
             .bind(user_id)
             .fetch_all(&**db)
             .await?;
+        // One grouped query for every referenced profile — not one per key.
+        let mut profile_ids: Vec<Uuid> = keys.iter().filter_map(|k| k.profile_id).collect();
+        profile_ids.sort();
+        profile_ids.dedup();
+        let grouped = Profile::tags_by_profile(db, &profile_ids).await?;
         for key in &mut keys {
-            key.tags = Self::load_profile_tags(db, key.profile_id).await?;
+            key.tags = key
+                .profile_id
+                .and_then(|pid| grouped.get(&pid).cloned())
+                .unwrap_or_default();
         }
         Ok(keys)
     }

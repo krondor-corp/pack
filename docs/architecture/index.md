@@ -9,8 +9,11 @@ A quick tour of the runtime pieces and how they fit.
 
 ## Crates
 
-- **`pack-core`** — the domain. Database connection + migrations, the `fs_node` / `document_chunk` / `document_version` / `tag` / `chat_*` models, the `PgFs` filesystem API, the refs parser, the tags validator, embedding clients. No HTTP. No async runtime wiring.
+- **`pack-core`** — the domain. Database connection + migrations, the `fs_node` / `document_chunk` / `document_version` / `tag` / `profile` models, the refs parser, the tags validator, chunking. No HTTP. No async runtime wiring.
 - **`pack-app`** — the process. Axum router, Askama templates, Apalis worker, EventBus, auth, MCP server. Depends on `pack-core`.
+- **`pack-api`** — shared wire shapes for the procedure surface (`/rpc` + `/mcp`). Compiles to wasm32 so the browser islands and the CLI use the exact types the server serves.
+- **`pack-cli`** — the `pack` CLI. Logs in via the device-code flow, talks to the server over `/rpc` with an API key.
+- **`pack-wasm`** — Rust/WASM islands (the tag picker, etc.) mounted into server-rendered pages. Built via `make wasm`; excluded from the default cargo build. See [FRONTEND.md](../development/FRONTEND.md).
 - **`pack-crdt`** — a small CRDT implementation for collaborative editing in the Milkdown editor pane. Standalone.
 
 ## Services
@@ -38,17 +41,19 @@ The trait exists so tests can spin a subset of services and so future long-runni
 
 The shared handle passed to every handler and service:
 
-- `database: Database` — the sqlx pool.
-- `fs: PgFs` — the filesystem wrapper.
+- `database: Database` — the sqlx pool (pg-fs operations hang off `FsNode`).
 - `tasks: TaskProducer` — enqueue side of the Apalis client.
 - `events: EventBus` — broadcast channel for SSE.
-- `config: Config` — parsed env.
+- `sync: DocSyncManager` — CRDT rooms + persist loop.
+- `ai: Ai` — embedder handle.
+- `procedures: ProcedureRegistry` / `mcp: McpServer` — the `/rpc` and `/mcp` surfaces.
+- `refs` / `ref_search` — ref resolution registries.
 
 `AppState` is cheap to clone — everything inside is `Arc`-shaped.
 
 ## Tasks
 
-Apalis 1.0-rc.7, Postgres-backed. Background jobs under `crates/app/src/tasks/`, domain-scoped: `tasks/chunk_embed/`, `tasks/thread_title/`, etc.
+Apalis 1.0-rc.7, Postgres-backed. Background jobs under `crates/app/src/tasks/`, domain-scoped: `tasks/chunk_embed/`, `tasks/chunk_cleanup/`, etc. (The chat tasks — `chat_completion`, `thread_title` — still exist in the tree but are unregistered since the chat UI was sunset.)
 
 Pattern per task:
 
@@ -62,18 +67,18 @@ The worker deduplicates by job key where appropriate (e.g. `ChunkAndEmbedTask` c
 
 `EventBus` is a tokio broadcast channel carrying `Event` enum values. Each event has a scope (`User(Uuid)` or `Broadcast`) and a payload.
 
-- **Producers** — tasks and handlers emit events when interesting state changes (a chunk embed finished, a thread got a title).
+- **Producers** — tasks and handlers emit events when interesting state changes (e.g. a chunk embed finished).
 - **Consumers** — the SSE endpoint filters by scope and streams to the right user's open tabs. Nothing else consumes events today, but a future log or audit sink would just subscribe.
 
 Events are ephemeral. They're not a replacement for persisted state — they're *notifications that persisted state changed*.
 
 ## HTTP shape
 
-- **HTML routes** — server-rendered Askama templates. HTMX on the client for interactivity; no SPA, no JSON API.
+- **HTML routes** — server-rendered Askama templates. HTMX on the client for interactivity, plus Rust/WASM islands for the richer widgets (tag picker); no SPA. See [FRONTEND.md](../development/FRONTEND.md).
 - **Handler organization** — `src/http/html/<domain>/{views,actions}/<name>.rs`, one file per handler, each exports `pub async fn handler(...)`.
 - **SSE** — `/_events`, scoped by session.
-- **MCP** — `/mcp`, JSON-RPC.
-- **Auth** — Google OAuth. Session JWTs signed with `SERVICE_SECRET`. `RequireUser` extractor for authenticated handlers.
+- **MCP** — `/mcp`, JSON-RPC. **RPC** — `/rpc`, the same procedure registry for the CLI and the WASM islands.
+- **Auth** — Google OAuth. Session JWTs signed with `SERVICE_SECRET`. `RequireUser` extractor for authenticated handlers; `Caller` (user + optional API key) on the `/mcp` and `/rpc` transports.
 
 ## Editor
 

@@ -22,13 +22,6 @@ case "$BRANCH" in
     *)           DB_NAME="${PROJECT_NAME}_${BRANCH_SLUG}" ;;
 esac
 
-# Port offset — deterministic from branch name, 0 on main, so concurrent
-# worktrees get non-colliding ports.
-case "$BRANCH" in
-    main|master) PORT_OFFSET=0 ;;
-    *)           PORT_OFFSET=$(( $(echo -n "$BRANCH" | cksum | awk '{print $1}') % 100 + 1 )) ;;
-esac
-
 # Local Postgres port. Fixed (5432/5433 are commonly taken by other local
 # stacks, so 5434). One shared container per project; branches are isolated by
 # database name (DB_NAME above), not by port — matching the single-container
@@ -37,13 +30,6 @@ POSTGRES_PORT=5434
 
 # Container runtime — configured in confit.toml [runtime].
 CONTAINER_RUNTIME="$(confit resolve runtime.container 2>/dev/null || echo docker)"
-
-check_runtime() {
-    if ! $CONTAINER_RUNTIME ps &>/dev/null; then
-        confit log --err "$CONTAINER_RUNTIME is not running. Please start it first."
-        exit 1
-    fi
-}
 
 # Colors / print helpers (formerly bin/utils)
 RED='\033[0;31m'

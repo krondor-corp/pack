@@ -9,7 +9,7 @@ use serde::Deserialize;
 use uuid::Uuid;
 
 use crate::http::auth::RequireUser;
-use crate::http::html::wrap_bare;
+use crate::http::html::{is_htmx_headers, wrap_bare};
 use crate::state::AppState;
 
 pub fn router() -> Router<AppState> {
@@ -30,10 +30,6 @@ struct ApiKeysPageTemplate {
 struct NewTokenView {
     name: String,
     raw: String,
-}
-
-fn is_htmx(headers: &HeaderMap) -> bool {
-    headers.contains_key("HX-Request")
 }
 
 async fn list_page(
@@ -155,7 +151,7 @@ async fn render_page(
         error,
     };
     let html = tmpl.render().unwrap_or_default();
-    if is_htmx(headers) {
+    if is_htmx_headers(headers) {
         Html(html).into_response()
     } else {
         Html(wrap_bare("API Keys — Settings", html)).into_response()

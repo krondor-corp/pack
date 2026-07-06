@@ -6,7 +6,7 @@ Pack has no filesystem. Every document and folder lives in one table, `fs_node`,
 
 A "personal KB" has two jobs: store text reliably, and expose it to tools that need transactional reads and writes against it. A real filesystem is bad at this. It has no transactions. It has no relational queries against metadata. Tags, backlinks, versions, and search all become bolt-on indices with their own consistency problems.
 
-Putting the filesystem inside Postgres collapses that: writes, tag changes, version snapshots, and chunk updates are one transaction. Search and backlinks are SQL. Multiple processes (web, chat engine, MCP server, background workers) share one source of truth.
+Putting the filesystem inside Postgres collapses that: writes, tag changes, version snapshots, and chunk updates are one transaction. Search and backlinks are SQL. Multiple surfaces (web, MCP server, background workers) share one source of truth.
 
 ## The shape
 
@@ -19,7 +19,6 @@ fs_node (
   path       text not null,       -- "/notes/hello.md"
   type       text,                -- 'document' | 'folder'
   content    text,                -- null for folders
-  tags       text[],               -- normalized lowercase slugs
   created_at timestamptz,
   updated_at timestamptz,
   unique (user_id, path)
@@ -32,7 +31,7 @@ Folders are rows with `type = 'folder'` and `content = null`. They exist so the 
 
 ## The API
 
-`PgFs` (`crates/core/src/fs/`) wraps `Database` and exposes POSIX-like operations:
+`FsNode` (`crates/core/src/database/models/fs_node.rs`) exposes POSIX-like operations against `Database`:
 
 | Method | What it does |
 |---|---|
@@ -47,17 +46,11 @@ Folders are rows with `type = 'folder'` and `content = null`. They exist so the 
 
 Each method returns a typed `FsError`: `NotFound`, `AlreadyExists`, `NotADocument`, `NotAFolder`, `NotEmpty`, `InvalidPath`, plus a pass-through for tag validation and sqlx errors.
 
-## Why `fs_node` has a `tags` column
+## Where tags live
 
-Tags could live in a join table. They don't, because:
+Not on `fs_node`. Tags used to be a `text[]` column; they're now junction-normalized: `tag_definition` holds the per-user tag registry (name, color, description) and `fs_node_tag` links nodes to definitions.
 
-- Every document read needs its tags — a join per read is hot-path overhead.
-- Postgres array ops (`@>`, `&&`, GIN index) are fast and query-natural.
-- Writes are atomic with the document.
-
-Tag metadata (name, color, description) lives in a separate `tag_definition` table that's also scoped per user. See [tags and refs](tags-and-refs.md).
-
-See [tags-and-refs.md](tags-and-refs.md) for how the tag API layers on top.
+See [tags-and-refs.md](tags-and-refs.md) for the model and how the tag API layers on top.
 
 ## What's not in pg-fs
 

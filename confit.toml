@@ -63,9 +63,9 @@ image = "pgvector/pgvector:pg17"
 port = "$(source bin/config && echo $POSTGRES_PORT)"
 url = "$(bin/postgres endpoint)"
 
-# Branch-aware values (db name, port offset) for multi-worktree dev.
+# Branch-aware values (db name) for multi-worktree dev. Branches share one
+# Postgres container and isolate by database name, not by port.
 [worktree]
 branch = "$(source bin/config && echo $BRANCH)"
 branch_slug = "$(source bin/config && echo $BRANCH_SLUG)"
-port_offset = "$(source bin/config && echo $PORT_OFFSET)"
 db_name = "$(source bin/config && echo $DB_NAME)"

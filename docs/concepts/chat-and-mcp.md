@@ -1,51 +1,59 @@
-# Chat and MCP
+# Agents, MCP, and the sunset chat
 
-Pack exposes its knowledge base through two surfaces: an in-app chat, and an MCP server. Both share the same retriever and the same tool definitions — the chat uses them internally; MCP exposes them to external clients (Claude Desktop, Cursor, other agents).
+Pack's knowledge base is agent-facing by design: one registry of typed
+**procedures** is exposed over two JSON-RPC transports, and everything that
+talks to Pack programmatically — MCP agents, the `pack` CLI, the browser's
+WASM islands — speaks that same surface.
 
-## Chat
+## The procedure registry
 
-`/chat` is a full-page list of threads. A thread is a message history plus the tool calls its assistant turns made. Streaming responses, tool-call visibility inline, and history persists across restarts.
+A procedure is a transport-neutral `params -> result` operation
+(`crates/app/src/http/procedures/`). Transports wrap it:
 
-### The engine
+- **`POST /rpc`** — every procedure, raw JSON-RPC result. Consumed by the WASM
+  islands (session cookie) and the CLI (API key).
+- **`POST /mcp`** — an opt-in catalogue of procedures wrapped as MCP tools
+  (`initialize` / `tools/list` / `tools/call`, envelope with
+  `content`/`structuredContent`/`isError`). Consumed by Claude Desktop,
+  Cursor, and other agents.
 
-- **Provider** — Anthropic via the official SDK, with a streaming event loop. OpenAI-compatible providers are pluggable at the adapter layer.
-- **Tools** — the same ones the MCP server exposes (see below). The engine registers them on start; the model decides which to call.
-- **Context** — retriever results from `search_documents` are injected as a system note on the turn that called the tool. No auto-context; no "pack everything you've ever written into the prompt" — that would be expensive and imprecise.
-- **State** — threads are rows; messages are rows; tool calls are rows. Nothing in memory that isn't also in Postgres.
+See [mcp-tools.md](../reference/mcp-tools.md) for the full catalogue. Wire
+shapes live in the `pack-api` crate, shared by server, CLI, and browser — one
+contract, three clients.
 
-### The stream
+## Agents as first-class writers
 
-Responses stream token-by-token via SSE (`/_events` channel, scoped per user). The chat UI reads the stream and appends. Tool calls appear as expandable blocks inline with the assistant text — you see what the model did to get its answer.
+Agents don't just read. `fs_write` / `fs_edit` / `set_tags` let an agent
+capture a conversation as a note, tag it, and cross-reference existing docs.
+Two mechanisms keep agent writes well-behaved:
 
-## MCP server
-
-Same codebase, different binding. `/mcp` speaks the [Model Context Protocol](https://modelcontextprotocol.io) JSON-RPC shape. External clients register Pack as a tool source and get read/write access to the KB without ever touching HTML.
-
-### Current tools
-
-| Tool | What it does |
-|---|---|
-| `search_documents` | Semantic search with optional tag filter. Returns chunks + their source paths. |
-| `get_document` | Read a document by path or id. |
-| `list_documents` | Flat list of documents, filterable by path prefix and tags. |
-| `list_tags` | The distinct tag set. |
-
-### Coming (T-039 / T-040)
-
-| Tool | What it does |
-|---|---|
-| `fs_write` | Create or overwrite a document; optional `tags`. Same code path as editor save — enqueues chunk+embed. |
-| `fs_rm` | Archive (default) or hard-delete. |
-| `set_tags` | Replace the tag set on a document without rewriting content. |
-| `fs_edit` | Targeted string replacement inside a document (no full rewrite). |
-
-Once these ship, an agent can author documents from a chat transcript — capture a conversation as a note, tag it, cross-reference existing docs — without ever opening the web UI.
-
-## Why the same tools on both surfaces
-
-Because the chat *is* an MCP client. The engine doesn't have a private API into pg-fs; it calls the same JSON-RPC surface an external agent would. That forces the tool surface to be good enough for humans-via-agents and good enough for agents-directly, and surfaces latency or ergonomic gaps early.
+- **Tag write-stamp** — an API key attached to a profile stamps every write
+  with the profile's tags, so an agent's memories are always labeled with
+  their project. See [tags-and-refs](tags-and-refs.md).
+- **Registry-only tags** — writes may only use registered tags; there's no
+  auto-create, so an agent can't fragment the tag space with typos.
 
 ## Authentication
 
-- **Chat** — session cookie, same as the rest of the UI.
-- **MCP** — same cookie, or a scoped API token. Single-tenant, admin-only today; multi-user auth is a future task.
+- **Browser / islands** — session cookie.
+- **Agents / CLI** — `Authorization: Bearer <api key>`; keys are minted at
+  `/settings/api-keys` or via the device-code flow (`pack login`).
+- API surfaces (`/rpc`, `/mcp`) fail with `401` + `WWW-Authenticate`, never a
+  login redirect.
+
+## The chat (sunset)
+
+Pack previously shipped an in-app chat (threads, streaming responses, inline
+tool calls). The **UI has been removed** and its background workers
+(`chat_completion`, `thread_title`) are unregistered — nothing can enqueue
+them. The backend survives in the codebase for a future surface:
+
+- engine + thread manager: `crates/app/src/chat/`
+- models + tables: `chat_thread` / `chat_message` / `chat_completion`
+- worker code: `crates/app/src/tasks/chat_completion/`, `tasks/thread_title/`
+
+The design principle it proved still holds and now lives in the MCP/RPC
+surface: the assistant had no private API — it called the same tools an
+external agent would, which forced the tool surface to be good enough for
+both. Re-enabling chat means re-adding routes/UI and uncommenting the worker
+registrations in `tasks/mod.rs`.

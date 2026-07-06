@@ -113,23 +113,25 @@ impl FromRequestParts<crate::state::AppState> for RequireAdmin {
     }
 }
 
-/// True when the request targets the `/mcp` router. We read `OriginalUri`
-/// because axum's `nest("/mcp", ...)` strips the prefix from `parts.uri`
-/// before the extractor runs, so `parts.uri.path()` is `/` inside the
-/// handler — always falling through to the browser branch.
-fn is_mcp_request(parts: &Parts) -> bool {
-    parts
+/// True when the request targets a programmatic API surface (`/mcp` or
+/// `/rpc`) whose callers — agents, the CLI, the WASM islands' fetch — need
+/// status codes, not browser redirects. We read `OriginalUri` because axum's
+/// `nest(...)` strips the prefix from `parts.uri` before the extractor runs,
+/// so `parts.uri.path()` is `/` inside the handler — always falling through
+/// to the browser branch.
+fn is_api_request(parts: &Parts) -> bool {
+    let path = parts
         .extensions
         .get::<OriginalUri>()
         .map(|u| u.0.path())
-        .unwrap_or_else(|| parts.uri.path())
-        .starts_with("/mcp")
+        .unwrap_or_else(|| parts.uri.path());
+    path.starts_with("/mcp") || path.starts_with("/rpc")
 }
 
-/// API clients hitting `/mcp` get a 401 + WWW-Authenticate. Browser flows on
-/// every other route get the redirect (preserving session-based UX).
+/// API clients hitting `/mcp` or `/rpc` get a 401 + WWW-Authenticate. Browser
+/// flows on every other route get the redirect (preserving session-based UX).
 fn unauthorized_response(parts: &Parts) -> axum::response::Response {
-    if is_mcp_request(parts) {
+    if is_api_request(parts) {
         (
             StatusCode::UNAUTHORIZED,
             [("WWW-Authenticate", r#"Bearer realm="pack""#)],
@@ -140,11 +142,11 @@ fn unauthorized_response(parts: &Parts) -> axum::response::Response {
     }
 }
 
-/// Signed-in but not yet approved. `/mcp` sees a 403 with a JSON error body
-/// so agents can surface it; everything else redirects to the public
+/// Signed-in but not yet approved. API surfaces see a 403 with a JSON error
+/// body so agents can surface it; everything else redirects to the public
 /// `/pending-approval` page.
 fn pending_approval_response(parts: &Parts) -> axum::response::Response {
-    if is_mcp_request(parts) {
+    if is_api_request(parts) {
         (
             StatusCode::FORBIDDEN,
             [("content-type", "application/json")],

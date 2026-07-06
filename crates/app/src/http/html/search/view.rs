@@ -49,12 +49,7 @@ pub async fn handler(
     let query = params.q.trim().to_string();
     let has_query = !query.is_empty();
 
-    let selected_tags: Vec<String> = params
-        .tags
-        .split(',')
-        .map(|s| s.trim().to_string())
-        .filter(|s| !s.is_empty())
-        .collect();
+    let selected_tags: Vec<String> = pack_api::tags::parse_csv(&params.tags);
 
     let tag_param = selected_tags.join(",");
 
@@ -65,9 +60,11 @@ pub async fn handler(
                     raw
                 } else {
                     let slugs: Vec<&str> = selected_tags.iter().map(|s| s.as_str()).collect();
-                    match FsNode::find_by_tags(&state.database, &slugs, user.id()).await {
-                        Ok(nodes) => {
-                            let ids: HashSet<Uuid> = nodes.iter().map(|n| n.id()).collect();
+                    // Membership only — don't haul full rows (content included)
+                    // out of the DB to build an id set.
+                    match FsNode::ids_by_tags(&state.database, &slugs, user.id()).await {
+                        Ok(ids) => {
+                            let ids: HashSet<Uuid> = ids.into_iter().collect();
                             raw.into_iter()
                                 .filter(|h| ids.contains(&h.fs_node_id))
                                 .collect()

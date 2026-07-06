@@ -73,6 +73,9 @@ impl AppState {
                 "fs_rm",
                 "search_documents",
                 "list_tags",
+                // get_tags pairs with replace-semantics set_tags: agents must
+                // read a node's current tags before replacing them.
+                "get_tags",
                 "set_tags",
             ],
         );

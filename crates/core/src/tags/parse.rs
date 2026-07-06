@@ -8,13 +8,18 @@ pub enum ParseError {
     Whitespace(String),
     #[error("tag exceeds 64 characters: {0:?}")]
     TooLong(String),
+    #[error("namespaced tag needs both sides, like 'project:pack': {0:?}")]
+    BadNamespace(String),
 }
 
 const MAX_LEN: usize = 64;
 
 /// Parse a raw string into a syntactically-valid [`Tag`].
 ///
-/// Rules: non-empty, no whitespace, at most 64 characters.
+/// Rules: non-empty, no whitespace, at most 64 characters, and if the name is
+/// namespaced (`namespace:value`) both sides of the first `:` must be
+/// non-empty — namespaces are derived from this prefix, so `:pack` or
+/// `project:` would corrupt namespace grouping/rename.
 /// Registry membership is checked separately via [`super::validate`].
 pub fn parse(raw: &str) -> Result<Tag, ParseError> {
     if raw.is_empty() {
@@ -25,6 +30,11 @@ pub fn parse(raw: &str) -> Result<Tag, ParseError> {
     }
     if raw.len() > MAX_LEN {
         return Err(ParseError::TooLong(raw.to_string()));
+    }
+    if let Some((namespace, value)) = raw.split_once(':') {
+        if namespace.is_empty() || value.is_empty() {
+            return Err(ParseError::BadNamespace(raw.to_string()));
+        }
     }
     Ok(Tag(raw.to_string()))
 }
@@ -65,6 +75,19 @@ mod tests {
     fn rejects_too_long() {
         let long = "x".repeat(MAX_LEN + 1);
         assert!(matches!(parse(&long), Err(ParseError::TooLong(_))));
+    }
+
+    #[test]
+    fn namespaced_needs_both_sides() {
+        assert_eq!(parse("project:pack").unwrap().as_str(), "project:pack");
+        // Only the FIRST colon splits namespace from value.
+        assert_eq!(parse("a:b:c").unwrap().as_str(), "a:b:c");
+        assert!(matches!(parse(":pack"), Err(ParseError::BadNamespace(_))));
+        assert!(matches!(
+            parse("project:"),
+            Err(ParseError::BadNamespace(_))
+        ));
+        assert!(matches!(parse(":"), Err(ParseError::BadNamespace(_))));
     }
 
     #[test]

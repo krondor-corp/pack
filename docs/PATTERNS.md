@@ -118,6 +118,6 @@ cur.execute(
 
 A UUID-shaped id breaks two paths silently:
 - The `apalis::job::insert` NOTIFY deserializer parses the payload id as ULID — a UUID fails and the listener drops the wake-up without a log line.
-- The poll-fetcher's `PgTaskRow` hits the malformed row on the next scan and crashes the worker; `apalis.workers.last_seen` stops updating and the server must be restarted (or cargo-watch triggered, e.g. `touch static/chat.js`) to revive it.
+- The poll-fetcher's `PgTaskRow` hits the malformed row on the next scan and crashes the worker; `apalis.workers.last_seen` stops updating and the server must be restarted (or cargo-watch triggered, e.g. `touch crates/app/static/tree.js`) to revive it.
 
 Since the producer path is the only blessed entry point, anything bypassing it (including ops scripts) is responsible for preserving the ULID invariant.

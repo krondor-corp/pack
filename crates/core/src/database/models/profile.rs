@@ -1,5 +1,8 @@
+use std::collections::HashMap;
+
 use chrono::{DateTime, Utc};
 use serde::Serialize;
+use sqlx::{FromRow, Row};
 use uuid::Uuid;
 
 use crate::database::models::TagDefinition;
@@ -61,16 +64,48 @@ impl Profile {
         self.tags.iter().any(|t| t.id() == tag_id)
     }
 
+    /// Active tags only — archived tags stay linked (so unarchive restores
+    /// them) but are excluded from hydration and write-stamping.
     async fn load_tags(db: &Database, profile_id: Uuid) -> Result<Vec<TagDefinition>, sqlx::Error> {
         sqlx::query_as::<_, TagDefinition>(
             "SELECT td.* FROM tag_definition td \
              JOIN profile_tag pt ON pt.tag_definition_id = td.id \
-             WHERE pt.profile_id = $1 \
+             WHERE pt.profile_id = $1 AND td.archived_at IS NULL \
              ORDER BY td.name",
         )
         .bind(profile_id)
         .fetch_all(&**db)
         .await
+    }
+
+    /// Active tags for many profiles in ONE query, grouped by profile id —
+    /// list endpoints must not issue a round trip per row.
+    pub(crate) async fn tags_by_profile(
+        db: &Database,
+        profile_ids: &[Uuid],
+    ) -> Result<HashMap<Uuid, Vec<TagDefinition>>, sqlx::Error> {
+        let mut grouped: HashMap<Uuid, Vec<TagDefinition>> = HashMap::new();
+        if profile_ids.is_empty() {
+            return Ok(grouped);
+        }
+        let rows = sqlx::query(
+            "SELECT pt.profile_id AS grouping_profile_id, td.* \
+             FROM tag_definition td \
+             JOIN profile_tag pt ON pt.tag_definition_id = td.id \
+             WHERE pt.profile_id = ANY($1) AND td.archived_at IS NULL \
+             ORDER BY td.name",
+        )
+        .bind(profile_ids)
+        .fetch_all(&**db)
+        .await?;
+        for row in rows {
+            let profile_id: Uuid = row.try_get("grouping_profile_id")?;
+            grouped
+                .entry(profile_id)
+                .or_default()
+                .push(TagDefinition::from_row(&row)?);
+        }
+        Ok(grouped)
     }
 
     /// Create a profile under `user_id`.
@@ -101,8 +136,10 @@ impl Profile {
         .bind(user_id)
         .fetch_all(&**db)
         .await?;
+        let ids: Vec<Uuid> = profiles.iter().map(|p| p.id).collect();
+        let mut grouped = Self::tags_by_profile(db, &ids).await?;
         for p in &mut profiles {
-            p.tags = Self::load_tags(db, p.id).await?;
+            p.tags = grouped.remove(&p.id).unwrap_or_default();
         }
         Ok(profiles)
     }

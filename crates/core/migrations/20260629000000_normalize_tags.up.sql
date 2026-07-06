@@ -41,6 +41,9 @@ ALTER TABLE fs_node DROP COLUMN tags;
 -- folder, so tagging a folder is inherited by all descendants. Search and
 -- find-by-tags key off `effective_tags`; the editor keys off `tags`. Both are
 -- derived live, so folder retag/move reflect instantly.
+-- Archived tags are invisible: they stay linked in the junction (unarchive
+-- restores them) but are excluded here so reads never round-trip a name that
+-- `tags::validate` (active-only) would reject on the next write.
 CREATE VIEW fs_node_with_tags AS
 SELECT
     fn.*,
@@ -49,6 +52,7 @@ SELECT
         FROM fs_node_tag jt
         JOIN tag_definition td ON td.id = jt.tag_definition_id
         WHERE jt.fs_node_id = fn.id
+          AND td.archived_at IS NULL
         ORDER BY td.name
     ) AS tags,
     ARRAY(
@@ -57,6 +61,7 @@ SELECT
         JOIN fs_node_tag jt ON jt.fs_node_id = anc.id
         JOIN tag_definition td ON td.id = jt.tag_definition_id
         WHERE anc.user_id = fn.user_id
+          AND td.archived_at IS NULL
           AND (
               anc.id = fn.id
               OR (anc.type = 'folder' AND left(fn.path, length(anc.path) + 1) = anc.path || '/')

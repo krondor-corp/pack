@@ -1,31 +1,5 @@
 <div class="editor-layout" data-path="{{ path }}" data-editing="false">
-    <aside class="tree-pane">
-        <div class="tree-pane__header">
-            <span class="tree-pane__title">Files</span>
-        </div>
-        <nav class="tree-pane__list" data-drop-root="/">
-            {% for entry in tree %}
-            {% if entry.is_folder %}
-            <div class="tree-item tree-item--folder"
-                 data-path="{{ entry.path }}" data-kind="folder"
-                 hx-get="/files{{ entry.path }}" hx-target="#main-content" hx-push-url="true"
-                 style="padding-left: {{ 8 + entry.depth * 14 }}px;">
-                <uk-icon icon="folder" ratio="0.6" class="tree-item__icon"></uk-icon>
-                <span class="tree-item__name">{{ entry.name }}</span>
-            </div>
-            {% else %}
-            <a href="/files{{ entry.path }}" hx-get="/files{{ entry.path }}"
-               hx-target="#main-content" hx-push-url="true"
-               class="tree-item tree-item--file"
-               data-path="{{ entry.path }}" data-kind="file"
-               style="padding-left: {{ 8 + entry.depth * 14 }}px;">
-                <uk-icon icon="file-text" ratio="0.6" class="tree-item__icon"></uk-icon>
-                <span class="tree-item__name">{{ entry.name }}</span>
-            </a>
-            {% endif %}
-            {% endfor %}
-        </nav>
-    </aside>
+    {% include "partials/tree_pane.html" %}
 
     <div class="editor-main">
         <div class="editor-body">
@@ -45,3 +19,11 @@
         </div>
     </div>
 </div>
+
+<script>
+    (async () => {
+        // Same tree behaviors as the document editor (drag-move, new file/folder).
+        const { initTree } = await import("/static/tree.js");
+        initTree();
+    })();
+</script>

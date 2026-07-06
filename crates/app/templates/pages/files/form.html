@@ -5,54 +5,7 @@
      data-editing="{% match file_path %}{% when Some with (_p) %}true{% when None %}false{% endmatch %}"
      data-node-id="{{ node_id }}">
 
-    <aside id="tree-pane" class="tree-pane">
-        <div class="tree-pane__header">
-            <span class="tree-pane__title">Files</span>
-            <button id="new-file-btn" type="button" class="tree-pane__action" data-action="new-file" aria-label="New file" title="New file">
-                <uk-icon icon="file-plus" ratio="0.7"></uk-icon>
-            </button>
-            <button id="new-folder-btn" class="tree-pane__action" aria-label="New folder" title="New folder">
-                <uk-icon icon="folder-plus" ratio="0.7"></uk-icon>
-            </button>
-        </div>
-        <div class="tree-filter">
-            <!-- WASM island: same tag picker as search + the tag editor -->
-            <div data-island="tag-filter" data-base="/files" data-selected="{{ filter_tags }}"></div>
-        </div>
-        {% if !filter_tags.is_empty() && tree.is_empty() %}
-        <p class="tree-filter__empty">No files match this filter.</p>
-        {% endif %}
-        <nav id="tree-list" class="tree-pane__list" data-drop-root="/">
-            {% for entry in tree %}
-            {% if entry.is_folder %}
-            <div class="tree-item tree-item--folder"
-                 draggable="true"
-                 data-path="{{ entry.path }}"
-                 data-kind="folder"
-                 hx-get="/files{{ entry.path }}"
-                 hx-target="#main-content"
-                 hx-push-url="true"
-                 style="padding-left: {{ 8 + entry.depth * 14 }}px;">
-                <uk-icon icon="folder" ratio="0.6" class="tree-item__icon"></uk-icon>
-                <span class="tree-item__name">{{ entry.name }}</span>
-            </div>
-            {% else %}
-            <a href="/files{{ entry.path }}"
-               hx-get="/files{{ entry.path }}"
-               hx-target="#main-content"
-               hx-push-url="true"
-               draggable="true"
-               data-path="{{ entry.path }}"
-               data-kind="file"
-               class="tree-item tree-item--file{% match file_path %}{% when Some with (p) %}{% if p.as_str() == entry.path.as_str() %} tree-item--active{% endif %}{% when None %}{% endmatch %}"
-               style="padding-left: {{ 8 + entry.depth * 14 }}px;">
-                <uk-icon icon="file-text" ratio="0.6" class="tree-item__icon"></uk-icon>
-                <span class="tree-item__name">{{ entry.name }}</span>
-            </a>
-            {% endif %}
-            {% endfor %}
-        </nav>
-    </aside>
+    {% include "partials/tree_pane.html" %}
 
     <div class="editor-main">
         <div class="editor-body">
@@ -264,41 +217,7 @@
         </div>
     </div>
 
-<dialog id="new-folder-dialog" class="dialog">
-    <form method="dialog" class="dialog__form">
-        <h2 class="dialog__title">New folder</h2>
-        <label class="dialog__label" for="new-folder-input">Path</label>
-        <input id="new-folder-input"
-               class="dialog__input"
-               type="text"
-               placeholder="/notes or /notes/2026"
-               autocomplete="off" />
-        <p id="new-folder-error" class="dialog__error" hidden></p>
-        <div class="dialog__actions">
-            <button type="button" id="new-folder-cancel" class="dialog__btn">Cancel</button>
-            <button type="button" id="new-folder-submit" class="dialog__btn dialog__btn--primary">Create</button>
-        </div>
-    </form>
-</dialog>
-
-<dialog id="new-file-dialog" class="dialog">
-    <form method="dialog" class="dialog__form">
-        <h2 class="dialog__title">New file</h2>
-        <label class="dialog__label" for="new-file-name">Name</label>
-        <input id="new-file-name"
-               class="dialog__input"
-               type="text"
-               placeholder="hello.md"
-               autocomplete="off" />
-        <label class="dialog__label" for="new-file-folder">Folder</label>
-        <select id="new-file-folder" class="dialog__input"></select>
-        <p id="new-file-error" class="dialog__error" hidden></p>
-        <div class="dialog__actions">
-            <button type="button" id="new-file-cancel" class="dialog__btn">Cancel</button>
-            <button type="button" id="new-file-submit" class="dialog__btn dialog__btn--primary">Create</button>
-        </div>
-    </form>
-</dialog>
+<!-- new-file / new-folder dialogs live in partials/tree_pane.html -->
 
 <script>
     (async function() {

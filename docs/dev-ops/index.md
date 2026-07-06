@@ -54,3 +54,7 @@ You could succeed at deploying this stack without [Terraform](https://terraform.
 - and Point kamal at your server, specifying your image
 
 I just ended up doing this so many times I decided to orchestrate it all! Terraform is great for this, and Hashicorp also provides suite of other
+
+**Confit**
+
+Tying all of the above together is confit: one `confit.toml` at the repo root holds every project setting and secret reference. Providers resolve `op://` URIs against 1Password and `tf://` URIs against terraform outputs, `secret://` masks values in output, and `{ref}` interpolation lets values build on each other. Every script in `bin/` (kamal, iac, tfc, ssh, postgres, bootstrap) reads its config through it — there are no scattered `.env` files to keep in sync, and `confit validate` tells you if anything doesn't resolve.
