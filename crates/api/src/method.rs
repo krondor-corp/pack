@@ -11,4 +11,6 @@ pub const FS_EDIT: &str = "fs_edit";
 pub const FS_RM: &str = "fs_rm";
 pub const SEARCH_DOCUMENTS: &str = "search_documents";
 pub const LIST_TAGS: &str = "list_tags";
+pub const GET_TAGS: &str = "get_tags";
+pub const CREATE_TAG: &str = "create_tag";
 pub const SET_TAGS: &str = "set_tags";

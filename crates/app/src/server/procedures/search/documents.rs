@@ -20,9 +20,9 @@ const TAG_FILTER_OVERFETCH: u32 = 200;
 pub struct SearchDocuments;
 
 impl SearchDocuments {
-    /// The wire name — referenced by the MCP catalogue and by other
-    /// procedures' descriptions, so it lives in one place.
-    pub const NAME: &'static str = "search_documents";
+    /// The wire name — sourced from `pack_api::method` so the server,
+    /// CLI, and browser islands share one definition.
+    pub const NAME: &'static str = pack_api::method::SEARCH_DOCUMENTS;
 }
 
 #[async_trait]

@@ -14,9 +14,9 @@ use crate::server::procedures::{schema_of, Ctx, Procedure, ProcedureError};
 pub struct GetTags;
 
 impl GetTags {
-    /// The wire name — referenced by the MCP catalogue and by other
-    /// procedures' descriptions, so it lives in one place.
-    pub const NAME: &'static str = "get_tags";
+    /// The wire name — sourced from `pack_api::method` so the server,
+    /// CLI, and browser islands share one definition.
+    pub const NAME: &'static str = pack_api::method::GET_TAGS;
 }
 
 #[async_trait]

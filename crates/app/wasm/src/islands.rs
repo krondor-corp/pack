@@ -77,7 +77,7 @@ async fn load_available() -> Vec<TagInfo> {
     if let Some(cached) = TAG_CACHE.with(|c| c.borrow().clone()) {
         return cached;
     }
-    let fresh: Vec<TagInfo> = match rpc("list_tags", json!({})).await {
+    let fresh: Vec<TagInfo> = match rpc(pack_api::method::LIST_TAGS, json!({})).await {
         Ok(res) => serde_json::from_value::<ListTagsOutput>(res)
             .map(|o| o.tags.into_iter().map(|t| (t.name, t.color)).collect())
             .unwrap_or_default(),
@@ -294,7 +294,7 @@ fn tag_editor(props: &TagEditorProps) -> Html {
         let path = props.path.clone();
         use_effect_with(props.path.clone(), move |_| {
             spawn_local(async move {
-                match rpc("get_tags", json!({ "path": path })).await {
+                match rpc(pack_api::method::GET_TAGS, json!({ "path": path })).await {
                     Ok(res) => match serde_json::from_value::<GetTagsOutput>(res) {
                         Ok(out) => {
                             let inh: Vec<String> = out
@@ -327,7 +327,12 @@ fn tag_editor(props: &TagEditorProps) -> Html {
             own.set(next.clone());
             let (own, error, path) = (own.clone(), error.clone(), path.clone());
             spawn_local(async move {
-                match rpc("set_tags", json!({ "path": path, "tags": next })).await {
+                match rpc(
+                    pack_api::method::SET_TAGS,
+                    json!({ "path": path, "tags": next }),
+                )
+                .await
+                {
                     Ok(res) => match serde_json::from_value::<SetTagsOutput>(res) {
                         Ok(out) => own.set(out.tags),
                         Err(e) => error.set(Some(e.to_string())),
@@ -382,7 +387,12 @@ fn tag_editor(props: &TagEditorProps) -> Html {
                 on_add.clone(),
             );
             spawn_local(async move {
-                match rpc("create_tag", json!({ "name": name, "color": color })).await {
+                match rpc(
+                    pack_api::method::CREATE_TAG,
+                    json!({ "name": name, "color": color }),
+                )
+                .await
+                {
                     Ok(res) => {
                         let (nm, col) = serde_json::from_value::<CreateTagOutput>(res)
                             .map(|o| (o.name, o.color))

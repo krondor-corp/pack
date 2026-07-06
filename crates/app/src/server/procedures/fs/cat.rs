@@ -17,9 +17,9 @@ const MAX_CAT_BYTES: usize = 256 * 1024;
 pub struct FsCat;
 
 impl FsCat {
-    /// The wire name — referenced by the MCP catalogue and by other
-    /// procedures' descriptions, so it lives in one place.
-    pub const NAME: &'static str = "fs_cat";
+    /// The wire name — sourced from `pack_api::method` so the server,
+    /// CLI, and browser islands share one definition.
+    pub const NAME: &'static str = pack_api::method::FS_CAT;
 }
 
 #[async_trait]
