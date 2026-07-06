@@ -6,9 +6,8 @@ use serde_json::{json, Value};
 use crate::fs::{DocumentVersion, FsNode};
 use pack_api::fs::*;
 
+use crate::server::procedures::parse_path;
 use crate::server::procedures::{schema_of, Ctx, Procedure, ProcedureError};
-
-use crate::server::procedures::common::{fs_failed, parse_path};
 
 // ---------- fs_edit ----------
 
@@ -66,9 +65,7 @@ impl Procedure for FsEdit {
             ));
         }
 
-        let node = FsNode::cat(&state.database, &path, ctx.user.id())
-            .await
-            .map_err(fs_failed)?;
+        let node = FsNode::cat(&state.database, &path, ctx.user.id()).await?;
         let original = node.content().unwrap_or("");
 
         match original.matches(old_str).count() {
@@ -111,18 +108,14 @@ impl Procedure for FsEdit {
         } else {
             Some(new_content.as_str())
         };
-        FsNode::write(&state.database, &path, body, ctx.user.id())
-            .await
-            .map_err(fs_failed)?;
+        FsNode::write(&state.database, &path, body, ctx.user.id()).await?;
 
         state.tasks.enqueue_chunk_embed(node_id);
 
         // An edit is a write — it carries the API-key stamp like fs_write and
         // set_tags do, so a scoped agent's edits stay labeled.
         if ctx.has_stamp() {
-            let current = FsNode::tag_names(&state.database, node_id)
-                .await
-                .map_err(fs_failed)?;
+            let current = FsNode::tag_names(&state.database, node_id).await?;
             let names = ctx.stamp_tags(current);
             FsNode::set_tags(&state.database, node_id, &names, ctx.user.id())
                 .await

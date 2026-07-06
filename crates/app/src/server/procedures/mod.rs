@@ -13,7 +13,6 @@
 //! The blanket [`ErasedProcedure`] impl erases the types to `Value -> Value` so
 //! procedures can live behind `dyn` in a registry and be dispatched by name.
 
-mod common;
 pub mod fs;
 pub mod ping;
 pub mod search;
@@ -73,6 +72,33 @@ pub enum ProcedureError {
     Failed(String),
     #[error("internal: {0}")]
     Internal(String),
+}
+
+/// Render pg-fs errors as soft (`isError`/`-32000`) procedure failures —
+/// the transport adapter owns how domain errors read on the wire.
+impl From<crate::fs::FsError> for ProcedureError {
+    fn from(e: crate::fs::FsError) -> Self {
+        use crate::fs::FsError;
+        let msg = match e {
+            FsError::NotFound(m) => format!("not found: {m}"),
+            FsError::NotADocument(m) => format!("not a document: {m}"),
+            FsError::NotAFolder(m) => format!("not a folder: {m}"),
+            FsError::NotEmpty(m) => format!("not empty: {m}"),
+            FsError::AlreadyExists(m) => format!("already exists: {m}"),
+            FsError::InvalidPath(m) => format!("invalid path: {m}"),
+            other => format!("fs error: {other}"),
+        };
+        ProcedureError::Failed(msg)
+    }
+}
+
+/// Parse a `path` param, rendering failures as `InvalidParams` (`-32602`) —
+/// a malformed path is a caller mistake, not a domain failure.
+pub(in crate::server::procedures) fn parse_path(
+    raw: &str,
+) -> Result<crate::fs::FsPath, ProcedureError> {
+    crate::fs::FsPath::new(raw)
+        .map_err(|e| ProcedureError::InvalidParams(format!("invalid path: {e}")))
 }
 
 impl ProcedureError {

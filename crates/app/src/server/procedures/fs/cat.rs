@@ -6,9 +6,8 @@ use serde_json::{json, Value};
 use crate::fs::FsNode;
 use pack_api::fs::*;
 
+use crate::server::procedures::parse_path;
 use crate::server::procedures::{schema_of, Ctx, Procedure, ProcedureError};
-
-use crate::server::procedures::common::{fs_failed, parse_path};
 
 /// Cap on `fs_cat` content to keep responses bounded.
 const MAX_CAT_BYTES: usize = 256 * 1024;
@@ -46,9 +45,7 @@ impl Procedure for FsCat {
 
     async fn run(&self, ctx: &Ctx<'_>, input: FsCatInput) -> Result<FsCatOutput, ProcedureError> {
         let path = parse_path(&input.path)?;
-        let node = FsNode::cat(&ctx.state.database, &path, ctx.user.id())
-            .await
-            .map_err(fs_failed)?;
+        let node = FsNode::cat(&ctx.state.database, &path, ctx.user.id()).await?;
         let full = node.content().unwrap_or("");
         let truncated = full.len() > MAX_CAT_BYTES;
         let content = if truncated {

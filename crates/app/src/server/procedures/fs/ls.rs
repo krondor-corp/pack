@@ -6,9 +6,8 @@ use serde_json::{json, Value};
 use crate::fs::{FsNode, LsOptions};
 use pack_api::fs::*;
 
+use crate::server::procedures::parse_path;
 use crate::server::procedures::{schema_of, Ctx, Procedure, ProcedureError};
-
-use crate::server::procedures::common::{fs_failed, node_summary, parse_path};
 
 // ---------- fs_ls ----------
 
@@ -50,10 +49,8 @@ impl Procedure for FsLs {
             deep: false,
             ..Default::default()
         };
-        let children = FsNode::ls(&ctx.state.database, &path, &opts, ctx.user.id())
-            .await
-            .map_err(fs_failed)?;
-        let entries = children.iter().map(node_summary).collect();
+        let children = FsNode::ls(&ctx.state.database, &path, &opts, ctx.user.id()).await?;
+        let entries = children.iter().map(NodeSummary::from).collect();
         Ok(FsLsOutput {
             path: path.as_str().to_string(),
             entries,

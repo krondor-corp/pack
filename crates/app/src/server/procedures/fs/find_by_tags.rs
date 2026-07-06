@@ -8,8 +8,6 @@ use pack_api::fs::*;
 
 use crate::server::procedures::{schema_of, Ctx, Procedure, ProcedureError};
 
-use crate::server::procedures::common::{fs_failed, node_summary};
-
 // ---------- fs_find_by_tags ----------
 
 pub struct FsFindByTags;
@@ -54,10 +52,8 @@ impl Procedure for FsFindByTags {
             ));
         }
         let borrowed: Vec<&str> = input.tags.iter().map(String::as_str).collect();
-        let nodes = FsNode::find_by_tags(&ctx.state.database, &borrowed, ctx.user.id())
-            .await
-            .map_err(fs_failed)?;
-        let entries = nodes.iter().map(node_summary).collect();
+        let nodes = FsNode::find_by_tags(&ctx.state.database, &borrowed, ctx.user.id()).await?;
+        let entries = nodes.iter().map(NodeSummary::from).collect();
         Ok(FsFindByTagsOutput {
             tags: input.tags,
             entries,

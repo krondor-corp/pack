@@ -8,7 +8,7 @@ use pack_api::tags::{ListTagsInput, ListTagsOutput};
 
 use crate::server::procedures::{schema_of, Ctx, Procedure, ProcedureError};
 
-use crate::server::procedures::common::tag_summary;
+use pack_api::tags::TagSummary;
 
 // ---------- list_tags ----------
 
@@ -73,7 +73,7 @@ impl Procedure for ListTags {
                 Some(p) if !p.is_empty() => t.name().to_lowercase().starts_with(p),
                 _ => true,
             })
-            .map(tag_summary)
+            .map(TagSummary::from)
             .collect();
 
         Ok(ListTagsOutput { tags })

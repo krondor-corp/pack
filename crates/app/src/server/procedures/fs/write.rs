@@ -6,9 +6,8 @@ use serde_json::{json, Value};
 use crate::fs::{FsNode, ResolveState};
 use pack_api::fs::*;
 
+use crate::server::procedures::parse_path;
 use crate::server::procedures::{schema_of, Ctx, Procedure, ProcedureError};
-
-use crate::server::procedures::common::{fs_failed, parse_path};
 
 // ---------- fs_write ----------
 
@@ -76,7 +75,7 @@ impl Procedure for FsWrite {
                     )));
                 }
                 Ok(_) => {}
-                Err(e) => return Err(fs_failed(e)),
+                Err(e) => return Err(e.into()),
             }
         }
 
@@ -85,9 +84,7 @@ impl Procedure for FsWrite {
         } else {
             Some(input.content.as_str())
         };
-        let node = FsNode::write(&state.database, &path, body, ctx.user.id())
-            .await
-            .map_err(fs_failed)?;
+        let node = FsNode::write(&state.database, &path, body, ctx.user.id()).await?;
 
         // Queue indexing before touching tags — a tag failure must not strand
         // the file without chunks/embeddings.
@@ -100,15 +97,11 @@ impl Procedure for FsWrite {
         // no reason to re-read content we just wrote.
         let tags = if input.tags.is_none() && !ctx.has_stamp() {
             // No tag changes — report the document's real (surviving) tags.
-            FsNode::tag_names(&state.database, node.id())
-                .await
-                .map_err(fs_failed)?
+            FsNode::tag_names(&state.database, node.id()).await?
         } else {
             let base = match input.tags {
                 Some(v) => v,
-                None => FsNode::tag_names(&state.database, node.id())
-                    .await
-                    .map_err(fs_failed)?,
+                None => FsNode::tag_names(&state.database, node.id()).await?,
             };
             let names = ctx.stamp_tags(base);
             FsNode::set_tags(&state.database, node.id(), &names, ctx.user.id())

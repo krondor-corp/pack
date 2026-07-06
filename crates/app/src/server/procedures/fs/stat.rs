@@ -6,9 +6,8 @@ use serde_json::{json, Value};
 use crate::fs::FsNode;
 use pack_api::fs::*;
 
+use crate::server::procedures::parse_path;
 use crate::server::procedures::{schema_of, Ctx, Procedure, ProcedureError};
-
-use crate::server::procedures::common::{fs_failed, parse_path};
 
 // ---------- fs_stat ----------
 
@@ -42,9 +41,7 @@ impl Procedure for FsStat {
 
     async fn run(&self, ctx: &Ctx<'_>, input: FsStatInput) -> Result<FsStatOutput, ProcedureError> {
         let path = parse_path(&input.path)?;
-        let stat = FsNode::stat(&ctx.state.database, &path, ctx.user.id())
-            .await
-            .map_err(fs_failed)?;
+        let stat = FsNode::stat(&ctx.state.database, &path, ctx.user.id()).await?;
         Ok(FsStatOutput {
             path: stat.path.as_str().to_string(),
             kind: stat.node_type.as_str().to_string(),
