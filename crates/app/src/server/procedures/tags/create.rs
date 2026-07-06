@@ -6,7 +6,7 @@ use serde_json::{json, Value};
 use crate::fs::tags::TagDefinition;
 use pack_api::tags::{CreateTagInput, CreateTagOutput};
 
-use super::{schema_of, Ctx, Procedure, ProcedureError};
+use crate::server::procedures::{schema_of, Ctx, Procedure, ProcedureError};
 
 // ---------- create_tag ----------
 

@@ -11,7 +11,7 @@ use pack_api::search::{SearchHitOut, SearchInput, SearchOutput, TagMatch};
 
 use crate::fs::search::{search_documents, SearchError, SearchHit};
 
-use super::{schema_of, Ctx, Procedure, ProcedureError};
+use crate::server::procedures::{schema_of, Ctx, Procedure, ProcedureError};
 
 /// Internal ceiling when a tag filter is applied — we fetch this many raw
 /// hits from the embedder, then whittle down with the tag filter.

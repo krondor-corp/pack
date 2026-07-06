@@ -7,7 +7,7 @@ use crate::fs::FsPath;
 use crate::fs::{FsError, FsNode, ResolveState};
 use pack_api::tags::{SetTagsInput, SetTagsOutput};
 
-use super::{schema_of, Ctx, Procedure, ProcedureError};
+use crate::server::procedures::{schema_of, Ctx, Procedure, ProcedureError};
 
 // ---------- set_tags ----------
 

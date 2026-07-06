@@ -14,19 +14,10 @@
 //! procedures can live behind `dyn` in a registry and be dispatched by name.
 
 mod common;
-pub mod create_tag;
-pub mod fs_cat;
-pub mod fs_edit;
-pub mod fs_find_by_tags;
-pub mod fs_ls;
-pub mod fs_rm;
-pub mod fs_stat;
-pub mod fs_write;
-pub mod get_tags;
-pub mod list_tags;
+pub mod fs;
 pub mod ping;
-pub mod search_documents;
-pub mod set_tags;
+pub mod search;
+pub mod tags;
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -202,18 +193,18 @@ impl ProcedureRegistry {
 pub fn registry() -> ProcedureRegistry {
     ProcedureRegistry::builder()
         .with(ping::Ping)
-        .with(fs_ls::FsLs)
-        .with(fs_cat::FsCat)
-        .with(fs_stat::FsStat)
-        .with(fs_find_by_tags::FsFindByTags)
-        .with(fs_write::FsWrite)
-        .with(fs_edit::FsEdit)
-        .with(fs_rm::FsRm)
-        .with(search_documents::SearchDocuments)
-        .with(list_tags::ListTags)
-        .with(get_tags::GetTags)
-        .with(create_tag::CreateTag)
-        .with(set_tags::SetTags)
+        .with(fs::ls::FsLs)
+        .with(fs::cat::FsCat)
+        .with(fs::stat::FsStat)
+        .with(fs::find_by_tags::FsFindByTags)
+        .with(fs::write::FsWrite)
+        .with(fs::edit::FsEdit)
+        .with(fs::rm::FsRm)
+        .with(search::documents::SearchDocuments)
+        .with(tags::list::ListTags)
+        .with(tags::get::GetTags)
+        .with(tags::create::CreateTag)
+        .with(tags::set::SetTags)
         .build()
 }
 

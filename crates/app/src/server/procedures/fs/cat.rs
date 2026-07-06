@@ -6,9 +6,9 @@ use serde_json::{json, Value};
 use crate::fs::FsNode;
 use pack_api::fs::*;
 
-use super::{schema_of, Ctx, Procedure, ProcedureError};
+use crate::server::procedures::{schema_of, Ctx, Procedure, ProcedureError};
 
-use super::common::{fs_failed, parse_path};
+use crate::server::procedures::common::{fs_failed, parse_path};
 
 /// Cap on `fs_cat` content to keep responses bounded.
 const MAX_CAT_BYTES: usize = 256 * 1024;
