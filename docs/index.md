@@ -8,7 +8,7 @@ Pack stores Markdown documents in PostgreSQL, chunks and embeds them for retriev
 
 - **A document store.** Markdown files keyed by path, versioned, tagged, cross-linkable. Lives in Postgres (no filesystem) so every edit is a transaction.
 - **A retrieval layer.** Documents are chunked on save, embedded, and indexed. The retriever is what MCP clients and the search UI query against.
-- **An MCP server.** External agents (Claude Desktop, Cursor, other MCP clients) read, search, tag, and write documents via the same API the web UI uses. (The in-app chat UI has been sunset — agents come in through MCP now; see [agents and MCP](concepts/chat-and-mcp.md).)
+- **An MCP server.** External agents (Claude Desktop, Cursor, other MCP clients) read, search, tag, and write documents via the same API the web UI uses. (The in-app chat was removed — agents come in through MCP now; see [agents and MCP](concepts/chat-and-mcp.md).)
 
 ## Who Pack is for
 

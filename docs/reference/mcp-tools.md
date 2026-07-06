@@ -9,7 +9,7 @@ two JSON-RPC transports:
   MCP tool envelope (`content` + `structuredContent` + `isError`), for agents
   (Claude Desktop, Cursor, …) via `initialize` / `tools/list` / `tools/call`.
 
-Sources: procedures in `crates/app/src/http/procedures/`, the MCP catalogue in
+Sources: procedures in `crates/app/src/server/procedures/`, the MCP catalogue in
 `crates/app/src/state.rs`, wire shapes in `crates/api/` (`pack-api` — shared
 by the server, the CLI, and the browser islands).
 

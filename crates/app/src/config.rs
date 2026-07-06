@@ -9,8 +9,6 @@ pub struct Config {
     pub google_client_id: String,
     pub google_client_secret: String,
     pub service_secret: String,
-    pub anthropic_api_key: String,
-    pub anthropic_model: String,
     pub voyage_api_key: String,
     pub voyage_embedding_model: String,
 }
@@ -46,12 +44,6 @@ impl Config {
         let google_client_secret = std::env::var("GOOGLE_O_AUTH_CLIENT_SECRET")
             .map_err(|_| ConfigError::MissingEnv("GOOGLE_O_AUTH_CLIENT_SECRET".into()))?;
 
-        let anthropic_api_key = std::env::var("ANTHROPIC_API_KEY")
-            .map_err(|_| ConfigError::MissingEnv("ANTHROPIC_API_KEY".into()))?;
-
-        let anthropic_model =
-            std::env::var("ANTHROPIC_MODEL").unwrap_or_else(|_| "claude-sonnet-4-6".to_string());
-
         let voyage_api_key = std::env::var("VOYAGE_API_KEY")
             .map_err(|_| ConfigError::MissingEnv("VOYAGE_API_KEY".into()))?;
 
@@ -77,8 +69,6 @@ impl Config {
             google_client_id,
             google_client_secret,
             service_secret,
-            anthropic_api_key,
-            anthropic_model,
             voyage_api_key,
             voyage_embedding_model,
         })

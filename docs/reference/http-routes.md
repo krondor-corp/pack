@@ -1,6 +1,6 @@
 # HTTP routes
 
-A flat map of the router. Source: `crates/app/src/http/`.
+A flat map of the router. Source: `crates/app/src/server/`.
 
 ## Status
 
@@ -101,10 +101,9 @@ Admin routes require `is_admin` on the session user.
 Both return `401` + `WWW-Authenticate: Bearer` on auth failure (no login
 redirect). See [mcp-tools.md](mcp-tools.md) for the procedure surface.
 
-> Chat routes (`/chat/*`) were removed when the chat UI was sunset; the chat
-> backend remains in the codebase but is not routed.
+> Chat routes (`/chat/*`) are gone — the chat feature was removed entirely.
 
 ---
 
 This table is hand-maintained. The source of truth is the `router()` functions
-under `crates/app/src/http/**/mod.rs`. If this drifts, fix it.
+under `crates/app/src/server/**/mod.rs`. If this drifts, fix it.

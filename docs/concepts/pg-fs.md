@@ -31,7 +31,7 @@ Folders are rows with `type = 'folder'` and `content = null`. They exist so the 
 
 ## The API
 
-`FsNode` (`crates/core/src/database/models/fs_node.rs`) exposes POSIX-like operations against `Database`:
+`FsNode` (`crates/app/src/fs_node.rs`) exposes POSIX-like operations against `Database`:
 
 | Method | What it does |
 |---|---|

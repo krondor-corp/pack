@@ -1,11 +1,12 @@
 use std::collections::HashMap;
 
-use pack_app::database::models::{User, UserPatch};
-use pack_app::database::Database;
+use pack_app::auth::{User, UserPatch};
+use pack_app::db::Database;
+use pack_app::fs::tags::TagDefinition;
+use pack_app::fs::FsNode;
+use pack_app::fs::FsPath;
 use pack_app::tasks::ChunkAndEmbedTask;
 use pack_app::tasks::Task;
-use pack_core::database::models::{FsNode, TagDefinition};
-use pack_core::database::types::FsPath;
 
 struct UserSeed {
     email: &'static str,

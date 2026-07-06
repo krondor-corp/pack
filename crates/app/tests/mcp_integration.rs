@@ -5,7 +5,7 @@
 //!
 //!   - `DATABASE_URL` — Postgres connection string (the same one `make dev` uses)
 //!   - (optional) `SERVICE_SECRET` — defaults to `dev-secret-change-in-prod`
-//!   - (optional) `ANTHROPIC_API_KEY`, `VOYAGE_API_KEY`, `GOOGLE_O_AUTH_CLIENT_ID`,
+//!   - (optional) `VOYAGE_API_KEY`, `GOOGLE_O_AUTH_CLIENT_ID`,
 //!     `GOOGLE_O_AUTH_CLIENT_SECRET` — any non-empty value works; MCP doesn't use them.
 //!
 //! Run with:
@@ -20,13 +20,14 @@ use jsonwebtoken::{encode, EncodingKey, Header};
 use serde::Serialize;
 use serde_json::{json, Value};
 
+use pack_app::auth::User;
 use pack_app::config::Config;
-use pack_app::database::models::User;
-use pack_app::database::Database;
-use pack_app::http;
+use pack_app::db::Database;
+use pack_app::fs::tags::TagDefinition;
+use pack_app::fs::FsNode;
+use pack_app::fs::FsPath;
+use pack_app::server;
 use pack_app::state::AppState;
-use pack_core::database::models::{FsNode, TagDefinition};
-use pack_core::database::types::FsPath;
 
 const TEST_EMAIL: &str = "mcp-itest@example.com";
 const TEST_NAME: &str = "MCP Integration Test";
@@ -38,7 +39,6 @@ const TEST_FS_CONTENT: &str = "# Hello\nworld";
 async fn spawn_app() -> (SocketAddr, String) {
     // Fill in dummies for anything MCP doesn't exercise.
     set_default_env("SERVICE_SECRET", "dev-secret-change-in-prod");
-    set_default_env("ANTHROPIC_API_KEY", "test-anthropic-key");
     set_default_env("VOYAGE_API_KEY", "test-voyage-key");
     set_default_env("GOOGLE_O_AUTH_CLIENT_ID", "test-google-id");
     set_default_env("GOOGLE_O_AUTH_CLIENT_SECRET", "test-google-secret");
@@ -76,7 +76,7 @@ async fn spawn_app() -> (SocketAddr, String) {
         .expect("bind");
     let addr = listener.local_addr().expect("local_addr");
 
-    let app = http::build_router(state);
+    let app = server::build_router(state);
     tokio::spawn(async move {
         let _ = axum::serve(listener, app).await;
     });
@@ -703,7 +703,6 @@ async fn seed_tag(db: &Database, name: &str, color: &str, desc: Option<&str>) {
 
 async fn seeded_db() -> Database {
     set_default_env("SERVICE_SECRET", "dev-secret-change-in-prod");
-    set_default_env("ANTHROPIC_API_KEY", "test-anthropic-key");
     set_default_env("VOYAGE_API_KEY", "test-voyage-key");
     set_default_env("GOOGLE_O_AUTH_CLIENT_ID", "test-google-id");
     set_default_env("GOOGLE_O_AUTH_CLIENT_SECRET", "test-google-secret");

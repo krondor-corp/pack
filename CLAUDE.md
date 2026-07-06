@@ -19,39 +19,48 @@ cargo run --bin seed           # Seed the database
 
 ## Project Structure
 
+Subject-organized single app crate: each subject module owns its models,
+queries (`db` submodules welcome), and domain logic. Subject modules must not
+import `server/` — delivery depends on subjects, never the reverse.
+
 ```
 confit.toml           # Central config: project, vaults, credentials, runtime
 bin/                  # confit-based wrappers: config, db.sh, postgres, kamal, iac, ssh, tfc, bootstrap, deploy
 
-crates/core/src/      # pack-core — models + domain logic
-├── database/         # Pool + migrations; models/ (FsNode, TagDefinition, Profile, ApiKey, User, …); types/ (FsPath, …)
-├── tags/             # Tag parsing + validation (namespace:value shapes)
-├── refs/             # ref:doc:<uuid> resolution + search registries
-└── ai/               # Embedding-adjacent core helpers
-
 crates/api/src/       # pack-api — shared JSON wire shapes (server + CLI + wasm)
 
-crates/app/src/       # pack-app — the server
-├── main.rs           # Entry point: config, tracing, service spawning
-├── state.rs          # AppState (Database, EventBus, TaskProducer, McpServer, ProcedureRegistry)
-├── runtime/          # Service trait + ShutdownHandle
-├── http/
-│   ├── auth/         # Google OAuth, device-code flow, session/ApiKey extractors (RequireUser, Caller)
-│   ├── procedures/   # Transport-neutral ops (fs_*, search, tags) — served via /rpc and /mcp
-│   ├── mcp/          # MCP server (opt-in catalogue over procedures)
-│   ├── rpc.rs        # Raw JSON-RPC transport over all procedures
-│   ├── html/         # HTMX page handlers (files/, search/, settings/, tags/, admin/, palette/, …)
-│   ├── sse/          # Server-sent events
-│   └── health/       # Liveness, readiness, version
-├── chat/             # SUNSET chat backend (kept, unrouted; workers unregistered)
-├── tasks/            # Apalis: chunk_embed, chunk_cleanup, keepalive (+ sunset chat tasks)
-├── sync/             # CRDT document sync
-└── events/           # EventBus (broadcast channel for SSE)
+crates/app/           # pack-app — the whole application
+├── migrations/       # SQL migrations (forward-only, globally ordered)
+├── src/
+│   ├── fs/           # THE knowledge-base subject
+│   │   ├── node.rs   #   FsNode + ops (write/cat/ls/rm/mv/stat/resolve/set_tags)
+│   │   ├── path.rs   #   FsPath
+│   │   ├── tags/     #   Tag parse/validate + TagDefinition (db.rs)
+│   │   ├── chunks/   #   document_chunk (db.rs) + markdown chunking
+│   │   ├── versions.rs # DocumentVersion
+│   │   ├── search/   #   Voyage embedder (Ai) + semantic search
+│   │   ├── refs/     #   ref:doc:<uuid> resolution + search registries
+│   │   └── sync/     #   CRDT rooms + persist loop
+│   ├── profiles/     # Tag bundles attached to API keys (write-stamp)
+│   ├── auth/         # User + ApiKey models, extractors (RequireUser, Caller), Google OAuth, device flow
+│   ├── db/           # Postgres pool + migrate
+│   ├── server/       # Delivery layer
+│   │   ├── procedures/ # Transport-neutral ops (fs_*, search, tags) — served via /rpc and /mcp
+│   │   ├── mcp/      #   MCP server (opt-in catalogue over procedures)
+│   │   ├── rpc.rs    #   Raw JSON-RPC transport over all procedures
+│   │   ├── html/     #   HTMX page handlers (files/, search/, settings/, tags/, admin/, palette/, …)
+│   │   ├── sse/      #   Server-sent events
+│   │   └── health/   #   Liveness, readiness, version
+│   ├── tasks/        # Apalis: chunk_embed, chunk_cleanup, keepalive
+│   ├── events/       # EventBus (broadcast channel for SSE)
+│   ├── runtime/      # Service trait + ShutdownHandle
+│   ├── state.rs      # AppState (Database, EventBus, TaskProducer, McpServer, ProcedureRegistry)
+│   └── main.rs       # Entry point: config, tracing, service spawning
+├── templates/        # askama templates (layouts/, pages/, partials/)
+├── static/           # JS/CSS + wasm/ bundle (make wasm)
+└── wasm/             # pack-wasm — Yew islands (`islands` feature) + shared yrs CRDT wrapper (server links it natively)
 
-crates/app/wasm/      # pack-wasm — Yew islands (TagPicker/TagEditor/TagFilter) → static/wasm
-crates/app/templates/ # askama templates (layouts/, pages/, partials/)
 crates/cli/src/       # pack CLI (JSON-RPC client over /rpc)
-crates/crdt/          # CRDT primitives
 ```
 
 ## Documentation
@@ -64,13 +73,13 @@ crates/crdt/          # CRDT primitives
 ## Key Patterns
 
 - **`runtime::Service`** — implement `run(state, shutdown_rx)`, get `spawn()` for free.
-- **Models** — private fields with getters. `struct-patch` generates Patch types for partial updates. Soft-delete via `archived_at` — never hard-delete.
+- **Models** — live inside their subject module (`fs/`, `auth/`, `profiles/`), private fields with getters. `struct-patch` generates Patch types for partial updates. Soft-delete via `archived_at` — never hard-delete.
 - **Procedures** — one typed `params -> result` op per struct in `http/procedures/`; wire shapes in `pack-api`; served over `/rpc` (all) and `/mcp` (catalogue). New agent/browser capability = new procedure, not a bespoke endpoint.
 - **Handlers** — one file per handler, each exports `pub async fn handler(...)`. Organized under `views/` and `actions/`.
 - **Tags** — junction-normalized (`fs_node_tag`), read through the `fs_node_with_tags` view (`tags` = own, `effective_tags` = own + inherited from ancestor folders). Namespaces are `name:` prefixes, derived not stored.
 - **Events** — scoped (`User(Uuid)` or `Broadcast`), two-level serde tagging. SSE filters by scope.
 - **Tasks** — `TaskProducer` (client in AppState) + `TaskWorker` (Service impl). Domain-scoped under `tasks/`.
-- **pg-fs** — `FsNode` in `pack-core` provides write/cat/ls/mkdir/rm/mv/stat/resolve/set_tags, all scoped by `user_id`.
+- **pg-fs** — `FsNode` in `fs/node.rs` provides write/cat/ls/mkdir/rm/mv/stat/resolve/set_tags, all scoped by `user_id`.
 - **Branch DBs** — `bin/db.sh` derives the PostgreSQL database name from the git branch; one shared podman container on :5434.
 
 ## Constraints

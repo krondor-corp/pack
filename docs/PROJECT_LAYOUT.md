@@ -6,27 +6,26 @@ Overview of the codebase structure.
 
 ```
 .
-├── crates/                      # Rust workspace
-│   ├── core/                    # pack-core: the domain (no HTTP)
-│   │   ├── src/
-│   │   │   ├── database/        # Postgres pool + models (fs_node, tag, profile, …)
-│   │   │   ├── tags/            # Tag parsing + validation
-│   │   │   ├── refs/            # [[ref]] parsing, rendering, backlink resolution
-│   │   │   └── ai/              # Chunking
-│   │   └── migrations/          # SQL migrations (forward-only)
-│   ├── crdt/                    # pack-crdt: CRDT for collaborative editing
+├── crates/                      # Rust workspace (subject-organized single app crate)
 │   ├── api/                     # pack-api: shared wire shapes (server ⇄ CLI ⇄ WASM)
-│   ├── app/                     # pack-app: the server process
+│   ├── app/                     # pack-app: the whole application
 │   │   ├── src/
-│   │   │   ├── main.rs          # Entry point
-│   │   │   ├── http/            # Axum router: html/, auth/, mcp, rpc, sse, health
-│   │   │   ├── tasks/           # Apalis background jobs
+│   │   │   ├── fs/              # THE knowledge-base subject: node, path, tags/, chunks/,
+│   │   │   │                    #   versions, search/, refs/, sync/ — each owns its queries
+│   │   │   ├── profiles/        # Tag bundles attached to API keys (write-stamp)
+│   │   │   ├── auth/            # Users, API keys, extractors, Google OAuth, device flow
+│   │   │   ├── db/              # Postgres pool + migrate
+│   │   │   ├── server/          # Delivery: router, html/ pages, procedures/, mcp/, rpc, sse, health
+│   │   │   ├── tasks/           # Apalis background jobs (chunk_embed, cleanup, keepalive)
 │   │   │   ├── events/          # EventBus for SSE
-│   │   │   └── runtime/         # Service trait + shutdown
+│   │   │   ├── runtime/         # Service trait + shutdown
+│   │   │   └── main.rs          # Entry point
+│   │   ├── migrations/          # SQL migrations (forward-only, globally ordered)
 │   │   ├── bin/seed.rs          # Seed binary
 │   │   ├── templates/           # Askama: layouts/, pages/, partials/ (tree_pane.html, tag_row.html, …)
 │   │   ├── static/              # JS/CSS + wasm/ (built bundle, via `make wasm`)
-│   │   └── wasm/                # pack-wasm: Rust/WASM islands (excluded from default build)
+│   │   └── wasm/                # pack-wasm: Yew islands (`islands` feature) + shared yrs CRDT
+│   │                            #   wrapper the server links natively
 │   └── cli/                     # pack CLI (device-code login, fs/search commands)
 │
 ├── bin/                         # Scripts (all read config through confit)

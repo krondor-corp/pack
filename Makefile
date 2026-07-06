@@ -116,17 +116,11 @@ build: ## Build all Rust packages
 	cargo build --all
 
 .PHONY: wasm
-wasm: ## Build the browser WASM islands into static/wasm (needs wasm-pack)
+wasm: ## Build the browser bundle (islands + CRDT) into static/wasm (needs wasm-pack)
 	@wasm-pack build crates/app/wasm --target web --release \
-		--out-dir ../static/wasm --out-name pack_wasm --no-typescript
+		--out-dir ../static/wasm --out-name pack_wasm --no-typescript \
+		-- --features islands
 	@rm -f crates/app/static/wasm/.gitignore crates/app/static/wasm/package.json
-
-.PHONY: wasm-crdt
-wasm-crdt: ## Rebuild the editor's CRDT bundle into static/crdt (after crates/crdt changes)
-	@wasm-pack build crates/crdt --target web --release \
-		--out-dir ../app/static/crdt --out-name pack_crdt --no-typescript \
-		-- --features wasm
-	@rm -f crates/app/static/crdt/.gitignore crates/app/static/crdt/package.json
 
 .PHONY: test
 test: ## Run all tests (unit + integration)

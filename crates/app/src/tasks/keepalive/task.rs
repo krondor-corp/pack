@@ -8,7 +8,7 @@
 //! only resets when the fetcher's SQL query returns a non-empty row set.
 //!
 //! Pushing a trivial task every 60s guarantees the fetcher finds work on
-//! every cycle, keeping `current_backoff` pinned at 1s. Real chat/embed
+//! every cycle, keeping `current_backoff` pinned at 1s. Real embed
 //! jobs are then picked up within a second rather than after a multi-minute
 //! wait. The INSERT also fires `NOTIFY "apalis::job::insert"`, so any live
 //! lazy-listener wakes immediately too.
@@ -20,7 +20,7 @@ use apalis::prelude::*;
 use apalis_postgres::PostgresStorage;
 use serde::{Deserialize, Serialize};
 
-use crate::database::Database;
+use crate::db::Database;
 use crate::tasks::{Task, TaskContext};
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]

@@ -1,9 +1,11 @@
 [workspace]
 resolver = "2"
-members = ["crates/core", "crates/crdt", "crates/api", "crates/app", "crates/cli", "crates/app/wasm"]
-# pack-wasm only builds for wasm32 (via `make wasm` / wasm-pack). Keep it out of
-# default `cargo build`/`test`/`clippy` on the host so those stay native-only.
-default-members = ["crates/core", "crates/crdt", "crates/api", "crates/app", "crates/cli"]
+members = ["crates/api", "crates/app", "crates/cli", "crates/app/wasm"]
+# pack-wasm builds natively as pack-app's dependency (its default features are
+# just the yrs CRDT wrapper). Its browser half (`--features islands`) builds
+# only via `make wasm`; excluding it from default-members keeps top-level
+# cargo build/test/clippy from linting the islands code on the host.
+default-members = ["crates/api", "crates/app", "crates/cli"]
 
 [workspace.package]
 edition = "2021"
@@ -11,8 +13,7 @@ license = "MIT"
 
 [workspace.dependencies]
 # Internal
-pack-core = { path = "crates/core" }
-pack-crdt = { path = "crates/crdt" }
+pack-wasm = { path = "crates/app/wasm" }
 pack-api = { path = "crates/api" }
 
 # Core async/error handling
@@ -40,9 +41,6 @@ tracing-subscriber = { version = "0.3", default-features = false, features = ["e
 # Database
 sqlx = { version = "0.8", features = ["runtime-tokio", "postgres", "macros", "uuid", "chrono"] }
 pgvector = { version = "0.4", features = ["sqlx"] }
-
-# AI / LLM
-rig-core = "0.35"
 
 # Markdown
 pulldown-cmark = "0.12"

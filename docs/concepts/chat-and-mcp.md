@@ -1,4 +1,4 @@
-# Agents, MCP, and the sunset chat
+# Agents and MCP
 
 Pack's knowledge base is agent-facing by design: one registry of typed
 **procedures** is exposed over two JSON-RPC transports, and everything that
@@ -8,7 +8,7 @@ WASM islands — speaks that same surface.
 ## The procedure registry
 
 A procedure is a transport-neutral `params -> result` operation
-(`crates/app/src/http/procedures/`). Transports wrap it:
+(`crates/app/src/server/procedures/`). Transports wrap it:
 
 - **`POST /rpc`** — every procedure, raw JSON-RPC result. Consumed by the WASM
   islands (session cookie) and the CLI (API key).
@@ -41,19 +41,13 @@ Two mechanisms keep agent writes well-behaved:
 - API surfaces (`/rpc`, `/mcp`) fail with `401` + `WWW-Authenticate`, never a
   login redirect.
 
-## The chat (sunset)
+## The chat (removed)
 
 Pack previously shipped an in-app chat (threads, streaming responses, inline
-tool calls). The **UI has been removed** and its background workers
-(`chat_completion`, `thread_title`) are unregistered — nothing can enqueue
-them. The backend survives in the codebase for a future surface:
-
-- engine + thread manager: `crates/app/src/chat/`
-- models + tables: `chat_thread` / `chat_message` / `chat_completion`
-- worker code: `crates/app/src/tasks/chat_completion/`, `tasks/thread_title/`
+tool calls). It has been **removed entirely** — UI, engine, workers, models,
+and tables (the code lives in git history if a chat surface ever returns).
 
 The design principle it proved still holds and now lives in the MCP/RPC
 surface: the assistant had no private API — it called the same tools an
 external agent would, which forced the tool surface to be good enough for
-both. Re-enabling chat means re-adding routes/UI and uncommenting the worker
-registrations in `tasks/mod.rs`.
+both.

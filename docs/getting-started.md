@@ -55,7 +55,7 @@ The **Chunks** tab on the document shows what the retriever will see. The **Hist
 
 ## Point an agent at it
 
-There's no in-app chat (it's been sunset) — agents connect from outside. Mint an API key at `/settings/api-keys` and point an MCP client (Claude Desktop, Claude Code, Cursor) at `/mcp` with `Authorization: Bearer <key>`; it gets the same read/search/tag/write tools the web UI uses. See [agents and MCP](concepts/chat-and-mcp.md).
+There's no in-app chat — agents connect from outside. Mint an API key at `/settings/api-keys` and point an MCP client (Claude Desktop, Claude Code, Cursor) at `/mcp` with `Authorization: Bearer <key>`; it gets the same read/search/tag/write tools the web UI uses. See [agents and MCP](concepts/chat-and-mcp.md).
 
 ## Next
 

@@ -37,7 +37,6 @@ env:
     LOG_LEVEL: info
     DATABASE_URL: postgres://postgres:password@pack-rust-postgres:5432/db
   secret:
-    - ANTHROPIC_API_KEY
     - VOYAGE_API_KEY
     - GOOGLE_O_AUTH_CLIENT_ID
     - GOOGLE_O_AUTH_CLIENT_SECRET

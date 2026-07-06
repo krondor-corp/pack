@@ -1,6 +1,6 @@
 # Database models
 
-The core tables. Source: `crates/core/src/database/models/` and `migrations/`.
+The core tables. Source: `crates/app/src/` and `migrations/`.
 
 ## `fs_node`
 
@@ -125,9 +125,3 @@ Managed from `/settings/api-keys` or minted via the device-code flow
 (`/auth/device/*`). See
 [authentication and ownership](../concepts/authentication-and-ownership.md).
 
-## Chat tables (sunset)
-
-`chat_thread` / `chat_message` / `chat_completion` persist the in-app chat.
-The chat **UI was removed** and its workers are unregistered; the tables and
-models remain for a future chat surface. See
-[chat-and-mcp](../concepts/chat-and-mcp.md).

@@ -1,5 +1,5 @@
 import { Crepe } from "/static/milkdown.bundle.js";
-import init, { CrdtDoc } from "/static/crdt/pack_crdt.js";
+import init, { CrdtDoc } from "/static/wasm/pack_wasm.js";
 
 export async function initEditor() {
     const layout = document.querySelector(".editor-layout");

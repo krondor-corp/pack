@@ -1,17 +1,17 @@
 use std::net::SocketAddr;
 use std::sync::Arc;
 
+use crate::fs::refs::{DocResolver, DocSearch, RefEntity, RefRegistry, RefSearchRegistry};
 use axum::extract::FromRef;
-use pack_core::refs::{DocResolver, DocSearch, RefEntity, RefRegistry, RefSearchRegistry};
 
-use crate::ai::{Ai, AiSetupError};
+use crate::auth::device::DeviceStore;
 use crate::config::Config;
-use crate::database::Database;
+use crate::db::Database;
 use crate::events::EventBus;
-use crate::http::auth::device::DeviceStore;
-use crate::http::mcp::McpServer;
-use crate::http::procedures::{self, ProcedureRegistry};
-use crate::sync::DocSyncManager;
+use crate::fs::search::{Ai, AiSetupError};
+use crate::fs::sync::DocSyncManager;
+use crate::server::mcp::McpServer;
+use crate::server::procedures::{self, ProcedureRegistry};
 use crate::tasks::TaskProducer;
 
 #[derive(Clone)]
@@ -36,7 +36,7 @@ pub struct AppState {
 #[derive(Debug, thiserror::Error)]
 pub enum AppStateSetupError {
     #[error("database setup failed: {0}")]
-    Database(#[from] crate::database::DatabaseSetupError),
+    Database(#[from] crate::db::DatabaseSetupError),
     #[error("ai setup failed: {0}")]
     Ai(#[from] AiSetupError),
 }

@@ -51,6 +51,8 @@ digitalocean_token = "secret://op://{vaults.cloud}/DO_API_TOKEN/credential"
 tfc_token = "secret://op://{vaults.cloud}/TERRAFORM_CLOUD_API_TOKEN/credential"
 
 [credentials.app]
+# Unused by the app since chat removal — kept only because .kamal/secrets
+# still resolves it at deploy time. Delete both lines together.
 anthropic_api_key = "secret://op://{vaults.app}/ANTHROPIC/credential"
 voyage_api_key = "secret://op://{vaults.app}/VOYAGE_AI/credential"
 google_o_auth_client_id = "secret://op://{vaults.app}/GOOGLE_O_AUTH_CLIENT/username"

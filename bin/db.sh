@@ -3,7 +3,7 @@ set -e
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
-MIGRATIONS_DIR="$PROJECT_DIR/crates/core/migrations"
+MIGRATIONS_DIR="$PROJECT_DIR/crates/app/migrations"
 
 # Config + helpers (PROJECT_NAME, DB_NAME, POSTGRES_PORT, colors) from confit
 source "$SCRIPT_DIR/config"

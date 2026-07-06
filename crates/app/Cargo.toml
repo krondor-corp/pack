@@ -18,8 +18,7 @@ name = "seed"
 path = "bin/seed.rs"
 
 [dependencies]
-pack-core = { workspace = true }
-pack-crdt = { workspace = true }
+pack-wasm = { workspace = true }
 pack-api = { workspace = true }
 dashmap = "6"
 base64 = { workspace = true }
@@ -44,7 +43,6 @@ sqlx = { workspace = true }
 apalis = { workspace = true }
 apalis-postgres = { workspace = true }
 
-rig-core = { workspace = true }
 pgvector = { workspace = true }
 
 askama = { workspace = true }

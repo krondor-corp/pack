@@ -3,7 +3,7 @@
 //!
 //! Flow:
 //! 1. Load the fs_node. If missing or not a document, archive any prior chunks and stop.
-//! 2. Chunk the markdown content via `pack_core::ai::chunk_markdown`.
+//! 2. Chunk the markdown content via `crate::fs::chunks::chunking::chunk_markdown`.
 //! 3. Hash each new chunk and look it up in the existing live chunks — matches
 //!    keep their embedding (just update `position`), misses go to Voyage.
 //! 4. In a transaction: soft-archive chunks whose hash is no longer live,
@@ -11,18 +11,18 @@
 
 use std::collections::HashMap;
 
+use crate::fs::chunks::chunking::{chunk_markdown, Chunk};
+use crate::fs::{FsError, FsNode, FsNodeType};
 use apalis::prelude::*;
 use apalis_postgres::PostgresStorage;
 use chrono::{DateTime, Utc};
-use pack_core::ai::{chunk_markdown, Chunk};
-use pack_core::database::models::{FsError, FsNode, FsNodeType};
 use pgvector::Vector;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use uuid::Uuid;
 
-use crate::ai::{Ai, EmbedError};
-use crate::database::Database;
+use crate::db::Database;
+use crate::fs::search::{Ai, EmbedError};
 use crate::tasks::{Task, TaskContext};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

@@ -6,7 +6,7 @@ render with rich decoration, and degrade gracefully when their target is
 missing.
 
 This doc is the integration guide for anyone wiring the refs system into
-the UI or HTTP surface. The library lives in `pack_core::refs`; concrete
+the UI or HTTP surface. The library lives in `pack_app::fs::refs`; concrete
 entity impls live alongside it.
 
 ---
@@ -52,7 +52,7 @@ mode.
 | `RefSearchRegistry` | Composes searchers, supports single-kind and fan-out queries. |
 | `RefSearchHit { id, resolved, score }` | One search result; `to_ref(entity)` builds the canonical `Ref`. |
 
-Full rustdoc: run `cargo doc -p pack-core --open` and navigate to `refs`.
+Full rustdoc: run `cargo doc -p pack-app --open` and navigate to `fs::refs`.
 
 ---
 
@@ -63,7 +63,7 @@ startup and stash them in `AppState`.
 
 ```rust
 use std::sync::Arc;
-use pack_core::refs::{
+use pack_app::fs::refs::{
     DocResolver, DocSearch, RefEntity, RefRegistry, RefSearchRegistry,
 };
 
@@ -99,7 +99,7 @@ impl AppState {
 Use `render_document` inside any handler that shows a pg-fs document.
 
 ```rust
-use pack_core::refs::{render_document, RenderOptions};
+use pack_app::fs::refs::{render_document, RenderOptions};
 
 let rendered = render_document(
     document.content().unwrap_or(""),
@@ -192,7 +192,7 @@ straight into `[label](…)` on selection.
 ```rust
 use axum::{extract::{Query, State}, Json};
 use serde::{Deserialize, Serialize};
-use pack_core::refs::{Ref, RefEntity};
+use pack_app::fs::refs::{Ref, RefEntity};
 
 #[derive(Deserialize)]
 pub struct SearchQuery {
@@ -337,9 +337,9 @@ entity flows through automatically once registered.
 
 ## Scope and ownership
 
-- `crates/core/src/refs/**` — owned by the `resolver` coord worker.
+- `crates/app/src/fs/refs/**` — owned by the `resolver` coord worker.
   Library only; no HTTP.
-- `crates/app/src/http/**` and `crates/app/templates/**` — owned by
+- `crates/app/src/server/**` and `crates/app/templates/**` — owned by
   `integration`. HTTP endpoints, handler wiring, templates, JS.
 - Entity models (`fs_node`, `user`, `widget`) — read-only consumers.
   Schema changes coordinate with the respective model owner.

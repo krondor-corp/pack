@@ -12,7 +12,6 @@ pub enum Scope {
 #[serde(tag = "domain", content = "event")]
 pub enum AppEvent {
     DocSync(DocSyncEvent),
-    Chat(ChatEvent),
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -22,45 +21,6 @@ pub enum DocSyncEvent {
     State { node_id: Uuid, data: String },
     /// Incremental update from another client (base64-encoded yrs update)
     Update { node_id: Uuid, data: String },
-}
-
-/// Chat lifecycle events. Fired by the `CompletionRunner` after each
-/// DB mutation so the UI can refresh without polling.
-#[derive(Debug, Clone, Serialize)]
-#[serde(tag = "type")]
-pub enum ChatEvent {
-    /// A new `ChatMessage` row landed.
-    MessageAppended { thread_id: Uuid, message_id: Uuid },
-    /// A `ChatCompletion` row transitioned status (Running / Succeeded / Failed).
-    CompletionUpdated {
-        thread_id: Uuid,
-        completion_id: Uuid,
-        status: String,
-    },
-    /// Streaming text delta for the assistant message currently being
-    /// generated inside `completion_id`. Emitted by the runner as each
-    /// chunk arrives from the model; clients append to a placeholder
-    /// keyed by `completion_id` (no message row exists yet). The final
-    /// `MessageAppended` event supersedes the placeholder.
-    TextDelta {
-        thread_id: Uuid,
-        completion_id: Uuid,
-        delta: String,
-    },
-    /// `chat_thread.title` changed (e.g. the `thread_title` worker landed
-    /// its Haiku-generated title). Drawer rows swap their label in place.
-    ThreadTitleUpdated { thread_id: Uuid, title: String },
-}
-
-impl ChatEvent {
-    pub fn thread_id(&self) -> Uuid {
-        match self {
-            ChatEvent::MessageAppended { thread_id, .. }
-            | ChatEvent::CompletionUpdated { thread_id, .. }
-            | ChatEvent::TextDelta { thread_id, .. }
-            | ChatEvent::ThreadTitleUpdated { thread_id, .. } => *thread_id,
-        }
-    }
 }
 
 #[derive(Debug, Clone)]

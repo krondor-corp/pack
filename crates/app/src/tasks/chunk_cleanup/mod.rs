@@ -10,8 +10,8 @@ use std::time::Duration;
 use chrono::Utc;
 use tokio::sync::watch;
 
-use pack_core::database::models::document_chunk;
-use pack_core::database::Database;
+use crate::db::Database;
+use crate::fs::chunks::db as document_chunk;
 
 use crate::runtime;
 use crate::state::AppState;

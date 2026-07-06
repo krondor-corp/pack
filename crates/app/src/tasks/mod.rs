@@ -1,8 +1,6 @@
-pub mod chat_completion;
 pub mod chunk_cleanup;
 pub mod chunk_embed;
 pub mod keepalive;
-pub mod thread_title;
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -14,16 +12,14 @@ use tokio::sync::watch;
 use tokio::task::JoinHandle;
 use uuid::Uuid;
 
-use crate::ai::Ai;
-use crate::database::Database;
+use crate::db::Database;
 use crate::events::EventBus;
+use crate::fs::search::Ai;
 use crate::runtime;
 use crate::state::AppState;
 
-pub use chat_completion::ChatCompletionTask;
 pub use chunk_embed::ChunkAndEmbedTask;
 pub use keepalive::KeepalivePingTask;
-pub use thread_title::GenerateThreadTitleTask;
 
 /// Dependencies handed to each task's registrar.
 #[derive(Clone)]
@@ -128,11 +124,6 @@ impl runtime::Service for TaskWorker {
 
         let monitor = Monitor::new();
         let monitor = ChunkAndEmbedTask::register(monitor, &ctx);
-        // Chat is sunset: its UI (the only enqueue site) is gone, so these
-        // workers would poll forever for jobs nothing can create. Re-enable by
-        // uncommenting when a chat surface returns.
-        // let monitor = ChatCompletionTask::register(monitor, &ctx);
-        // let monitor = GenerateThreadTitleTask::register(monitor, &ctx);
         let monitor = KeepalivePingTask::register(monitor, &ctx);
         let monitor = monitor.on_event(|wctx, event| {
             use apalis::prelude::Event;

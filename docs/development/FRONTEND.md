@@ -14,9 +14,16 @@ HTML over the wire.
 | Behavior glue | small vanilla-JS modules (editor, tree drag-drop, palette, toasts) | `crates/app/static/*.js` |
 | Interactive widgets | Yew components compiled to WASM ("islands") | `crates/app/wasm/` |
 
-## The islands crate: `crates/app/wasm` (`pack-wasm`)
+## The wasm crate: `crates/app/wasm` (`pack-wasm`)
 
-One `cdylib` crate, one exported symbol: `mount_all()`.
+One crate, two halves split by the `islands` feature:
+
+- **`crdt`** (always compiled) — a thin `yrs` wrapper shared by BOTH ends of
+  document sync: the server links it natively (`fs/sync/`), and its
+  `crdt::bindings::CrdtDoc` rides in the browser bundle for `editor.js`.
+- **`islands`** (feature-gated, browser-only) — the Yew widgets below plus the
+  `/rpc` client. `make wasm` builds with `--features islands` into ONE bundle
+  serving both halves.
 
 Current components (all in `src/lib.rs`):
 
@@ -84,9 +91,10 @@ Rules of thumb:
   bundle with `make wasm` and refresh; no server restart needed.
 - **Release**: assets embed into the binary at compile time — run `make wasm`
   **before** `cargo build --release` (and before Docker builds).
-- **CI posture**: `pack-wasm` is a workspace member but excluded from
-  `default-members`, so native `cargo build/test/clippy` never touch it. Lint
-  it explicitly: `cargo clippy -p pack-wasm --target wasm32-unknown-unknown`.
+- **CI posture**: `pack-wasm` builds natively as `pack-app`'s dependency (crdt
+  module only — the islands feature stays off). Lint the browser half
+  explicitly: `cargo clippy -p pack-wasm --target wasm32-unknown-unknown
+  --features islands`.
 
 Toolchain: the `wasm32-unknown-unknown` target plus
 [`wasm-pack`](https://rustwasm.github.io/wasm-pack/).

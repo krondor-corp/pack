@@ -1,3 +1,101 @@
+export class CrdtDoc {
+    static __wrap(ptr) {
+        ptr = ptr >>> 0;
+        const obj = Object.create(CrdtDoc.prototype);
+        obj.__wbg_ptr = ptr;
+        CrdtDocFinalization.register(obj, obj.__wbg_ptr, obj);
+        return obj;
+    }
+    __destroy_into_raw() {
+        const ptr = this.__wbg_ptr;
+        this.__wbg_ptr = 0;
+        CrdtDocFinalization.unregister(this);
+        return ptr;
+    }
+    free() {
+        const ptr = this.__destroy_into_raw();
+        wasm.__wbg_crdtdoc_free(ptr, 0);
+    }
+    /**
+     * Apply a remote update (from SSE).
+     * @param {Uint8Array} update
+     */
+    applyUpdate(update) {
+        const ptr0 = passArray8ToWasm0(update, wasm.__wbindgen_malloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.crdtdoc_applyUpdate(this.__wbg_ptr, ptr0, len0);
+        if (ret[1]) {
+            throw takeFromExternrefTable0(ret[0]);
+        }
+    }
+    /**
+     * Encode the full state (for reconnect scenarios).
+     * @returns {Uint8Array}
+     */
+    encodeState() {
+        const ret = wasm.crdtdoc_encodeState(this.__wbg_ptr);
+        var v1 = getArrayU8FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 1, 1);
+        return v1;
+    }
+    /**
+     * Create a doc from a full state (as received from server).
+     * @param {Uint8Array} state
+     * @returns {CrdtDoc}
+     */
+    static fromState(state) {
+        const ptr0 = passArray8ToWasm0(state, wasm.__wbindgen_malloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.crdtdoc_fromState(ptr0, len0);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return CrdtDoc.__wrap(ret[0]);
+    }
+    /**
+     * Get the current text content.
+     * @returns {string}
+     */
+    getText() {
+        let deferred1_0;
+        let deferred1_1;
+        try {
+            const ret = wasm.crdtdoc_getText(this.__wbg_ptr);
+            deferred1_0 = ret[0];
+            deferred1_1 = ret[1];
+            return getStringFromWasm0(ret[0], ret[1]);
+        } finally {
+            wasm.__wbindgen_free(deferred1_0, deferred1_1, 1);
+        }
+    }
+    /**
+     * Create a new doc, optionally with initial text content.
+     * @param {string | null} [initial_content]
+     */
+    constructor(initial_content) {
+        var ptr0 = isLikeNone(initial_content) ? 0 : passStringToWasm0(initial_content, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        var len0 = WASM_VECTOR_LEN;
+        const ret = wasm.crdtdoc_new(ptr0, len0);
+        this.__wbg_ptr = ret >>> 0;
+        CrdtDocFinalization.register(this, this.__wbg_ptr, this);
+        return this;
+    }
+    /**
+     * Replace the full text and return the update bytes to send to server.
+     * @param {string} text
+     * @returns {Uint8Array}
+     */
+    setText(text) {
+        const ptr0 = passStringToWasm0(text, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.crdtdoc_setText(this.__wbg_ptr, ptr0, len0);
+        var v2 = getArrayU8FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 1, 1);
+        return v2;
+    }
+}
+if (Symbol.dispose) CrdtDoc.prototype[Symbol.dispose] = CrdtDoc.prototype.free;
+
 /**
  * Mount every un-mounted island placeholder. Idempotent (guards on
  * `data-island-mounted`), so it's safe to call on load and after each htmx
@@ -121,6 +219,9 @@ function __wbg_get_imports() {
             getDataViewMemory0().setInt32(arg0 + 4 * 1, len1, true);
             getDataViewMemory0().setInt32(arg0 + 4 * 0, ptr1, true);
         },
+        __wbg_getRandomValues_3f44b700395062e5: function() { return handleError(function (arg0, arg1) {
+            globalThis.crypto.getRandomValues(getArrayU8FromWasm0(arg0, arg1));
+        }, arguments); },
         __wbg_get_94f5fc088edd3138: function(arg0, arg1) {
             const ret = arg0[arg1 >>> 0];
             return ret;
@@ -475,13 +576,13 @@ function __wbg_get_imports() {
             getDataViewMemory0().setInt32(arg0 + 4 * 0, ptr1, true);
         },
         __wbindgen_cast_0000000000000001: function(arg0, arg1) {
-            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [Externref], shim_idx: 272, ret: Result(Unit), inner_ret: Some(Result(Unit)) }, mutable: true }) -> Externref`.
+            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [Externref], shim_idx: 278, ret: Result(Unit), inner_ret: Some(Result(Unit)) }, mutable: true }) -> Externref`.
             const ret = makeMutClosure(arg0, arg1, wasm_bindgen__convert__closures_____invoke__hcd86743e639d33f4);
             return ret;
         },
         __wbindgen_cast_0000000000000002: function(arg0, arg1) {
-            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [Ref(NamedExternref("Event"))], shim_idx: 204, ret: Unit, inner_ret: Some(Unit) }, mutable: false }) -> Externref`.
-            const ret = makeClosure(arg0, arg1, wasm_bindgen__convert__closures________invoke__h8e894e248645314e);
+            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [Ref(NamedExternref("Event"))], shim_idx: 210, ret: Unit, inner_ret: Some(Unit) }, mutable: false }) -> Externref`.
+            const ret = makeClosure(arg0, arg1, wasm_bindgen__convert__closures________invoke__ha737f0e7acda03f0);
             return ret;
         },
         __wbindgen_cast_0000000000000003: function(arg0, arg1) {
@@ -505,8 +606,8 @@ function __wbg_get_imports() {
     };
 }
 
-function wasm_bindgen__convert__closures________invoke__h8e894e248645314e(arg0, arg1, arg2) {
-    wasm.wasm_bindgen__convert__closures________invoke__h8e894e248645314e(arg0, arg1, arg2);
+function wasm_bindgen__convert__closures________invoke__ha737f0e7acda03f0(arg0, arg1, arg2) {
+    wasm.wasm_bindgen__convert__closures________invoke__ha737f0e7acda03f0(arg0, arg1, arg2);
 }
 
 function wasm_bindgen__convert__closures_____invoke__hcd86743e639d33f4(arg0, arg1, arg2) {
@@ -515,6 +616,10 @@ function wasm_bindgen__convert__closures_____invoke__hcd86743e639d33f4(arg0, arg
         throw takeFromExternrefTable0(ret[0]);
     }
 }
+
+const CrdtDocFinalization = (typeof FinalizationRegistry === 'undefined')
+    ? { register: () => {}, unregister: () => {} }
+    : new FinalizationRegistry(ptr => wasm.__wbg_crdtdoc_free(ptr >>> 0, 1));
 
 function addToExternrefTable0(obj) {
     const idx = wasm.__externref_table_alloc();
@@ -602,6 +707,11 @@ function getArrayJsValueFromWasm0(ptr, len) {
     return result;
 }
 
+function getArrayU8FromWasm0(ptr, len) {
+    ptr = ptr >>> 0;
+    return getUint8ArrayMemory0().subarray(ptr / 1, ptr / 1 + len);
+}
+
 let cachedDataViewMemory0 = null;
 function getDataViewMemory0() {
     if (cachedDataViewMemory0 === null || cachedDataViewMemory0.buffer.detached === true || (cachedDataViewMemory0.buffer.detached === undefined && cachedDataViewMemory0.buffer !== wasm.memory.buffer)) {
@@ -687,6 +797,13 @@ function makeMutClosure(arg0, arg1, f) {
     };
     CLOSURE_DTORS.register(real, state, state);
     return real;
+}
+
+function passArray8ToWasm0(arg, malloc) {
+    const ptr = malloc(arg.length * 1, 1) >>> 0;
+    getUint8ArrayMemory0().set(arg, ptr / 1);
+    WASM_VECTOR_LEN = arg.length;
+    return ptr;
 }
 
 function passArrayJsValueToWasm0(array, malloc) {

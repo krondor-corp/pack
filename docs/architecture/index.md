@@ -9,12 +9,12 @@ A quick tour of the runtime pieces and how they fit.
 
 ## Crates
 
-- **`pack-core`** — the domain. Database connection + migrations, the `fs_node` / `document_chunk` / `document_version` / `tag` / `profile` models, the refs parser, the tags validator, chunking. No HTTP. No async runtime wiring.
-- **`pack-app`** — the process. Axum router, Askama templates, Apalis worker, EventBus, auth, MCP server. Depends on `pack-core`.
+- **`pack-app`** — the domain. Database connection + migrations, the `fs_node` / `document_chunk` / `document_version` / `tag` / `profile` models, the refs parser, the tags validator, chunking. No HTTP. No async runtime wiring.
+- **`pack-app`** — the process. Axum router, Askama templates, Apalis worker, EventBus, auth, MCP server. Depends on `pack-app`.
 - **`pack-api`** — shared wire shapes for the procedure surface (`/rpc` + `/mcp`). Compiles to wasm32 so the browser islands and the CLI use the exact types the server serves.
 - **`pack-cli`** — the `pack` CLI. Logs in via the device-code flow, talks to the server over `/rpc` with an API key.
 - **`pack-wasm`** — Rust/WASM islands (the tag picker, etc.) mounted into server-rendered pages. Built via `make wasm`; excluded from the default cargo build. See [FRONTEND.md](../development/FRONTEND.md).
-- **`pack-crdt`** — a small CRDT implementation for collaborative editing in the Milkdown editor pane. Standalone.
+- **`pack-wasm (crdt module)`** — a small CRDT implementation for collaborative editing in the Milkdown editor pane. Standalone.
 
 ## Services
 
@@ -53,7 +53,7 @@ The shared handle passed to every handler and service:
 
 ## Tasks
 
-Apalis 1.0-rc.7, Postgres-backed. Background jobs under `crates/app/src/tasks/`, domain-scoped: `tasks/chunk_embed/`, `tasks/chunk_cleanup/`, etc. (The chat tasks — `chat_completion`, `thread_title` — still exist in the tree but are unregistered since the chat UI was sunset.)
+Apalis 1.0-rc.7, Postgres-backed. Background jobs under `crates/app/src/tasks/`, domain-scoped: `tasks/chunk_embed/`, `tasks/chunk_cleanup/`, etc. 
 
 Pattern per task:
 
@@ -75,7 +75,7 @@ Events are ephemeral. They're not a replacement for persisted state — they're 
 ## HTTP shape
 
 - **HTML routes** — server-rendered Askama templates. HTMX on the client for interactivity, plus Rust/WASM islands for the richer widgets (tag picker); no SPA. See [FRONTEND.md](../development/FRONTEND.md).
-- **Handler organization** — `src/http/html/<domain>/{views,actions}/<name>.rs`, one file per handler, each exports `pub async fn handler(...)`.
+- **Handler organization** — `src/server/html/<domain>/{views,actions}/<name>.rs`, one file per handler, each exports `pub async fn handler(...)`.
 - **SSE** — `/_events`, scoped by session.
 - **MCP** — `/mcp`, JSON-RPC. **RPC** — `/rpc`, the same procedure registry for the CLI and the WASM islands.
 - **Auth** — Google OAuth. Session JWTs signed with `SERVICE_SECRET`. `RequireUser` extractor for authenticated handlers; `Caller` (user + optional API key) on the `/mcp` and `/rpc` transports.
