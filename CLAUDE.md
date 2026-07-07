@@ -20,7 +20,7 @@ cargo run --bin seed           # Seed the database
 ## Project Structure
 
 Subject-organized single app crate: each subject module owns its models,
-queries (`db` submodules welcome), and domain logic. Subject modules must not
+queries live with their model files, and domain logic. Subject modules must not
 import `server/` — delivery depends on subjects, never the reverse.
 
 ```
@@ -35,8 +35,8 @@ crates/app/           # pack-app — the whole application
 │   ├── fs/           # THE knowledge-base subject
 │   │   ├── node.rs   #   FsNode + ops (write/cat/ls/rm/mv/stat/resolve/set_tags)
 │   │   ├── path.rs   #   FsPath
-│   │   ├── tags/     #   Tag parse/validate + TagDefinition (db.rs)
-│   │   ├── chunks/   #   document_chunk (db.rs) + markdown chunking
+│   │   ├── tags/     #   Tag parse/validate + TagDefinition (definition.rs)
+│   │   ├── chunks/   #   DocumentChunk (document_chunk.rs) + markdown chunking
 │   │   ├── versions.rs # DocumentVersion
 │   │   ├── search/   #   Voyage embedder (Ai) + semantic search
 │   │   ├── refs/     #   ref:doc:<uuid> resolution + search registries
