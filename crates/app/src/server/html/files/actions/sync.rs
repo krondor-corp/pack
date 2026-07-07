@@ -7,7 +7,7 @@ use base64::Engine;
 use serde::Serialize;
 use uuid::Uuid;
 
-use crate::auth::RequireUser;
+use crate::server::auth::RequireUser;
 use crate::state::AppState;
 
 #[derive(Serialize)]

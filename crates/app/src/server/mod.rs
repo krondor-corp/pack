@@ -1,3 +1,4 @@
+pub mod auth;
 pub mod health;
 pub mod html;
 pub mod mcp;
@@ -50,7 +51,7 @@ pub fn build_router(state: AppState) -> Router {
 
     let non_sse = Router::new()
         .nest("/_status", health::router(state.clone()))
-        .nest("/auth", crate::auth::router())
+        .nest("/auth", auth::router())
         .nest("/mcp", mcp::router())
         .nest("/rpc", rpc::router())
         .merge(html::router(state.clone()))

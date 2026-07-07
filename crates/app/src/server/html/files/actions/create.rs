@@ -5,7 +5,7 @@ use axum::response::{IntoResponse, Redirect};
 use axum::Form;
 use serde::Deserialize;
 
-use crate::auth::RequireUser;
+use crate::server::auth::RequireUser;
 use crate::state::AppState;
 
 #[derive(Deserialize)]

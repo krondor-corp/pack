@@ -4,8 +4,8 @@ use axum::response::{IntoResponse, Redirect};
 use uuid::Uuid;
 
 use super::row_or_redirect;
-use crate::auth::RequireAdmin;
 use crate::auth::{User, UserPatch};
+use crate::server::auth::RequireAdmin;
 use crate::state::AppState;
 
 pub async fn handler(

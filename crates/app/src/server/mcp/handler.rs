@@ -3,7 +3,7 @@ use axum::Json;
 use serde_json::{json, Value};
 
 use super::{JsonRpcRequest, JsonRpcResponse, McpServer};
-use crate::auth::Caller;
+use crate::server::auth::Caller;
 use crate::server::procedures::Ctx;
 use crate::state::AppState;
 

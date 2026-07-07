@@ -6,7 +6,7 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::response::{Html, IntoResponse};
 use serde::Deserialize;
 
-use crate::auth::RequireUser;
+use crate::server::auth::RequireUser;
 use crate::server::html::wrap_bare;
 use crate::state::AppState;
 

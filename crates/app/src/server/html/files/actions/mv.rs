@@ -6,7 +6,7 @@ use axum::response::IntoResponse;
 use axum::Json;
 use serde::{Deserialize, Serialize};
 
-use crate::auth::RequireUser;
+use crate::server::auth::RequireUser;
 use crate::state::AppState;
 
 #[derive(Deserialize)]

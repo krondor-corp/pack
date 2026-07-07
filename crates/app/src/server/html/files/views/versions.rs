@@ -7,7 +7,7 @@ use axum::response::{Html, IntoResponse, Redirect};
 use std::collections::HashMap;
 use uuid::Uuid;
 
-use crate::auth::RequireUser;
+use crate::server::auth::RequireUser;
 use crate::server::html::files::template::{FileFormTemplate, VersionView, VersionsPanel};
 use crate::server::html::files::tree;
 use crate::server::html::{is_htmx, wrap};

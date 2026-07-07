@@ -4,7 +4,7 @@ use askama::Template;
 use axum::extract::{Path, State};
 use axum::response::{Html, IntoResponse, Redirect};
 
-use crate::auth::RequireUser;
+use crate::server::auth::RequireUser;
 use crate::server::html::files::template::{BacklinkView, BacklinksPanel, FileFormTemplate};
 use crate::server::html::files::tree;
 use crate::server::html::{is_htmx, wrap};

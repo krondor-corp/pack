@@ -3,8 +3,8 @@ use axum::extract::{Query, State};
 use axum::response::Json;
 use serde::{Deserialize, Serialize};
 
-use crate::auth::RequireUser;
 use crate::fs::search::search_documents;
+use crate::server::auth::RequireUser;
 use crate::state::AppState;
 
 const SNIPPET_MAX: usize = 160;

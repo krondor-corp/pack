@@ -10,7 +10,7 @@ use pack_api::tags::{COLOR_PRESETS, DEFAULT_COLOR};
 use serde::Deserialize;
 use uuid::Uuid;
 
-use crate::auth::RequireUser;
+use crate::server::auth::RequireUser;
 use crate::server::html::{is_htmx_headers, wrap_bare};
 use crate::state::AppState;
 

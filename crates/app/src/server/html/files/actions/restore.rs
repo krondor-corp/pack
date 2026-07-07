@@ -4,7 +4,7 @@ use axum::extract::{Path, State};
 use axum::response::{IntoResponse, Redirect};
 use uuid::Uuid;
 
-use crate::auth::RequireUser;
+use crate::server::auth::RequireUser;
 use crate::state::AppState;
 
 /// POST /files/versions/:version_id/restore

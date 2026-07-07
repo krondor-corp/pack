@@ -3,8 +3,8 @@ use axum::response::{IntoResponse, Redirect};
 use jsonwebtoken::{encode, DecodingKey, EncodingKey, Header};
 use serde::Deserialize;
 
-use crate::auth::Claims;
 use crate::auth::User;
+use crate::server::auth::Claims;
 use crate::state::AppState;
 
 #[derive(Deserialize)]

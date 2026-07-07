@@ -7,7 +7,7 @@ use axum::Json;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use crate::auth::RequireUser;
+use crate::server::auth::RequireUser;
 use crate::state::AppState;
 
 #[derive(Deserialize)]

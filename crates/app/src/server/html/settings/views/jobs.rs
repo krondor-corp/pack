@@ -4,7 +4,7 @@ use axum::response::{Html, IntoResponse};
 use chrono::{DateTime, Utc};
 use serde_json::Value;
 
-use crate::auth::RequireUser;
+use crate::server::auth::RequireUser;
 use crate::server::html::{is_htmx, wrap_bare};
 use crate::state::AppState;
 

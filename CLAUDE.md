@@ -42,9 +42,10 @@ crates/app/           # pack-app — the whole application
 │   │   ├── refs/     #   ref:doc:<uuid> resolution + search registries
 │   │   └── sync/     #   CRDT rooms + persist loop
 │   ├── profiles/     # Tag bundles attached to API keys (write-stamp)
-│   ├── auth/         # User + ApiKey models, extractors (RequireUser, Caller), Google OAuth, device flow
+│   ├── auth/         # User + ApiKey models (boundary wiring lives in server/auth)
 │   ├── db/           # Postgres pool + migrate
 │   ├── server/       # Delivery layer
+│   │   ├── auth/     #   Extractors (RequireUser, Caller), Google OAuth, device flow
 │   │   ├── procedures/ # Transport-neutral ops (fs_*, search, tags) — served via /rpc and /mcp
 │   │   ├── mcp/      #   MCP server (opt-in catalogue over procedures)
 │   │   ├── rpc.rs    #   Raw JSON-RPC transport over all procedures

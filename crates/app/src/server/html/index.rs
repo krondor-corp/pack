@@ -1,7 +1,7 @@
 use askama::Template;
 use axum::response::Html;
 
-use crate::auth::OptionalUser;
+use crate::server::auth::OptionalUser;
 
 #[derive(Template)]
 #[template(path = "pages/index.html")]

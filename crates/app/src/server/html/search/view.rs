@@ -7,8 +7,8 @@ use axum::response::{Html, IntoResponse};
 use serde::Deserialize;
 use uuid::Uuid;
 
-use crate::auth::RequireUser;
 use crate::fs::search::{search_documents, SearchHit};
+use crate::server::auth::RequireUser;
 use crate::server::html::{is_htmx, wrap};
 use crate::state::AppState;
 

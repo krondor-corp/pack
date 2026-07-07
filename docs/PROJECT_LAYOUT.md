@@ -13,9 +13,9 @@ Overview of the codebase structure.
 │   │   │   ├── fs/              # THE knowledge-base subject: node, path, tags/, chunks/,
 │   │   │   │                    #   versions, search/, refs/, sync/ — each owns its queries
 │   │   │   ├── profiles/        # Tag bundles attached to API keys (write-stamp)
-│   │   │   ├── auth/            # Users, API keys, extractors, Google OAuth, device flow
+│   │   │   ├── auth/            # User + ApiKey models (HTTP wiring in server/auth)
 │   │   │   ├── db/              # Postgres pool + migrate
-│   │   │   ├── server/          # Delivery: router, html/ pages, procedures/, mcp/, rpc, sse, health
+│   │   │   ├── server/          # Delivery: router, auth wiring, html/ pages, procedures/, mcp/, rpc, sse, health
 │   │   │   ├── tasks/           # Apalis background jobs (chunk_embed, cleanup, keepalive)
 │   │   │   ├── events/          # EventBus for SSE
 │   │   │   ├── runtime/         # Service trait + shutdown

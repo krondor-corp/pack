@@ -4,8 +4,8 @@ use axum::response::{Html, IntoResponse};
 
 use crate::fs::FsNode;
 
-use crate::auth::RequireAdmin;
 use crate::auth::{User, UserListItem};
+use crate::server::auth::RequireAdmin;
 use crate::server::html::{is_htmx, wrap_bare};
 use crate::state::AppState;
 

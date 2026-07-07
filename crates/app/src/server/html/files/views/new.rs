@@ -3,7 +3,7 @@ use axum::extract::{Query, State};
 use axum::response::{Html, IntoResponse};
 use uuid::Uuid;
 
-use crate::auth::RequireUser;
+use crate::server::auth::RequireUser;
 use crate::server::html::files::template::FileFormTemplate;
 use crate::server::html::files::tree::{self, parse_filter, FilterQuery};
 use crate::server::html::{is_htmx, wrap};

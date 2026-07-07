@@ -6,7 +6,7 @@ use chrono::{DateTime, Utc};
 use crate::fs::FsPath;
 use crate::fs::{FsNode, ResolveState};
 
-use crate::auth::RequireUser;
+use crate::server::auth::RequireUser;
 use crate::server::html::files::template::{ChunkView, ChunksPanel, FileFormTemplate};
 use crate::server::html::files::tree;
 use crate::server::html::{is_htmx, wrap};

@@ -1,3 +1,10 @@
+//! The auth HTTP boundary: session/bearer extractors, the Google OAuth and
+//! device-code login flows, and logout. Models live in `crate::auth`.
+
+pub mod device;
+mod google;
+mod logout;
+
 use axum::async_trait;
 use axum::extract::{FromRequestParts, OriginalUri};
 use axum::http::request::Parts;
@@ -14,9 +21,9 @@ use crate::state::AppState;
 
 pub fn router() -> Router<AppState> {
     Router::new()
-        .nest("/google", super::google::router())
-        .nest("/device", super::device::router())
-        .route("/logout", get(super::logout::handler))
+        .nest("/google", google::router())
+        .nest("/device", device::router())
+        .route("/logout", get(logout::handler))
 }
 
 /// JWT claims stored in the session cookie.

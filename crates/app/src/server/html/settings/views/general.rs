@@ -1,7 +1,7 @@
 use askama::Template;
 use axum::response::{Html, IntoResponse};
 
-use crate::auth::RequireUser;
+use crate::server::auth::RequireUser;
 use crate::server::html::{is_htmx, wrap_bare};
 
 #[derive(Template)]

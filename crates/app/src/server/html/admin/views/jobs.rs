@@ -6,8 +6,8 @@ use serde::Deserialize;
 use serde_json::Value;
 use uuid::Uuid;
 
-use crate::auth::RequireAdmin;
 use crate::auth::UserListItem;
+use crate::server::auth::RequireAdmin;
 use crate::server::html::{is_htmx, wrap_bare};
 use crate::state::AppState;
 

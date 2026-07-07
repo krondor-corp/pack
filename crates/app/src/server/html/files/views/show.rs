@@ -4,7 +4,7 @@ use askama::Template;
 use axum::extract::{Path, Query, State};
 use axum::response::{Html, IntoResponse, Redirect};
 
-use crate::auth::RequireUser;
+use crate::server::auth::RequireUser;
 use crate::server::html::files::template::FileFormTemplate;
 use crate::server::html::files::tree::{self, parse_filter, FilterQuery, TreeEntry};
 use crate::server::html::{is_htmx, wrap};

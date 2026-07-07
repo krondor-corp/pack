@@ -8,7 +8,7 @@ use axum::extract::State;
 use axum::routing::post;
 use axum::{Json, Router};
 
-use crate::auth::Caller;
+use crate::server::auth::Caller;
 use crate::server::mcp::{JsonRpcRequest, JsonRpcResponse};
 use crate::server::procedures::Ctx;
 use crate::state::AppState;
