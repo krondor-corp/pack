@@ -699,9 +699,15 @@ async fn seed_tag(db: &Database, name: &str, color: &str, desc: Option<&str>) {
         .flatten()
         .is_none()
     {
-        TagDefinition::create(name, color, desc, user_id, db)
-            .await
-            .expect("seed tag");
+        TagDefinition::create(
+            &pack_app::fs::tags::parse(name).expect("valid test tag"),
+            color,
+            desc,
+            user_id,
+            db,
+        )
+        .await
+        .expect("seed tag");
     }
 }
 

@@ -69,13 +69,13 @@ pub async fn handler(
         .map(|t| TagFacet {
             name: t.name().to_string(),
             color: t.color().to_string(),
-            is_active: active_tag == Some(t.name()),
+            is_active: active_tag == Some(t.name().as_str()),
         })
         .collect();
 
     let (docs, empty_reason) = match active_tag {
         Some(tag_name) => {
-            if !definitions.iter().any(|t| t.name() == tag_name) {
+            if !definitions.iter().any(|t| t.name().as_str() == tag_name) {
                 (Vec::new(), Some("No such active tag."))
             } else {
                 match FsNode::find_by_tags(&state.database, &[tag_name], user.id()).await {

@@ -7,7 +7,7 @@ use uuid::Uuid;
 
 use crate::auth::User;
 use crate::db::Database;
-use crate::fs::tags::TagDefinition;
+use crate::fs::tags::{Tag, TagDefinition};
 use crate::profiles::Profile;
 
 const TOKEN_PREFIX: &str = "pk_";
@@ -74,8 +74,8 @@ impl ApiKey {
     }
 
     /// Just the tag names, e.g. for write-stamping documents.
-    pub fn tag_names(&self) -> Vec<String> {
-        self.tags.iter().map(|t| t.name().to_string()).collect()
+    pub fn tag_names(&self) -> Vec<Tag> {
+        self.tags.iter().map(|t| t.name().clone()).collect()
     }
 
     /// Mint a new key attached to `profile_id` (must belong to `user_id`; an

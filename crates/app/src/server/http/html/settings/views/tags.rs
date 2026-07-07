@@ -1,5 +1,5 @@
 use crate::fs::tags;
-use crate::fs::tags::TagDefinition;
+use crate::fs::tags::{Tag, TagDefinition};
 use askama::Template;
 use axum::extract::{Form, Path, State};
 use axum::http::{HeaderMap, StatusCode};
@@ -111,11 +111,11 @@ async fn create(
     headers: HeaderMap,
     Form(form): Form<CreateForm>,
 ) -> impl IntoResponse {
-    let (name, color, description, err) = normalise_input(form.name, form.color, form.description);
-
-    if let Some(e) = err {
-        return render_list_page(&state, user.id(), Some(e), &headers).await;
-    }
+    let (name, color, description) = normalise_input(form.name, form.color, form.description);
+    let name = match name {
+        Ok(t) => t,
+        Err(e) => return render_list_page(&state, user.id(), Some(e), &headers).await,
+    };
 
     // A `namespace:value` name files the tag under that namespace (the prefix
     // *is* the namespace — nothing to materialize). Shape is enforced by
@@ -160,11 +160,11 @@ async fn update(
     Path(id): Path<Uuid>,
     Form(form): Form<UpdateForm>,
 ) -> impl IntoResponse {
-    let (name, color, description, err) = normalise_input(form.name, form.color, form.description);
-
-    if let Some(e) = err {
-        return (StatusCode::BAD_REQUEST, e).into_response();
-    }
+    let (name, color, description) = normalise_input(form.name, form.color, form.description);
+    let name = match name {
+        Ok(t) => t,
+        Err(e) => return (StatusCode::BAD_REQUEST, e).into_response(),
+    };
 
     match TagDefinition::update(
         id,
@@ -347,8 +347,7 @@ fn normalise_input(
     name: String,
     color: String,
     description: Option<String>,
-) -> (String, String, Option<String>, Option<String>) {
-    let name = name.trim().to_string();
+) -> (Result<Tag, String>, String, Option<String>) {
     let color = normalise_color(&color);
     let description = description.and_then(|d| {
         let t = d.trim();
@@ -359,13 +358,9 @@ fn normalise_input(
         }
     });
 
-    let err = if let Err(e) = tags::parse(&name) {
-        Some(format!("invalid tag name: {e}"))
-    } else {
-        None
-    };
+    let name = tags::parse(name.trim()).map_err(|e| format!("invalid tag name: {e}"));
 
-    (name, color, description, err)
+    (name, color, description)
 }
 
 fn normalise_color(input: &str) -> String {
@@ -390,16 +385,15 @@ mod tests {
 
     #[test]
     fn input_normalisation_trims_and_validates() {
-        let (name, _, desc, err) =
+        let (name, _, desc) =
             normalise_input("  hello ".into(), "#ef4444".into(), Some("  ".into()));
-        assert_eq!(name, "hello");
+        assert_eq!(name.unwrap().as_str(), "hello");
         assert!(desc.is_none());
-        assert!(err.is_none());
     }
 
     #[test]
     fn input_normalisation_rejects_whitespace_in_tag() {
-        let (_, _, _, err) = normalise_input("bad tag".into(), "#ef4444".into(), None);
-        assert!(err.is_some());
+        let (name, _, _) = normalise_input("bad tag".into(), "#ef4444".into(), None);
+        assert!(name.is_err());
     }
 }

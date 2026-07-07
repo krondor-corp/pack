@@ -55,7 +55,7 @@ impl Procedure for ListTags {
         let tags = tags
             .iter()
             .filter(|t| match prefix.as_deref() {
-                Some(p) if !p.is_empty() => t.name().to_lowercase().starts_with(p),
+                Some(p) if !p.is_empty() => t.name().as_str().to_lowercase().starts_with(p),
                 _ => true,
             })
             .map(TagSummary::from)

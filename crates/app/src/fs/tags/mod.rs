@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 
 pub use definition::TagDefinition;
 pub use parse::{parse, ParseError};
-pub use validate::{validate, ValidateError};
+pub use validate::ValidateError;
 
 /// A parsed, syntactically-valid tag name.
 ///
@@ -18,11 +18,20 @@ pub use validate::{validate, ValidateError};
 ///
 /// A `Tag` value does not guarantee registry membership; for that, run it
 /// through [`validate`] which checks `tag_definition`.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(
+    Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, sqlx::Type,
+)]
 #[serde(into = "String", try_from = "String")]
+#[sqlx(transparent)]
 pub struct Tag(String);
 
 impl Tag {
+    /// Wrap a name already proven valid — ONLY for values read back from the
+    /// database (every write path parses). Not for external input.
+    pub(crate) fn trusted(name: String) -> Self {
+        Self(name)
+    }
+
     pub fn as_str(&self) -> &str {
         &self.0
     }

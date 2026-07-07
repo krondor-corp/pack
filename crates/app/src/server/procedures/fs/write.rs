@@ -3,6 +3,7 @@
 use async_trait::async_trait;
 use serde_json::{json, Value};
 
+use crate::fs::tags::Tag;
 use crate::fs::{FsNode, ResolveState};
 use pack_api::fs::*;
 
@@ -82,10 +83,14 @@ impl Procedure for FsWrite {
         // no reason to re-read content we just wrote.
         let tags = if self.tags.is_none() && !ctx.has_stamp() {
             // No tag changes — report the document's real (surviving) tags.
-            FsNode::tag_names(&state.database, node.id()).await?
+            FsNode::tag_names(&state.database, node.id())
+                .await?
+                .into_iter()
+                .map(Tag::into_inner)
+                .collect()
         } else {
             let base = match self.tags {
-                Some(v) => v,
+                Some(v) => crate::server::procedures::parse_tags(v)?,
                 None => FsNode::tag_names(&state.database, node.id()).await?,
             };
             let names = ctx.stamp_tags(base);

@@ -6,7 +6,7 @@ use uuid::Uuid;
 
 use crate::db::Database;
 use crate::fs::document::DocumentChunk;
-use crate::fs::tags::{self, ValidateError};
+use crate::fs::tags::{Tag, ValidateError};
 use crate::fs::FsPath;
 
 #[derive(Debug, thiserror::Error)]
@@ -703,17 +703,16 @@ impl FsNode {
     pub async fn set_tags(
         db: &Database,
         id: Uuid,
-        raw_tags: &[String],
+        tags: &[Tag],
         user_id: Uuid,
     ) -> Result<FsNode, FsError> {
-        // Syntax check + dedup locally; registry membership is resolved in ONE
-        // query inside the transaction below, so a tag can't be archived
-        // between validation and the junction insert.
-        let mut names: Vec<String> = Vec::with_capacity(raw_tags.len());
-        for raw in raw_tags {
-            let tag = tags::parse(raw).map_err(ValidateError::from)?;
-            if !names.contains(&tag.as_str().to_string()) {
-                names.push(tag.into_inner());
+        // Callers hold parse proof (`Tag`); dedup locally, then resolve
+        // registry membership in ONE query inside the transaction below, so a
+        // tag can't be archived between validation and the junction insert.
+        let mut names: Vec<String> = Vec::with_capacity(tags.len());
+        for tag in tags {
+            if !names.iter().any(|n| n == tag.as_str()) {
+                names.push(tag.as_str().to_string());
             }
         }
 
@@ -823,7 +822,7 @@ impl FsNode {
     /// The node's own active tag names — a junction-only read for callers that
     /// don't need content (write paths return base-table rows with empty
     /// `tags`, and re-reading the whole document just for names is wasteful).
-    pub async fn tag_names(db: &Database, id: Uuid) -> Result<Vec<String>, FsError> {
+    pub async fn tag_names(db: &Database, id: Uuid) -> Result<Vec<Tag>, FsError> {
         let rows: Vec<(String,)> = sqlx::query_as(
             "SELECT td.name FROM fs_node_tag jt \
              JOIN tag_definition td ON td.id = jt.tag_definition_id \
@@ -833,7 +832,7 @@ impl FsNode {
         .bind(id)
         .fetch_all(&**db)
         .await?;
-        Ok(rows.into_iter().map(|(n,)| n).collect())
+        Ok(rows.into_iter().map(|(n,)| Tag::trusted(n)).collect())
     }
 
     /// Tag names inherited at `path` from ancestor folders (the path itself

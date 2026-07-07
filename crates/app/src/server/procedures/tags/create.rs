@@ -33,8 +33,7 @@ impl Procedure for CreateTag {
     }
 
     async fn run(self, ctx: &Ctx<'_>) -> Result<CreateTagOutput, ProcedureError> {
-        let name = self.name.trim();
-        crate::fs::tags::parse(name)
+        let name = crate::fs::tags::parse(self.name.trim())
             .map_err(|e| ProcedureError::InvalidParams(format!("invalid tag name: {e}")))?;
 
         let color = match self.color.as_deref().map(str::trim) {
@@ -48,7 +47,7 @@ impl Procedure for CreateTag {
             .filter(|d| !d.is_empty());
 
         match TagDefinition::create(
-            name,
+            &name,
             &color,
             description,
             ctx.user.id(),

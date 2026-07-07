@@ -90,10 +90,10 @@ pub async fn handler(
             .await
             .unwrap_or_default()
             .into_iter()
-            .filter(|t| t.name().to_lowercase().contains(&needle))
+            .filter(|t| t.name().as_str().to_lowercase().contains(&needle))
             .take(TAG_LIMIT)
             .map(|t| TagHit {
-                url: format!("/search?tags={}", urlencoding_simple(t.name())),
+                url: format!("/search?tags={}", urlencoding_simple(t.name().as_str())),
                 name: t.name().to_string(),
                 color: t.color().to_string(),
             })

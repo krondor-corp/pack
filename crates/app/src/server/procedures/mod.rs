@@ -27,6 +27,7 @@ use serde_json::{json, Value};
 use crate::auth::{ApiKey, User};
 pub use pack_api::Method;
 
+use crate::fs::tags::Tag;
 use crate::state::AppState;
 
 /// Per-call context. Bundles the authenticated principal and shared app state
@@ -46,7 +47,7 @@ impl Ctx<'_> {
     /// a key scoped to profile tags carries them onto each write through it,
     /// so an agent can't forget to label its project. Merges the key's tags
     /// into `names`, sorted and deduped. Session callers pass through as-is.
-    pub fn stamp_tags(&self, mut names: Vec<String>) -> Vec<String> {
+    pub fn stamp_tags(&self, mut names: Vec<Tag>) -> Vec<Tag> {
         if let Some(key) = self.api_key {
             names.extend(key.tag_names());
         }
@@ -90,6 +91,19 @@ impl From<crate::fs::FsError> for ProcedureError {
         };
         ProcedureError::Failed(msg)
     }
+}
+
+/// Parse a `tags` param into proof-carrying [`Tag`]s, rendering failures as
+/// `InvalidParams` (`-32602`) — a malformed tag name is a caller mistake.
+pub(in crate::server::procedures) fn parse_tags(
+    raw: Vec<String>,
+) -> Result<Vec<Tag>, ProcedureError> {
+    raw.into_iter()
+        .map(|r| {
+            crate::fs::tags::parse(&r)
+                .map_err(|e| ProcedureError::InvalidParams(format!("invalid tag name: {e}")))
+        })
+        .collect()
 }
 
 /// Parse a `path` param, rendering failures as `InvalidParams` (`-32602`) —

@@ -6,7 +6,7 @@ use sqlx::{FromRow, Row};
 use uuid::Uuid;
 
 use crate::db::Database;
-use crate::fs::tags::TagDefinition;
+use crate::fs::tags::{Tag, TagDefinition};
 
 /// A named, reusable bundle of tags owned by a user. Attached to an API key
 /// (`api_keys.profile_id`) to define what that key write-stamps. Tags are
@@ -55,8 +55,8 @@ impl Profile {
     }
 
     /// Tag names (canonical strings), e.g. for write-stamping documents.
-    pub fn tag_names(&self) -> Vec<String> {
-        self.tags.iter().map(|t| t.name().to_string()).collect()
+    pub fn tag_names(&self) -> Vec<Tag> {
+        self.tags.iter().map(|t| t.name().clone()).collect()
     }
 
     /// True if `tag_id` is in this profile's tag set (for UI pre-checking).

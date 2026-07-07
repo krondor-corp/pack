@@ -71,7 +71,7 @@ impl Procedure for SetTags {
         // API-key write-stamp (Ctx::stamp_tags): always include the key's
         // scope tags so a project-scoped key can't drop its own project tag
         // on a replace.
-        let names = ctx.stamp_tags(self.tags);
+        let names = ctx.stamp_tags(crate::server::procedures::parse_tags(self.tags)?);
 
         match FsNode::set_tags(db, node_id, &names, ctx.user.id()).await {
             Ok(node) => Ok(SetTagsOutput {

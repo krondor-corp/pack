@@ -7,7 +7,7 @@ use std::collections::HashMap;
 use pack_app::auth::{User, UserPatch};
 use pack_app::db::types::Email;
 use pack_app::db::Database;
-use pack_app::fs::tags::TagDefinition;
+use pack_app::fs::tags::{parse as parse_tag, TagDefinition};
 use pack_app::fs::FsNode;
 use pack_app::fs::FsPath;
 use pack_app::tasks::ChunkAndEmbedTask;
@@ -269,7 +269,14 @@ async fn seed_tags(db: &Database, user_id: uuid::Uuid) -> anyhow::Result<()> {
             continue;
         }
         tracing::info!(tag = tag.name, "creating tag");
-        TagDefinition::create(tag.name, tag.color, Some(tag.description), user_id, db).await?;
+        TagDefinition::create(
+            &parse_tag(tag.name).expect("valid seed tag name"),
+            tag.color,
+            Some(tag.description),
+            user_id,
+            db,
+        )
+        .await?;
     }
 
     Ok(())
@@ -302,7 +309,11 @@ async fn seed_corpus(db: &Database, user_id: uuid::Uuid) -> anyhow::Result<()> {
     // Pass 3 — tag assignment. Requires tag_definition rows from seed_tags.
     for doc in CORPUS {
         let id = ids[doc.path];
-        let tags: Vec<String> = doc.tags.iter().map(|s| (*s).to_string()).collect();
+        let tags: Vec<_> = doc
+            .tags
+            .iter()
+            .map(|s| parse_tag(s).expect("valid seed tag name"))
+            .collect();
         FsNode::set_tags(db, id, &tags, user_id).await?;
     }
 

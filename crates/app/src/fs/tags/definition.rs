@@ -1,10 +1,9 @@
-use std::collections::HashSet;
-
 use chrono::{DateTime, Utc};
 use serde::Serialize;
 use uuid::Uuid;
 
 use crate::db::Database;
+use crate::fs::tags::Tag;
 
 /// A row in the `tag_definition` registry, owned by a user.
 ///
@@ -16,7 +15,7 @@ use crate::db::Database;
 pub struct TagDefinition {
     id: Uuid,
     user_id: Uuid,
-    name: String,
+    name: Tag,
     color: String,
     description: Option<String>,
     archived_at: Option<DateTime<Utc>>,
@@ -33,7 +32,7 @@ impl TagDefinition {
         self.user_id
     }
 
-    pub fn name(&self) -> &str {
+    pub fn name(&self) -> &Tag {
         &self.name
     }
 
@@ -48,7 +47,7 @@ impl TagDefinition {
     /// The namespace (facet) this tag belongs to — the `name` prefix before the
     /// first `:`. `None` for a loose tag (no colon). Derived, not stored.
     pub fn namespace(&self) -> Option<&str> {
-        self.name.split_once(':').map(|(prefix, _)| prefix)
+        self.name.as_str().split_once(':').map(|(prefix, _)| prefix)
     }
 
     /// True if this tag belongs to the given namespace (for UI grouping).
@@ -58,7 +57,7 @@ impl TagDefinition {
 
     /// True if this tag has no namespace (loose — no `:` in the name).
     pub fn is_loose(&self) -> bool {
-        !self.name.contains(':')
+        !self.name.as_str().contains(':')
     }
 
     pub fn archived_at(&self) -> Option<&DateTime<Utc>> {
@@ -80,7 +79,7 @@ impl TagDefinition {
     /// Register a new tag under `user_id`. If `name` is `namespace:value`, the
     /// namespace is simply the prefix — there's no separate row to create.
     pub async fn create(
-        name: &str,
+        name: &Tag,
         color: &str,
         description: Option<&str>,
         user_id: Uuid,
@@ -162,7 +161,7 @@ impl TagDefinition {
     /// cascade.
     pub async fn update(
         id: Uuid,
-        name: &str,
+        name: &Tag,
         color: &str,
         description: Option<&str>,
         user_id: Uuid,
@@ -275,26 +274,5 @@ impl TagDefinition {
         .bind(user_id)
         .fetch_optional(&**db)
         .await
-    }
-
-    /// Return the subset of `names` that map to active rows in the user's pack.
-    pub async fn exists_batch(
-        names: &[&str],
-        user_id: Uuid,
-        db: &Database,
-    ) -> Result<HashSet<String>, sqlx::Error> {
-        if names.is_empty() {
-            return Ok(HashSet::new());
-        }
-        let owned: Vec<String> = names.iter().map(|s| s.to_string()).collect();
-        let rows: Vec<(String,)> = sqlx::query_as(
-            "SELECT name FROM tag_definition \
-             WHERE user_id = $1 AND name = ANY($2) AND archived_at IS NULL",
-        )
-        .bind(user_id)
-        .bind(&owned)
-        .fetch_all(&**db)
-        .await?;
-        Ok(rows.into_iter().map(|(n,)| n).collect())
     }
 }
