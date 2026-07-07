@@ -2,7 +2,7 @@ mod common;
 
 use chrono::{Duration, Utc};
 use common::TEST_USER_ID as U;
-use pack_app::fs::chunks::db as document_chunk;
+use pack_app::fs::chunks::DocumentChunk;
 use pack_app::fs::FsPath;
 use pack_app::fs::{FsNode, RmOptions};
 
@@ -44,7 +44,7 @@ async fn sweep_archived_deletes_old_only() {
     insert_chunk_at(&db, id, None).await;
 
     let cutoff = now - Duration::days(7);
-    let removed = document_chunk::sweep_archived(&db, cutoff).await.unwrap();
+    let removed = DocumentChunk::sweep_archived(&db, cutoff).await.unwrap();
     assert_eq!(removed, 1);
 
     let remaining: i64 =
@@ -59,7 +59,7 @@ async fn sweep_archived_deletes_old_only() {
 #[tokio::test]
 async fn sweep_archived_with_empty_table() {
     let db = db().await;
-    let removed = document_chunk::sweep_archived(&db, Utc::now())
+    let removed = DocumentChunk::sweep_archived(&db, Utc::now())
         .await
         .unwrap();
     assert_eq!(removed, 0);
@@ -95,10 +95,10 @@ async fn sweep_orphaned_deletes_only_detached_rows() {
     .unwrap();
 
     let cutoff = now - Duration::hours(24);
-    let removed = document_chunk::sweep_orphaned(&db, cutoff).await.unwrap();
+    let removed = DocumentChunk::sweep_orphaned(&db, cutoff).await.unwrap();
     assert_eq!(removed, 1, "only the 2d-old orphan is removed");
 
-    let counts = document_chunk::count(&db).await.unwrap();
+    let counts = DocumentChunk::count(&db).await.unwrap();
     assert_eq!(counts.archived, 1, "kept's archived row untouched");
     assert_eq!(counts.orphaned, 1, "fresh orphan still present");
 }
@@ -129,7 +129,7 @@ async fn prune_fs_node_history_keeps_most_recent_generations() {
     insert_chunk_at(&db, other_id, Some(now - Duration::minutes(2))).await;
 
     // Keep 3 generations per node. node had 7; 4 gens × 2 chunks = 8 rows pruned.
-    let removed = document_chunk::prune_fs_node_history(&db, 3).await.unwrap();
+    let removed = DocumentChunk::prune_fs_node_history(&db, 3).await.unwrap();
     assert_eq!(removed, 8);
 
     let node_archived: i64 = sqlx::query_scalar(
@@ -182,10 +182,10 @@ async fn prune_fs_node_history_ignores_orphans() {
     .await
     .unwrap();
 
-    let removed = document_chunk::prune_fs_node_history(&db, 1).await.unwrap();
+    let removed = DocumentChunk::prune_fs_node_history(&db, 1).await.unwrap();
     assert_eq!(removed, 0, "orphans are not touched by history prune");
 
-    let counts = document_chunk::count(&db).await.unwrap();
+    let counts = DocumentChunk::count(&db).await.unwrap();
     assert_eq!(counts.orphaned, 2);
 }
 
@@ -208,7 +208,7 @@ async fn count_reports_live_archived_orphaned() {
     // b: one live — will be orphaned by deleting b
     insert_chunk_at(&db, b_id, None).await;
 
-    let before = document_chunk::count(&db).await.unwrap();
+    let before = DocumentChunk::count(&db).await.unwrap();
     assert_eq!(before.live, 2);
     assert_eq!(before.archived, 1);
     assert_eq!(before.orphaned, 0);
@@ -222,7 +222,7 @@ async fn count_reports_live_archived_orphaned() {
     .await
     .unwrap();
 
-    let after = document_chunk::count(&db).await.unwrap();
+    let after = DocumentChunk::count(&db).await.unwrap();
     assert_eq!(after.live, 1, "a's live chunk remains");
     assert_eq!(after.archived, 1, "a's archived chunk remains");
     assert_eq!(

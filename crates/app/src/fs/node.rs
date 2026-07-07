@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::db::Database;
+use crate::fs::chunks::DocumentChunk;
 use crate::fs::tags::{self, ValidateError};
 use crate::fs::FsPath;
 
@@ -557,16 +558,7 @@ impl FsNode {
             ResolveState::Nothing => return Err(FsError::NotFound(path.to_string())),
             ResolveState::Document => {
                 let mut tx = db.begin().await?;
-                sqlx::query(
-                    "UPDATE document_chunk SET archived_at = NOW() \
-                     WHERE fs_node_id = ( \
-                         SELECT id FROM fs_node WHERE user_id = $1 AND path = $2 \
-                     ) AND archived_at IS NULL",
-                )
-                .bind(user_id)
-                .bind(path)
-                .execute(&mut *tx)
-                .await?;
+                DocumentChunk::archive_by_path(&mut *tx, user_id, path.as_str()).await?;
                 sqlx::query("DELETE FROM fs_node WHERE user_id = $1 AND path = $2")
                     .bind(user_id)
                     .bind(path)
@@ -592,18 +584,8 @@ impl FsNode {
                 }
 
                 let mut tx = db.begin().await?;
-                sqlx::query(
-                    "UPDATE document_chunk SET archived_at = NOW() \
-                     WHERE fs_node_id IN ( \
-                         SELECT id FROM fs_node \
-                         WHERE user_id = $1 AND (path = $2 OR path LIKE $3) \
-                     ) AND archived_at IS NULL",
-                )
-                .bind(user_id)
-                .bind(path)
-                .bind(&prefix)
-                .execute(&mut *tx)
-                .await?;
+                DocumentChunk::archive_by_path_prefix(&mut *tx, user_id, path.as_str(), &prefix)
+                    .await?;
                 sqlx::query(
                     "DELETE FROM fs_node \
                      WHERE user_id = $1 AND (path = $2 OR path LIKE $3)",

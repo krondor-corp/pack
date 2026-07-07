@@ -2,3 +2,5 @@
 
 pub mod chunking;
 pub mod db;
+
+pub use db::{ChunkCounts, DocumentChunk};

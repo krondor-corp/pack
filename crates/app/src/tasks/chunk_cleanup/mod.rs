@@ -11,7 +11,7 @@ use chrono::Utc;
 use tokio::sync::watch;
 
 use crate::db::Database;
-use crate::fs::chunks::db as document_chunk;
+use crate::fs::chunks::DocumentChunk;
 
 use crate::runtime;
 use crate::state::AppState;
@@ -60,7 +60,7 @@ async fn run_sweep(db: &Database) {
     let archived_cutoff = now - chrono::Duration::days(RETENTION_DAYS);
     let orphan_cutoff = now - chrono::Duration::hours(ORPHAN_RETENTION_HOURS);
 
-    let before = match document_chunk::count(db).await {
+    let before = match DocumentChunk::count(db).await {
         Ok(c) => Some(c),
         Err(e) => {
             tracing::warn!(error = %e, "chunk cleanup: failed to read pre-sweep counts");
@@ -69,7 +69,7 @@ async fn run_sweep(db: &Database) {
     };
 
     let removed_history =
-        match document_chunk::prune_fs_node_history(db, HISTORY_KEEP_PER_NODE).await {
+        match DocumentChunk::prune_fs_node_history(db, HISTORY_KEEP_PER_NODE).await {
             Ok(n) => n,
             Err(e) => {
                 tracing::error!(error = %e, "chunk cleanup: history prune failed");
@@ -77,7 +77,7 @@ async fn run_sweep(db: &Database) {
             }
         };
 
-    let removed_orphans = match document_chunk::sweep_orphaned(db, orphan_cutoff).await {
+    let removed_orphans = match DocumentChunk::sweep_orphaned(db, orphan_cutoff).await {
         Ok(n) => n,
         Err(e) => {
             tracing::error!(error = %e, "chunk cleanup: orphan sweep failed");
@@ -85,7 +85,7 @@ async fn run_sweep(db: &Database) {
         }
     };
 
-    let removed_archived = match document_chunk::sweep_archived(db, archived_cutoff).await {
+    let removed_archived = match DocumentChunk::sweep_archived(db, archived_cutoff).await {
         Ok(n) => n,
         Err(e) => {
             tracing::error!(error = %e, "chunk cleanup: archived sweep failed");
@@ -95,7 +95,7 @@ async fn run_sweep(db: &Database) {
 
     let removed = removed_history + removed_orphans + removed_archived;
 
-    match (before, document_chunk::count(db).await) {
+    match (before, DocumentChunk::count(db).await) {
         (Some(before), Ok(after)) => tracing::info!(
             removed,
             removed_history,
