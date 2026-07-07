@@ -66,7 +66,7 @@
             <fieldset class="profile-facet">
                 <legend class="profile-facet__legend">{{ ns }}</legend>
                 <div class="profile-facet__chips">
-                    {% for tag in tags %}{% if tag.in_namespace(ns) %}
+                    {% for tag in tags %}{% if tag.name().in_namespace(ns) %}
                     <label class="tagpick">
                         <input type="checkbox" name="tag_ids" value="{{ tag.id() }}" />
                         <span class="tagpick__chip" style="--tag-color: {{ tag.color() }}">{{ tag.name() }}</span>
@@ -78,7 +78,7 @@
             <fieldset class="profile-facet">
                 <legend class="profile-facet__legend">No namespace</legend>
                 <div class="profile-facet__chips">
-                    {% for tag in tags %}{% if tag.is_loose() %}
+                    {% for tag in tags %}{% if tag.name().is_loose() %}
                     <label class="tagpick">
                         <input type="checkbox" name="tag_ids" value="{{ tag.id() }}" />
                         <span class="tagpick__chip" style="--tag-color: {{ tag.color() }}">{{ tag.name() }}</span>
@@ -128,7 +128,7 @@
                     <fieldset class="profile-facet">
                         <legend class="profile-facet__legend">{{ ns }}</legend>
                         <div class="profile-facet__chips">
-                            {% for tag in tags %}{% if tag.in_namespace(ns) %}
+                            {% for tag in tags %}{% if tag.name().in_namespace(ns) %}
                             <label class="tagpick">
                                 <input type="checkbox" name="tag_ids" value="{{ tag.id() }}" {% if p.has_tag(tag.id()) %}checked{% endif %} />
                                 <span class="tagpick__chip" style="--tag-color: {{ tag.color() }}">{{ tag.name() }}</span>
@@ -140,7 +140,7 @@
                     <fieldset class="profile-facet">
                         <legend class="profile-facet__legend">No namespace</legend>
                         <div class="profile-facet__chips">
-                            {% for tag in tags %}{% if tag.is_loose() %}
+                            {% for tag in tags %}{% if tag.name().is_loose() %}
                             <label class="tagpick">
                                 <input type="checkbox" name="tag_ids" value="{{ tag.id() }}" {% if p.has_tag(tag.id()) %}checked{% endif %} />
                                 <span class="tagpick__chip" style="--tag-color: {{ tag.color() }}">{{ tag.name() }}</span>

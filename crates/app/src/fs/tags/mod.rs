@@ -30,6 +30,23 @@ impl Tag {
         &self.0
     }
 
+    /// The namespace (facet) this tag belongs to — the name prefix before the
+    /// first `:`. `None` for a loose tag (no colon). Derived, not stored.
+    /// `parse` guarantees both sides of the first `:` are non-empty.
+    pub fn namespace(&self) -> Option<&str> {
+        self.0.split_once(':').map(|(prefix, _)| prefix)
+    }
+
+    /// True if this tag belongs to the given namespace (for UI grouping).
+    pub fn in_namespace(&self, namespace: &str) -> bool {
+        self.namespace() == Some(namespace)
+    }
+
+    /// True for tags with no namespace prefix.
+    pub fn is_loose(&self) -> bool {
+        self.namespace().is_none()
+    }
+
     pub fn into_inner(self) -> String {
         self.0
     }

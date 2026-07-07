@@ -44,22 +44,6 @@ impl TagDefinition {
         self.description.as_deref()
     }
 
-    /// The namespace (facet) this tag belongs to — the `name` prefix before the
-    /// first `:`. `None` for a loose tag (no colon). Derived, not stored.
-    pub fn namespace(&self) -> Option<&str> {
-        self.name.as_str().split_once(':').map(|(prefix, _)| prefix)
-    }
-
-    /// True if this tag belongs to the given namespace (for UI grouping).
-    pub fn in_namespace(&self, namespace: &str) -> bool {
-        self.namespace() == Some(namespace)
-    }
-
-    /// True if this tag has no namespace (loose — no `:` in the name).
-    pub fn is_loose(&self) -> bool {
-        !self.name.as_str().contains(':')
-    }
-
     pub fn archived_at(&self) -> Option<&DateTime<Utc>> {
         self.archived_at.as_ref()
     }

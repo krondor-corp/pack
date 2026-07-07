@@ -123,7 +123,7 @@
             </tr>
         </thead>
         <tbody>
-            {% for tag in active %}{% if tag.in_namespace(ns) %}
+            {% for tag in active %}{% if tag.name().in_namespace(ns) %}
             {% include "partials/tag_row.html" %}
             {% endif %}{% endfor %}
         </tbody>
@@ -145,7 +145,7 @@
             </tr>
         </thead>
         <tbody>
-            {% for tag in active %}{% if tag.is_loose() %}
+            {% for tag in active %}{% if tag.name().is_loose() %}
             {% include "partials/tag_row.html" %}
             {% endif %}{% endfor %}
         </tbody>
