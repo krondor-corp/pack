@@ -1,4 +1,5 @@
 use crate::fs::tags;
+use crate::fs::tags::definition::TagDefinitionPatch;
 use crate::fs::tags::{Tag, TagDefinition};
 use askama::Template;
 use axum::extract::{Form, Path, State};
@@ -166,18 +167,25 @@ async fn update(
         Err(e) => return (StatusCode::BAD_REQUEST, e).into_response(),
     };
 
-    match TagDefinition::update(
-        id,
-        &name,
-        &color,
-        description.as_deref(),
-        user.id(),
-        &state.database,
-    )
-    .await
-    {
-        Ok(Some(tag)) => Html(render_tag_row(&tag)).into_response(),
-        Ok(None) => (StatusCode::NOT_FOUND, "tag not found").into_response(),
+    let tag = match TagDefinition::find_by_id(id, user.id(), &state.database).await {
+        Ok(Some(t)) => t,
+        Ok(None) => return (StatusCode::NOT_FOUND, "tag not found").into_response(),
+        Err(e) => {
+            return (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                format!("failed to load tag: {e}"),
+            )
+                .into_response()
+        }
+    };
+
+    let patch = TagDefinitionPatch {
+        name: Some(name),
+        color: Some(color),
+        description: Some(description),
+    };
+    match tag.patch(patch, &state.database).await {
+        Ok(tag) => Html(render_tag_row(&tag)).into_response(),
         Err(e) => {
             let status = if e
                 .as_database_error()

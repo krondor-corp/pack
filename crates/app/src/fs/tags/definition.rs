@@ -1,5 +1,6 @@
 use chrono::{DateTime, Utc};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
+use struct_patch::Patch;
 use uuid::Uuid;
 
 use crate::db::Database;
@@ -11,15 +12,21 @@ use crate::fs::tags::Tag;
 /// users may each have an active `reading` tag without collision. There
 /// are no built-in tags. Tags are never hard-deleted: `archive`/`unarchive`
 /// toggle `archived_at`, and active queries filter archived rows by default.
-#[derive(Debug, Clone, Serialize, sqlx::FromRow)]
+#[derive(Debug, Clone, Serialize, sqlx::FromRow, Patch)]
+#[patch(attribute(derive(Debug, Default, Deserialize)))]
 pub struct TagDefinition {
+    #[patch(skip)]
     id: Uuid,
+    #[patch(skip)]
     user_id: Uuid,
     name: Tag,
     color: String,
     description: Option<String>,
+    #[patch(skip)]
     archived_at: Option<DateTime<Utc>>,
+    #[patch(skip)]
     created_at: DateTime<Utc>,
+    #[patch(skip)]
     updated_at: DateTime<Utc>,
 }
 
@@ -138,31 +145,28 @@ impl TagDefinition {
         Ok(())
     }
 
-    /// Update an existing tag. Only the owner's row is affected. Returns
-    /// `Ok(None)` if no active row for `(user_id, id)` exists. Name changes
+    /// Apply a partial update (struct-patch) and persist. Name changes
     /// propagate automatically — `fs_node`/`api_key` reference the tag by id
     /// through junction tables and resolve names live, so there is nothing to
     /// cascade.
-    pub async fn update(
-        id: Uuid,
-        name: &Tag,
-        color: &str,
-        description: Option<&str>,
-        user_id: Uuid,
+    pub async fn patch(
+        mut self,
+        patch: TagDefinitionPatch,
         db: &Database,
-    ) -> Result<Option<Self>, sqlx::Error> {
+    ) -> Result<Self, sqlx::Error> {
+        self.apply(patch);
         sqlx::query_as::<_, TagDefinition>(
             "UPDATE tag_definition
-             SET name = $1, color = $2, description = $3
+             SET name = $1, color = $2, description = $3, updated_at = NOW()
              WHERE id = $4 AND user_id = $5
              RETURNING *",
         )
-        .bind(name)
-        .bind(color)
-        .bind(description)
-        .bind(id)
-        .bind(user_id)
-        .fetch_optional(&**db)
+        .bind(&self.name)
+        .bind(&self.color)
+        .bind(&self.description)
+        .bind(self.id)
+        .bind(self.user_id)
+        .fetch_one(&**db)
         .await
     }
 
