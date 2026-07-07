@@ -9,11 +9,10 @@ pub mod refs;
 pub mod search;
 pub mod sync;
 pub mod tags;
-pub mod versions;
 
 pub use document::Document;
+pub use document::{DocumentVersion, VersionError};
 pub use node::{
     FsError, FsNode, FsNodeType, FsStat, LsOptions, ResolveResult, ResolveState, RmOptions,
 };
 pub use path::FsPath;
-pub use versions::{DocumentVersion, VersionError};

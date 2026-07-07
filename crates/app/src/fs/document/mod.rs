@@ -1,7 +1,9 @@
 pub mod chunk;
 pub mod chunking;
+pub mod version;
 
 pub use chunk::{ChunkCounts, DocumentChunk};
+pub use version::{DocumentVersion, VersionError};
 
 use super::node::{FsError, FsNode};
 use chunking::{chunk_markdown, Chunk};
