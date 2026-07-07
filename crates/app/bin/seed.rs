@@ -1,3 +1,7 @@
+//! Seed binary: populates a branch database with demo users, tags, and the
+//! markdown corpus under `fixtures/seed/`. See `docs/development/SEEDING.md`
+//! for the full flow (sentinel refs, passes, idempotency).
+
 use std::collections::HashMap;
 
 use pack_app::auth::{User, UserPatch};

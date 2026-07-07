@@ -79,7 +79,7 @@ For end-to-end tests that don't want to go through OAuth, forge a JWT against `S
 - A few sample documents under `/docs/`, `/notes/`.
 - A handful of tags.
 
-Edit `crates/app/bin/seed.rs` to adjust.
+Edit `crates/app/bin/seed.rs` to adjust — the corpus markdown lives in `fixtures/seed/`; see [SEEDING.md](SEEDING.md) for how the two fit together.
 
 ## Running one test
 

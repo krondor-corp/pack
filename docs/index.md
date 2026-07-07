@@ -28,6 +28,7 @@ Each user gets their own pack — files, tags, chunks, and background jobs are s
 - [Architecture](architecture/) — the runtime, task, and event model.
 - [Development](development/LOCAL.md) — day-to-day commands, branch DBs, migrations.
 - [Frontend](development/FRONTEND.md) — server-rendered askama + htmx with Rust/WASM islands.
+- [Seeding](development/SEEDING.md) — how `fixtures/seed/` + the seed binary populate a branch DB.
 - [Deployment](deployment/KAMAL.md) — production via Kamal.
 - [Patterns](PATTERNS.md) — code conventions.
 - [Reference](reference/) — MCP tool list, HTTP routes.
