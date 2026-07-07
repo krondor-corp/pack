@@ -64,6 +64,18 @@ impl Profile {
         self.tags.iter().any(|t| t.id() == tag_id)
     }
 
+    /// A profile's active tags, tolerating "no profile" — the hydration shape
+    /// API keys need (a key's tags ARE its attached profile's tags).
+    pub(crate) async fn tags_for(
+        db: &Database,
+        profile_id: Option<Uuid>,
+    ) -> Result<Vec<TagDefinition>, sqlx::Error> {
+        match profile_id {
+            Some(id) => Self::load_tags(db, id).await,
+            None => Ok(Vec::new()),
+        }
+    }
+
     /// Active tags only — archived tags stay linked (so unarchive restores
     /// them) but are excluded from hydration and write-stamping.
     async fn load_tags(db: &Database, profile_id: Uuid) -> Result<Vec<TagDefinition>, sqlx::Error> {

@@ -26,7 +26,7 @@ pub struct ApiKey {
     /// Profile this key is attached to (`profile`); its tags are write-stamped.
     profile_id: Option<Uuid>,
     // Tags from the attached profile. Not a column — `skip` so FromRow ignores
-    // it; populated by `load_profile_tags`.
+    // it; hydrated from the attached profile (`Profile::tags_for`).
     #[sqlx(skip)]
     tags: Vec<TagDefinition>,
 }
@@ -78,27 +78,6 @@ impl ApiKey {
         self.tags.iter().map(|t| t.name().to_string()).collect()
     }
 
-    /// Load the active tag rows of a key's attached profile (empty if no
-    /// profile). Archived tags are excluded — write-stamping an archived name
-    /// would fail `tags::validate` on every write through the key.
-    async fn load_profile_tags(
-        db: &Database,
-        profile_id: Option<Uuid>,
-    ) -> Result<Vec<TagDefinition>, sqlx::Error> {
-        let Some(profile_id) = profile_id else {
-            return Ok(Vec::new());
-        };
-        sqlx::query_as::<_, TagDefinition>(
-            "SELECT td.* FROM tag_definition td \
-             JOIN profile_tag pt ON pt.tag_definition_id = td.id \
-             WHERE pt.profile_id = $1 AND td.archived_at IS NULL \
-             ORDER BY td.name",
-        )
-        .bind(profile_id)
-        .fetch_all(&**db)
-        .await
-    }
-
     /// Mint a new key attached to `profile_id` (must belong to `user_id`; an
     /// unowned/unknown profile is dropped to NULL). Returns the row plus the
     /// raw token (shown once).
@@ -140,7 +119,7 @@ impl ApiKey {
             .fetch_one(&**db)
             .await?;
 
-        row.tags = Self::load_profile_tags(db, row.profile_id).await?;
+        row.tags = Profile::tags_for(db, row.profile_id).await?;
         Ok((row, raw_token))
     }
 
@@ -173,7 +152,7 @@ impl ApiKey {
             None => return Ok(None),
         };
 
-        key.tags = Self::load_profile_tags(db, key.profile_id).await?;
+        key.tags = Profile::tags_for(db, key.profile_id).await?;
 
         // Fire-and-forget last_used_at update — don't block auth on the write.
         let db_clone = db.clone();
