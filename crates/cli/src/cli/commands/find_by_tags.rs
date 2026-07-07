@@ -20,7 +20,7 @@ impl Op for FindByTags {
     fn run(&self, ctx: &Ctx) -> Result<Self::Output, RpcError> {
         let out = ctx.call_typed(
             pack_api::fs::find_by_tags::NAME,
-            &fs::FsFindByTagsInput {
+            &fs::FsFindByTags {
                 tags: self.tags.clone(),
             },
         )?;

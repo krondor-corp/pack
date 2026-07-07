@@ -2,4 +2,4 @@
 
 pub mod documents;
 
-pub use documents::{SearchDocuments, SearchHitOut, SearchInput, SearchOutput, TagMatch};
+pub use documents::{SearchDocuments, SearchHitOut, SearchOutput, TagMatch};

@@ -24,7 +24,7 @@ impl Op for ListTags {
     fn run(&self, ctx: &Ctx) -> Result<Self::Output, RpcError> {
         let out = ctx.call_typed(
             pack_api::tags::list::NAME,
-            &tags::ListTagsInput {
+            &tags::ListTags {
                 include_archived: self.include_archived,
                 prefix: self.prefix.clone(),
             },

@@ -35,7 +35,7 @@ impl Op for Write {
         };
         let out = ctx.call_typed(
             pack_api::fs::write::NAME,
-            &fs::FsWriteInput {
+            &fs::FsWrite {
                 path: self.path.clone(),
                 content: self.content.clone(),
                 tags,

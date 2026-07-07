@@ -4,9 +4,9 @@ use async_trait::async_trait;
 use serde_json::{json, Value};
 
 use crate::fs::tags::TagDefinition;
-use pack_api::tags::{CreateTagInput, CreateTagOutput};
+use pack_api::tags::CreateTagOutput;
 
-use crate::server::procedures::{schema_of, Ctx, Procedure, ProcedureError};
+use crate::server::procedures::{Ctx, Procedure, ProcedureError};
 
 // ---------- create_tag ----------
 
@@ -14,12 +14,12 @@ pub use pack_api::tags::create::CreateTag;
 
 #[async_trait]
 impl Procedure for CreateTag {
-    fn description(&self) -> &'static str {
+    fn description() -> &'static str {
         "Register a new tag. The name may be namespaced (e.g. 'project:pack' files it under the \
          'project' facet). Optional color (hex) and description. Fails if the name already exists."
     }
 
-    fn input_schema(&self) -> Value {
+    fn input_schema() -> Value {
         json!({
             "type": "object",
             "properties": {
@@ -32,24 +32,16 @@ impl Procedure for CreateTag {
         })
     }
 
-    fn output_schema(&self) -> Option<Value> {
-        Some(schema_of::<CreateTagOutput>())
-    }
-
-    async fn run(
-        &self,
-        ctx: &Ctx<'_>,
-        input: CreateTagInput,
-    ) -> Result<CreateTagOutput, ProcedureError> {
-        let name = input.name.trim();
+    async fn run(self, ctx: &Ctx<'_>) -> Result<CreateTagOutput, ProcedureError> {
+        let name = self.name.trim();
         crate::fs::tags::parse(name)
             .map_err(|e| ProcedureError::InvalidParams(format!("invalid tag name: {e}")))?;
 
-        let color = match input.color.as_deref().map(str::trim) {
+        let color = match self.color.as_deref().map(str::trim) {
             Some(c) if pack_api::tags::is_hex_color(c) => c.to_string(),
             _ => pack_api::tags::DEFAULT_COLOR.to_string(),
         };
-        let description = input
+        let description = self
             .description
             .as_deref()
             .map(str::trim)

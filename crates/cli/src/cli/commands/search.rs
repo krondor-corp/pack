@@ -52,7 +52,7 @@ impl Op for Search {
         };
         let out = ctx.call_typed(
             pack_api::search::documents::NAME,
-            &search::SearchInput {
+            &search::SearchDocuments {
                 query: self.query.clone(),
                 limit: self.limit,
                 tags,

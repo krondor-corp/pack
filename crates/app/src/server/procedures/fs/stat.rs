@@ -7,7 +7,7 @@ use crate::fs::FsNode;
 use pack_api::fs::*;
 
 use crate::server::procedures::parse_path;
-use crate::server::procedures::{schema_of, Ctx, Procedure, ProcedureError};
+use crate::server::procedures::{Ctx, Procedure, ProcedureError};
 
 // ---------- fs_stat ----------
 
@@ -15,11 +15,11 @@ pub use pack_api::fs::stat::FsStat;
 
 #[async_trait]
 impl Procedure for FsStat {
-    fn description(&self) -> &'static str {
+    fn description() -> &'static str {
         "Return metadata for a path without reading content: kind, size, tags, and timestamps."
     }
 
-    fn input_schema(&self) -> Value {
+    fn input_schema() -> Value {
         json!({
             "type": "object",
             "properties": { "path": { "type": "string" } },
@@ -28,12 +28,8 @@ impl Procedure for FsStat {
         })
     }
 
-    fn output_schema(&self) -> Option<Value> {
-        Some(schema_of::<FsStatOutput>())
-    }
-
-    async fn run(&self, ctx: &Ctx<'_>, input: FsStatInput) -> Result<FsStatOutput, ProcedureError> {
-        let path = parse_path(&input.path)?;
+    async fn run(self, ctx: &Ctx<'_>) -> Result<FsStatOutput, ProcedureError> {
+        let path = parse_path(&self.path)?;
         let stat = FsNode::stat(&ctx.state.database, &path, ctx.user.id()).await?;
         Ok(FsStatOutput {
             path: stat.path.as_str().to_string(),

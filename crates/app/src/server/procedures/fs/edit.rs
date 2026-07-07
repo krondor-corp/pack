@@ -7,7 +7,7 @@ use crate::fs::{DocumentVersion, FsNode};
 use pack_api::fs::*;
 
 use crate::server::procedures::parse_path;
-use crate::server::procedures::{schema_of, Ctx, Procedure, ProcedureError};
+use crate::server::procedures::{Ctx, Procedure, ProcedureError};
 
 // ---------- fs_edit ----------
 
@@ -15,7 +15,7 @@ pub use pack_api::fs::edit::FsEdit;
 
 #[async_trait]
 impl Procedure for FsEdit {
-    fn description(&self) -> &'static str {
+    fn description() -> &'static str {
         const_format::formatcp!(
             "Make a targeted edit to an existing document by replacing a unique substring. \
              `old_str` must appear EXACTLY ONCE in the file — include enough surrounding \
@@ -28,7 +28,7 @@ impl Procedure for FsEdit {
         )
     }
 
-    fn input_schema(&self) -> Value {
+    fn input_schema() -> Value {
         json!({
             "type": "object",
             "properties": {
@@ -41,14 +41,10 @@ impl Procedure for FsEdit {
         })
     }
 
-    fn output_schema(&self) -> Option<Value> {
-        Some(schema_of::<FsEditOutput>())
-    }
-
-    async fn run(&self, ctx: &Ctx<'_>, input: FsEditInput) -> Result<FsEditOutput, ProcedureError> {
+    async fn run(self, ctx: &Ctx<'_>) -> Result<FsEditOutput, ProcedureError> {
         let state = ctx.state;
-        let path = parse_path(&input.path)?;
-        let (old_str, new_str) = (input.old_str.as_str(), input.new_str.as_str());
+        let path = parse_path(&self.path)?;
+        let (old_str, new_str) = (self.old_str.as_str(), self.new_str.as_str());
 
         if old_str.is_empty() {
             return Err(ProcedureError::InvalidParams(

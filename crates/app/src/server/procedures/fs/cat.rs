@@ -7,7 +7,7 @@ use crate::fs::FsNode;
 use pack_api::fs::*;
 
 use crate::server::procedures::parse_path;
-use crate::server::procedures::{schema_of, Ctx, Procedure, ProcedureError};
+use crate::server::procedures::{Ctx, Procedure, ProcedureError};
 
 /// Cap on `fs_cat` content to keep responses bounded.
 const MAX_CAT_BYTES: usize = 256 * 1024;
@@ -18,12 +18,12 @@ pub use pack_api::fs::cat::FsCat;
 
 #[async_trait]
 impl Procedure for FsCat {
-    fn description(&self) -> &'static str {
+    fn description() -> &'static str {
         "Read a document by its pg-fs path. Returns the file's text content (capped at 256 KiB) \
          and metadata."
     }
 
-    fn input_schema(&self) -> Value {
+    fn input_schema() -> Value {
         json!({
             "type": "object",
             "properties": { "path": { "type": "string" } },
@@ -32,12 +32,8 @@ impl Procedure for FsCat {
         })
     }
 
-    fn output_schema(&self) -> Option<Value> {
-        Some(schema_of::<FsCatOutput>())
-    }
-
-    async fn run(&self, ctx: &Ctx<'_>, input: FsCatInput) -> Result<FsCatOutput, ProcedureError> {
-        let path = parse_path(&input.path)?;
+    async fn run(self, ctx: &Ctx<'_>) -> Result<FsCatOutput, ProcedureError> {
+        let path = parse_path(&self.path)?;
         let node = FsNode::cat(&ctx.state.database, &path, ctx.user.id()).await?;
         let full = node.content().unwrap_or("");
         let truncated = full.len() > MAX_CAT_BYTES;

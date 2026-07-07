@@ -118,18 +118,22 @@ pub fn schema_of<T: schemars::JsonSchema>() -> Value {
 }
 
 /// The server side of a wire [`Method`]: execution plus agent-facing
-/// metadata. The name and Input/Output types come from the `pack-api`
-/// contract — implement this on the api crate's marker type.
+/// metadata, implemented directly on the op's input struct — the params
+/// ARE the op, and `run(self, ctx)` consumes them.
 #[async_trait]
-pub trait Procedure: Method + Send + Sync {
-    fn description(&self) -> &'static str;
-    fn input_schema(&self) -> Value;
-    fn output_schema(&self) -> Option<Value> {
-        None
+pub trait Procedure: Method + 'static {
+    fn description() -> &'static str;
+    fn input_schema() -> Value;
+    fn output_schema() -> Option<Value> {
+        Some(schema_of::<Self::Output>())
     }
 
-    async fn run(&self, ctx: &Ctx<'_>, input: Self::Input) -> Result<Self::Output, ProcedureError>;
+    async fn run(self, ctx: &Ctx<'_>) -> Result<Self::Output, ProcedureError>;
 }
+
+/// Zero-sized adapter that lets a [`Procedure`] (whose instances are
+/// per-call inputs) live behind `dyn ErasedProcedure` in the registry.
+struct Shim<P>(std::marker::PhantomData<fn() -> P>);
 
 /// Object-safe view of a [`Procedure`]: untyped `Value -> Value`, so procedures
 /// can be stored behind `dyn` and dispatched by name. Provided automatically
@@ -144,18 +148,18 @@ pub trait ErasedProcedure: Send + Sync {
 }
 
 #[async_trait]
-impl<P: Procedure> ErasedProcedure for P {
+impl<P: Procedure> ErasedProcedure for Shim<P> {
     fn name(&self) -> &'static str {
         P::NAME
     }
     fn description(&self) -> &'static str {
-        Procedure::description(self)
+        P::description()
     }
     fn input_schema(&self) -> Value {
-        Procedure::input_schema(self)
+        P::input_schema()
     }
     fn output_schema(&self) -> Option<Value> {
-        Procedure::output_schema(self)
+        P::output_schema()
     }
 
     async fn invoke(&self, ctx: &Ctx<'_>, params: Value) -> Result<Value, ProcedureError> {
@@ -166,9 +170,9 @@ impl<P: Procedure> ErasedProcedure for P {
         } else {
             params
         };
-        let input: P::Input = serde_json::from_value(params)
+        let input: P = serde_json::from_value(params)
             .map_err(|e| ProcedureError::InvalidParams(e.to_string()))?;
-        let output = self.run(ctx, input).await?;
+        let output = input.run(ctx).await?;
         serde_json::to_value(output).map_err(|e| ProcedureError::Internal(e.to_string()))
     }
 }
@@ -215,19 +219,19 @@ impl ProcedureRegistry {
 /// `/mcp` over the same procedures wrapped as `Tool`s.
 pub fn registry() -> ProcedureRegistry {
     ProcedureRegistry::builder()
-        .with(ping::Ping)
-        .with(fs::ls::FsLs)
-        .with(fs::cat::FsCat)
-        .with(fs::stat::FsStat)
-        .with(fs::find_by_tags::FsFindByTags)
-        .with(fs::write::FsWrite)
-        .with(fs::edit::FsEdit)
-        .with(fs::rm::FsRm)
-        .with(search::documents::SearchDocuments)
-        .with(tags::list::ListTags)
-        .with(tags::get::GetTags)
-        .with(tags::create::CreateTag)
-        .with(tags::set::SetTags)
+        .with::<ping::Ping>()
+        .with::<fs::ls::FsLs>()
+        .with::<fs::cat::FsCat>()
+        .with::<fs::stat::FsStat>()
+        .with::<fs::find_by_tags::FsFindByTags>()
+        .with::<fs::write::FsWrite>()
+        .with::<fs::edit::FsEdit>()
+        .with::<fs::rm::FsRm>()
+        .with::<search::documents::SearchDocuments>()
+        .with::<tags::list::ListTags>()
+        .with::<tags::get::GetTags>()
+        .with::<tags::create::CreateTag>()
+        .with::<tags::set::SetTags>()
         .build()
 }
 
@@ -237,10 +241,11 @@ pub struct ProcedureRegistryBuilder {
 }
 
 impl ProcedureRegistryBuilder {
-    pub fn with<P: Procedure + 'static>(mut self, procedure: P) -> Self {
-        let name = P::NAME;
-        self.procs
-            .insert(name, Arc::new(procedure) as Arc<dyn ErasedProcedure>);
+    pub fn with<P: Procedure>(mut self) -> Self {
+        self.procs.insert(
+            P::NAME,
+            Arc::new(Shim::<P>(std::marker::PhantomData)) as Arc<dyn ErasedProcedure>,
+        );
         self
     }
 
@@ -265,7 +270,7 @@ mod tests {
 
     #[test]
     fn registry_lists_procedure_metadata() {
-        let registry = ProcedureRegistry::builder().with(Ping).build();
+        let registry = ProcedureRegistry::builder().with::<Ping>().build();
         let list = registry.list();
         assert_eq!(list.len(), 1);
         assert_eq!(list[0]["name"], "ping");

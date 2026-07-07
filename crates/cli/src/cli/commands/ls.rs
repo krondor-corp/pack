@@ -24,7 +24,7 @@ impl Op for Ls {
     fn run(&self, ctx: &Ctx) -> Result<Self::Output, RpcError> {
         let mut out: fs::FsLsOutput = ctx.call_typed(
             pack_api::fs::ls::NAME,
-            &fs::FsLsInput {
+            &fs::FsLs {
                 path: self.path.clone(),
             },
         )?;

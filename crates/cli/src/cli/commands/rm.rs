@@ -23,7 +23,7 @@ impl Op for Rm {
     fn run(&self, ctx: &Ctx) -> Result<Self::Output, RpcError> {
         let out = ctx.call_typed(
             pack_api::fs::rm::NAME,
-            &fs::FsRmInput {
+            &fs::FsRm {
                 path: self.path.clone(),
                 recursive: self.recursive,
             },

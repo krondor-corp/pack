@@ -22,7 +22,7 @@ impl Op for SetTags {
     fn run(&self, ctx: &Ctx) -> Result<Self::Output, RpcError> {
         let out = ctx.call_typed(
             pack_api::tags::set::NAME,
-            &tags::SetTagsInput {
+            &tags::SetTags {
                 path: self.path.clone(),
                 tags: self.tags.clone(),
             },

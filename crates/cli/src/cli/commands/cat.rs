@@ -19,7 +19,7 @@ impl Op for Cat {
     fn run(&self, ctx: &Ctx) -> Result<Self::Output, RpcError> {
         let out = ctx.call_typed(
             pack_api::fs::cat::NAME,
-            &fs::FsCatInput {
+            &fs::FsCat {
                 path: self.path.clone(),
             },
         )?;

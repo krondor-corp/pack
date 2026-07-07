@@ -5,9 +5,9 @@ use serde_json::{json, Value};
 
 use crate::fs::FsPath;
 use crate::fs::{FsError, FsNode, ResolveState};
-use pack_api::tags::{SetTagsInput, SetTagsOutput};
+use pack_api::tags::SetTagsOutput;
 
-use crate::server::procedures::{schema_of, Ctx, Procedure, ProcedureError};
+use crate::server::procedures::{Ctx, Procedure, ProcedureError};
 
 // ---------- set_tags ----------
 
@@ -15,7 +15,7 @@ pub use pack_api::tags::set::SetTags;
 
 #[async_trait]
 impl Procedure for SetTags {
-    fn description(&self) -> &'static str {
+    fn description() -> &'static str {
         const_format::formatcp!(
             "Replace the tag set on a document OR folder by path. Tagging a folder is inherited \
              by every document inside it (recursively) — searches and tag lookups match \
@@ -27,7 +27,7 @@ impl Procedure for SetTags {
         )
     }
 
-    fn input_schema(&self) -> Value {
+    fn input_schema() -> Value {
         json!({
             "type": "object",
             "properties": {
@@ -43,17 +43,9 @@ impl Procedure for SetTags {
         })
     }
 
-    fn output_schema(&self) -> Option<Value> {
-        Some(schema_of::<SetTagsOutput>())
-    }
-
-    async fn run(
-        &self,
-        ctx: &Ctx<'_>,
-        input: SetTagsInput,
-    ) -> Result<SetTagsOutput, ProcedureError> {
+    async fn run(self, ctx: &Ctx<'_>) -> Result<SetTagsOutput, ProcedureError> {
         let db = &ctx.state.database;
-        let path = FsPath::new(&input.path)
+        let path = FsPath::new(&self.path)
             .map_err(|e| ProcedureError::InvalidParams(format!("invalid path: {e}")))?;
 
         let node_id = match FsNode::resolve(db, &path, ctx.user.id()).await {
@@ -79,7 +71,7 @@ impl Procedure for SetTags {
         // API-key write-stamp (Ctx::stamp_tags): always include the key's
         // scope tags so a project-scoped key can't drop its own project tag
         // on a replace.
-        let names = ctx.stamp_tags(input.tags);
+        let names = ctx.stamp_tags(self.tags);
 
         match FsNode::set_tags(db, node_id, &names, ctx.user.id()).await {
             Ok(node) => Ok(SetTagsOutput {

@@ -7,7 +7,7 @@ use crate::fs::{FsNode, LsOptions};
 use pack_api::fs::*;
 
 use crate::server::procedures::parse_path;
-use crate::server::procedures::{schema_of, Ctx, Procedure, ProcedureError};
+use crate::server::procedures::{Ctx, Procedure, ProcedureError};
 
 // ---------- fs_ls ----------
 
@@ -15,13 +15,13 @@ pub use pack_api::fs::ls::FsLs;
 
 #[async_trait]
 impl Procedure for FsLs {
-    fn description(&self) -> &'static str {
+    fn description() -> &'static str {
         "List the immediate children of a directory in the document filesystem. \
          Returns each entry's path, kind (document|folder), size in bytes (for documents), \
          tags, and last-updated timestamp."
     }
 
-    fn input_schema(&self) -> Value {
+    fn input_schema() -> Value {
         json!({
             "type": "object",
             "properties": {
@@ -32,12 +32,8 @@ impl Procedure for FsLs {
         })
     }
 
-    fn output_schema(&self) -> Option<Value> {
-        Some(schema_of::<FsLsOutput>())
-    }
-
-    async fn run(&self, ctx: &Ctx<'_>, input: FsLsInput) -> Result<FsLsOutput, ProcedureError> {
-        let path = parse_path(&input.path)?;
+    async fn run(self, ctx: &Ctx<'_>) -> Result<FsLsOutput, ProcedureError> {
+        let path = parse_path(&self.path)?;
         let opts = LsOptions {
             deep: false,
             ..Default::default()

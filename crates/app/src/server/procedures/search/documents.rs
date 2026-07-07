@@ -7,11 +7,11 @@
 use async_trait::async_trait;
 use serde_json::{json, Value};
 
-use pack_api::search::{SearchHitOut, SearchInput, SearchOutput, TagMatch};
+use pack_api::search::{SearchHitOut, SearchOutput, TagMatch};
 
 use crate::fs::search::{search_documents, SearchError, SearchHit};
 
-use crate::server::procedures::{schema_of, Ctx, Procedure, ProcedureError};
+use crate::server::procedures::{Ctx, Procedure, ProcedureError};
 
 /// Internal ceiling when a tag filter is applied — we fetch this many raw
 /// hits from the embedder, then whittle down with the tag filter.
@@ -21,7 +21,7 @@ pub use pack_api::search::documents::SearchDocuments;
 
 #[async_trait]
 impl Procedure for SearchDocuments {
-    fn description(&self) -> &'static str {
+    fn description() -> &'static str {
         "Semantic search over indexed document chunks. Returns up to `limit` hits ordered by \
          cosine similarity. Each hit carries the fs_node path, the heading-path breadcrumb, the \
          chunk content, and a score in [-1, 1]. Pass `tags` (case-insensitive, friendly names \
@@ -30,7 +30,7 @@ impl Procedure for SearchDocuments {
          error. An empty query returns no hits."
     }
 
-    fn input_schema(&self) -> Value {
+    fn input_schema() -> Value {
         json!({
             "type": "object",
             "properties": {
@@ -56,15 +56,11 @@ impl Procedure for SearchDocuments {
         })
     }
 
-    fn output_schema(&self) -> Option<Value> {
-        Some(schema_of::<SearchOutput>())
-    }
-
-    async fn run(&self, ctx: &Ctx<'_>, input: SearchInput) -> Result<SearchOutput, ProcedureError> {
+    async fn run(self, ctx: &Ctx<'_>) -> Result<SearchOutput, ProcedureError> {
         let state = ctx.state;
 
         // Trim tag entries, rejecting blanks; an all-blank list collapses to none.
-        let raw_tags: Option<Vec<String>> = match input.tags {
+        let raw_tags: Option<Vec<String>> = match self.tags {
             None => None,
             Some(arr) => {
                 let mut out = Vec::with_capacity(arr.len());
@@ -84,7 +80,7 @@ impl Procedure for SearchDocuments {
             }
         };
 
-        let match_mode = input.match_mode.unwrap_or(TagMatch::Any);
+        let match_mode = self.match_mode.unwrap_or(TagMatch::Any);
 
         // Resolve friendly / mixed-case tag names to canonical TagDefinition.name.
         let canonical_tags = if let Some(raw) = &raw_tags {
@@ -105,7 +101,7 @@ impl Procedure for SearchDocuments {
 
         // The input schema documents 1..=50; enforce it here (schemas aren't
         // validated at the transport) so callers can't push the raw limit up.
-        let user_limit = input.limit.map(|v| v.clamp(1, 50));
+        let user_limit = self.limit.map(|v| v.clamp(1, 50));
         let search_limit = if canonical_tags.is_some() {
             Some(TAG_FILTER_OVERFETCH)
         } else {
@@ -115,7 +111,7 @@ impl Procedure for SearchDocuments {
         let hits = search_documents(
             &state.database,
             &state.ai,
-            &input.query,
+            &self.query,
             search_limit,
             ctx.user.id(),
         )
@@ -142,7 +138,7 @@ impl Procedure for SearchDocuments {
             .collect();
 
         Ok(SearchOutput {
-            query: input.query,
+            query: self.query,
             tags: canonical_tags,
             match_mode: match_mode.as_str().to_string(),
             hits,
@@ -185,14 +181,14 @@ async fn resolve_tag_names(
     let mut resolved = Vec::with_capacity(raw.len());
     let mut unknown = Vec::new();
     let mut seen = std::collections::HashSet::new();
-    for input in raw {
-        match canonical_by_lower.get(&input.to_lowercase()) {
+    for raw_name in raw {
+        match canonical_by_lower.get(&raw_name.to_lowercase()) {
             Some(name) => {
                 if seen.insert(name.clone()) {
                     resolved.push(name.clone());
                 }
             }
-            None => unknown.push(input.clone()),
+            None => unknown.push(raw_name.clone()),
         }
     }
 

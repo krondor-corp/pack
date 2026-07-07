@@ -5,16 +5,6 @@ use serde::{Deserialize, Serialize};
 
 pub const NAME: &str = "search_documents";
 
-/// Marker type binding `NAME` to its typed input/output — the server
-/// implements `Procedure` on this, clients call through it.
-pub struct SearchDocuments;
-
-impl crate::Method for SearchDocuments {
-    const NAME: &'static str = NAME;
-    type Input = SearchInput;
-    type Output = SearchOutput;
-}
-
 /// How tag filters combine.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -33,7 +23,7 @@ impl TagMatch {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct SearchInput {
+pub struct SearchDocuments {
     pub query: String,
     #[serde(default)]
     pub limit: Option<u32>,
@@ -41,6 +31,11 @@ pub struct SearchInput {
     pub tags: Option<Vec<String>>,
     #[serde(rename = "match", default)]
     pub match_mode: Option<TagMatch>,
+}
+
+impl crate::Method for SearchDocuments {
+    const NAME: &'static str = NAME;
+    type Output = SearchOutput;
 }
 
 /// One semantic-search hit.

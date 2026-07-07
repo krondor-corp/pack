@@ -4,9 +4,9 @@ use async_trait::async_trait;
 use serde_json::{json, Value};
 
 use crate::fs::tags::TagDefinition;
-use pack_api::tags::{ListTagsInput, ListTagsOutput};
+use pack_api::tags::ListTagsOutput;
 
-use crate::server::procedures::{schema_of, Ctx, Procedure, ProcedureError};
+use crate::server::procedures::{Ctx, Procedure, ProcedureError};
 
 use pack_api::tags::TagSummary;
 
@@ -16,7 +16,7 @@ pub use pack_api::tags::list::ListTags;
 
 #[async_trait]
 impl Procedure for ListTags {
-    fn description(&self) -> &'static str {
+    fn description() -> &'static str {
         "List tag definitions with their metadata (id, name, color, description, timestamps). \
          Returns active tags by default, ordered by name. Set `include_archived=true` to also \
          return archived tags. Optional `prefix` filters results to names that start with the \
@@ -24,7 +24,7 @@ impl Procedure for ListTags {
          `search_by_tags`."
     }
 
-    fn input_schema(&self) -> Value {
+    fn input_schema() -> Value {
         json!({
             "type": "object",
             "properties": {
@@ -42,24 +42,16 @@ impl Procedure for ListTags {
         })
     }
 
-    fn output_schema(&self) -> Option<Value> {
-        Some(schema_of::<ListTagsOutput>())
-    }
-
-    async fn run(
-        &self,
-        ctx: &Ctx<'_>,
-        input: ListTagsInput,
-    ) -> Result<ListTagsOutput, ProcedureError> {
+    async fn run(self, ctx: &Ctx<'_>) -> Result<ListTagsOutput, ProcedureError> {
         let db = &ctx.state.database;
-        let tags = if input.include_archived {
+        let tags = if self.include_archived {
             TagDefinition::list_including_archived(ctx.user.id(), db).await
         } else {
             TagDefinition::list(ctx.user.id(), db).await
         }
         .map_err(|e| ProcedureError::Internal(format!("database query failed: {e}")))?;
 
-        let prefix = input.prefix.map(|p| p.to_lowercase());
+        let prefix = self.prefix.map(|p| p.to_lowercase());
         let tags = tags
             .iter()
             .filter(|t| match prefix.as_deref() {

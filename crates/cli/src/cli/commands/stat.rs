@@ -19,7 +19,7 @@ impl Op for Stat {
     fn run(&self, ctx: &Ctx) -> Result<Self::Output, RpcError> {
         let out = ctx.call_typed(
             pack_api::fs::stat::NAME,
-            &fs::FsStatInput {
+            &fs::FsStat {
                 path: self.path.clone(),
             },
         )?;

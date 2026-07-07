@@ -5,9 +5,9 @@ use serde_json::{json, Value};
 
 use crate::fs::FsNode;
 use crate::fs::FsPath;
-use pack_api::tags::{GetTagsInput, GetTagsOutput};
+use pack_api::tags::GetTagsOutput;
 
-use crate::server::procedures::{schema_of, Ctx, Procedure, ProcedureError};
+use crate::server::procedures::{Ctx, Procedure, ProcedureError};
 
 // ---------- get_tags ----------
 
@@ -15,13 +15,13 @@ pub use pack_api::tags::get::GetTags;
 
 #[async_trait]
 impl Procedure for GetTags {
-    fn description(&self) -> &'static str {
+    fn description() -> &'static str {
         "Read the tags on a document or folder by path: its own (directly-assigned) tags and its \
          effective tags (own plus any inherited from ancestor folders). Non-existent / virtual \
          paths return empty own tags."
     }
 
-    fn input_schema(&self) -> Value {
+    fn input_schema() -> Value {
         json!({
             "type": "object",
             "properties": {
@@ -32,17 +32,9 @@ impl Procedure for GetTags {
         })
     }
 
-    fn output_schema(&self) -> Option<Value> {
-        Some(schema_of::<GetTagsOutput>())
-    }
-
-    async fn run(
-        &self,
-        ctx: &Ctx<'_>,
-        input: GetTagsInput,
-    ) -> Result<GetTagsOutput, ProcedureError> {
+    async fn run(self, ctx: &Ctx<'_>) -> Result<GetTagsOutput, ProcedureError> {
         let db = &ctx.state.database;
-        let path = FsPath::new(&input.path)
+        let path = FsPath::new(&self.path)
             .map_err(|e| ProcedureError::InvalidParams(format!("invalid path: {e}")))?;
 
         let (tags, effective_tags) = match FsNode::resolve(db, &path, ctx.user.id()).await {

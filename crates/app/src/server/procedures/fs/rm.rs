@@ -7,7 +7,7 @@ use crate::fs::{FsNode, RmOptions};
 use pack_api::fs::*;
 
 use crate::server::procedures::parse_path;
-use crate::server::procedures::{schema_of, Ctx, Procedure, ProcedureError};
+use crate::server::procedures::{Ctx, Procedure, ProcedureError};
 
 // ---------- fs_rm ----------
 
@@ -15,13 +15,13 @@ pub use pack_api::fs::rm::FsRm;
 
 #[async_trait]
 impl Procedure for FsRm {
-    fn description(&self) -> &'static str {
+    fn description() -> &'static str {
         "Delete a document at the given pg-fs path. The fs_node row is removed, but its \
          chunks are soft-archived so the search trail remains recoverable. \
          Refuses to remove non-empty folders unless `recursive: true`."
     }
 
-    fn input_schema(&self) -> Value {
+    fn input_schema() -> Value {
         json!({
             "type": "object",
             "properties": {
@@ -37,17 +37,13 @@ impl Procedure for FsRm {
         })
     }
 
-    fn output_schema(&self) -> Option<Value> {
-        Some(schema_of::<FsRmOutput>())
-    }
-
-    async fn run(&self, ctx: &Ctx<'_>, input: FsRmInput) -> Result<FsRmOutput, ProcedureError> {
-        let path = parse_path(&input.path)?;
+    async fn run(self, ctx: &Ctx<'_>) -> Result<FsRmOutput, ProcedureError> {
+        let path = parse_path(&self.path)?;
         FsNode::rm(
             &ctx.state.database,
             &path,
             &RmOptions {
-                recursive: input.recursive,
+                recursive: self.recursive,
             },
             ctx.user.id(),
         )

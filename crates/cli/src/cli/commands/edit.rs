@@ -27,7 +27,7 @@ impl Op for Edit {
     fn run(&self, ctx: &Ctx) -> Result<Self::Output, RpcError> {
         let out = ctx.call_typed(
             pack_api::fs::edit::NAME,
-            &fs::FsEditInput {
+            &fs::FsEdit {
                 path: self.path.clone(),
                 old_str: self.old.clone(),
                 new_str: self.new.clone(),

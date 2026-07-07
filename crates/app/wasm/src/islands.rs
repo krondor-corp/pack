@@ -10,10 +10,7 @@
 
 use std::cell::RefCell;
 
-use pack_api::tags::{
-    CreateTag, CreateTagInput, GetTags, GetTagsInput, ListTags, ListTagsInput, SetTags,
-    SetTagsInput, COLOR_PRESETS, DEFAULT_COLOR,
-};
+use pack_api::tags::{CreateTag, GetTags, ListTags, SetTags, COLOR_PRESETS, DEFAULT_COLOR};
 use serde_json::json;
 use wasm_bindgen::prelude::*;
 use wasm_bindgen::JsCast;
@@ -76,7 +73,7 @@ async fn rpc(method: &str, params: serde_json::Value) -> Result<serde_json::Valu
 /// Typed RPC call over a `pack_api::Method` contract: the method name,
 /// request serialization, and response parsing all come from the one
 /// definition the server implements — no strings, no hand-parsing.
-async fn call<M: pack_api::Method>(input: &M::Input) -> Result<M::Output, String> {
+async fn call<M: pack_api::Method>(input: &M) -> Result<M::Output, String> {
     let params = serde_json::to_value(input).map_err(|e| e.to_string())?;
     let res = rpc(M::NAME, params).await?;
     serde_json::from_value(res).map_err(|e| e.to_string())
@@ -87,7 +84,7 @@ async fn load_available() -> Vec<TagInfo> {
     if let Some(cached) = TAG_CACHE.with(|c| c.borrow().clone()) {
         return cached;
     }
-    let fresh: Vec<TagInfo> = call::<ListTags>(&ListTagsInput::default())
+    let fresh: Vec<TagInfo> = call(&ListTags::default())
         .await
         .map(|o| o.tags.into_iter().map(|t| (t.name, t.color)).collect())
         .unwrap_or_default();
@@ -302,7 +299,7 @@ fn tag_editor(props: &TagEditorProps) -> Html {
         let path = props.path.clone();
         use_effect_with(props.path.clone(), move |_| {
             spawn_local(async move {
-                match call::<GetTags>(&GetTagsInput { path }).await {
+                match call(&GetTags { path }).await {
                     Ok(out) => {
                         let inh: Vec<String> = out
                             .effective_tags
@@ -332,7 +329,7 @@ fn tag_editor(props: &TagEditorProps) -> Html {
             own.set(next.clone());
             let (own, error, path) = (own.clone(), error.clone(), path.clone());
             spawn_local(async move {
-                match call::<SetTags>(&SetTagsInput { path, tags: next }).await {
+                match call(&SetTags { path, tags: next }).await {
                     Ok(out) => own.set(out.tags),
                     Err(e) => error.set(Some(e)),
                 }
@@ -384,12 +381,12 @@ fn tag_editor(props: &TagEditorProps) -> Html {
                 on_add.clone(),
             );
             spawn_local(async move {
-                let input = CreateTagInput {
+                let input = CreateTag {
                     name: name.clone(),
                     color: Some(color.clone()),
                     description: None,
                 };
-                match call::<CreateTag>(&input).await {
+                match call(&input).await {
                     Ok(out) => {
                         let (nm, col) = (out.name, out.color);
                         cache_created_tag(&nm, &col);

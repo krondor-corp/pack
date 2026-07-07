@@ -7,7 +7,7 @@ use crate::fs::{FsNode, ResolveState};
 use pack_api::fs::*;
 
 use crate::server::procedures::parse_path;
-use crate::server::procedures::{schema_of, Ctx, Procedure, ProcedureError};
+use crate::server::procedures::{Ctx, Procedure, ProcedureError};
 
 // ---------- fs_write ----------
 
@@ -15,7 +15,7 @@ pub use pack_api::fs::write::FsWrite;
 
 #[async_trait]
 impl Procedure for FsWrite {
-    fn description(&self) -> &'static str {
+    fn description() -> &'static str {
         "Create or overwrite a document at the given pg-fs path. The file is queued for \
          re-chunking + embedding, so it becomes searchable shortly after the call returns. \
          Optional `tags` replaces the document's tag set in the same call. \
@@ -23,7 +23,7 @@ impl Procedure for FsWrite {
          when revising or replacing prior content."
     }
 
-    fn input_schema(&self) -> Value {
+    fn input_schema() -> Value {
         json!({
             "type": "object",
             "properties": {
@@ -45,19 +45,11 @@ impl Procedure for FsWrite {
         })
     }
 
-    fn output_schema(&self) -> Option<Value> {
-        Some(schema_of::<FsWriteOutput>())
-    }
-
-    async fn run(
-        &self,
-        ctx: &Ctx<'_>,
-        input: FsWriteInput,
-    ) -> Result<FsWriteOutput, ProcedureError> {
+    async fn run(self, ctx: &Ctx<'_>) -> Result<FsWriteOutput, ProcedureError> {
         let state = ctx.state;
-        let path = parse_path(&input.path)?;
+        let path = parse_path(&self.path)?;
 
-        if !input.overwrite {
+        if !self.overwrite {
             // Resolve to detect an existing document. Folders / virtual paths
             // can't be overwritten by `write` anyway — let `FsNode::write`
             // surface those errors so we don't duplicate its logic.
@@ -72,10 +64,10 @@ impl Procedure for FsWrite {
             }
         }
 
-        let body = if input.content.is_empty() {
+        let body = if self.content.is_empty() {
             None
         } else {
-            Some(input.content.as_str())
+            Some(self.content.as_str())
         };
         let node = FsNode::write(&state.database, &path, body, ctx.user.id()).await?;
 
@@ -88,11 +80,11 @@ impl Procedure for FsWrite {
         // the key's tags merged in. `tag_names` is a junction-only read — the
         // write's RETURNING row is base-table and carries no tags, and there's
         // no reason to re-read content we just wrote.
-        let tags = if input.tags.is_none() && !ctx.has_stamp() {
+        let tags = if self.tags.is_none() && !ctx.has_stamp() {
             // No tag changes — report the document's real (surviving) tags.
             FsNode::tag_names(&state.database, node.id()).await?
         } else {
-            let base = match input.tags {
+            let base = match self.tags {
                 Some(v) => v,
                 None => FsNode::tag_names(&state.database, node.id()).await?,
             };

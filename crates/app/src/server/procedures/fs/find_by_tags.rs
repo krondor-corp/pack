@@ -6,7 +6,7 @@ use serde_json::{json, Value};
 use crate::fs::FsNode;
 use pack_api::fs::*;
 
-use crate::server::procedures::{schema_of, Ctx, Procedure, ProcedureError};
+use crate::server::procedures::{Ctx, Procedure, ProcedureError};
 
 // ---------- fs_find_by_tags ----------
 
@@ -14,12 +14,12 @@ pub use pack_api::fs::find_by_tags::FsFindByTags;
 
 #[async_trait]
 impl Procedure for FsFindByTags {
-    fn description(&self) -> &'static str {
+    fn description() -> &'static str {
         "List documents whose tag set overlaps ANY of the given tags. Tags must be canonical \
          (e.g. 'email', 'user:<uuid>'). Returns matching paths with their full tag sets."
     }
 
-    fn input_schema(&self) -> Value {
+    fn input_schema() -> Value {
         json!({
             "type": "object",
             "properties": {
@@ -30,25 +30,17 @@ impl Procedure for FsFindByTags {
         })
     }
 
-    fn output_schema(&self) -> Option<Value> {
-        Some(schema_of::<FsFindByTagsOutput>())
-    }
-
-    async fn run(
-        &self,
-        ctx: &Ctx<'_>,
-        input: FsFindByTagsInput,
-    ) -> Result<FsFindByTagsOutput, ProcedureError> {
-        if input.tags.is_empty() {
+    async fn run(self, ctx: &Ctx<'_>) -> Result<FsFindByTagsOutput, ProcedureError> {
+        if self.tags.is_empty() {
             return Err(ProcedureError::InvalidParams(
                 "tags must be non-empty".into(),
             ));
         }
-        let borrowed: Vec<&str> = input.tags.iter().map(String::as_str).collect();
+        let borrowed: Vec<&str> = self.tags.iter().map(String::as_str).collect();
         let nodes = FsNode::find_by_tags(&ctx.state.database, &borrowed, ctx.user.id()).await?;
         let entries = nodes.iter().map(NodeSummary::from).collect();
         Ok(FsFindByTagsOutput {
-            tags: input.tags,
+            tags: self.tags,
             entries,
         })
     }

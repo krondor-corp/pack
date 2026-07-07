@@ -11,15 +11,14 @@ pub mod ping;
 pub mod search;
 pub mod tags;
 
+use schemars::JsonSchema;
 use serde::{de::DeserializeOwned, Serialize};
 
-/// A wire method: one op's JSON-RPC name and typed input/output, bound
-/// together as a single compile-time contract. Each op module defines a
-/// marker type implementing this; the server hangs its `Procedure`
-/// (execution) off it, and clients use it for typed calls — neither side
-/// can drift from the contract or from each other.
-pub trait Method {
+/// A wire method, implemented ON its input struct: the op's params, its
+/// JSON-RPC name, and its output type are one compile-time contract. The
+/// server implements `Procedure` (execution) on the same type; clients
+/// call it directly — `call(&FsCat { path }).await -> FsCatOutput`.
+pub trait Method: Serialize + DeserializeOwned + Send {
     const NAME: &'static str;
-    type Input: Serialize + DeserializeOwned + Send;
-    type Output: Serialize + DeserializeOwned + Send;
+    type Output: Serialize + DeserializeOwned + Send + JsonSchema;
 }
