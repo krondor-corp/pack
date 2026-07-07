@@ -1,0 +1,21 @@
+{% extends "layouts/base.html" %}
+
+{% block title %}{{ title }} - Pack{% endblock %}
+
+{% block body %}
+<div class="flex min-h-screen items-center justify-center p-4 md:p-10">
+    <div class="w-full max-w-sm space-y-6 text-center">
+        <div class="flex justify-center">
+            <a href="/" class="flex items-center gap-2 hover:opacity-80 transition-opacity">
+                <img src="/static/icon.svg" alt="Pack" class="h-12" />
+                <span class="text-2xl font-bold">pack</span>
+            </a>
+        </div>
+
+        <div class="space-y-1.5">
+            <h1 class="uk-h4">{{ title }}</h1>
+            <p class="text-muted-foreground text-sm">{{ message }}</p>
+        </div>
+    </div>
+</div>
+{% endblock %}

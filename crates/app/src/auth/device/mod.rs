@@ -9,6 +9,7 @@ mod store;
 
 pub use store::DeviceStore;
 
+use askama::Template;
 use axum::extract::{Form, Query, State};
 use axum::response::Html;
 use axum::routing::{get, post};
@@ -48,10 +49,34 @@ struct CodeQuery {
     code: Option<String>,
 }
 
+#[derive(Template)]
+#[template(path = "pages/auth/device_approve.html")]
+struct DeviceApproveTemplate {
+    code: String,
+}
+
+#[derive(Template)]
+#[template(path = "pages/auth/device_result.html")]
+struct DeviceResultTemplate {
+    title: String,
+    message: String,
+}
+
+fn result_page(title: &str, message: &str) -> Html<String> {
+    let tmpl = DeviceResultTemplate {
+        title: title.to_string(),
+        message: message.to_string(),
+    };
+    Html(tmpl.render().unwrap_or_default())
+}
+
 /// `GET /auth/device?code=…` — the browser approval page. Requires a logged-in
 /// session (redirects to Google login if missing).
 async fn approve_page(RequireUser(_user): RequireUser, Query(q): Query<CodeQuery>) -> Html<String> {
-    Html(approve_html(&q.code.unwrap_or_default()))
+    let tmpl = DeviceApproveTemplate {
+        code: q.code.unwrap_or_default(),
+    };
+    Html(tmpl.render().unwrap_or_default())
 }
 
 #[derive(Deserialize)]
@@ -69,24 +94,19 @@ async fn approve_submit(
     let token =
         match ApiKey::mint(&state.database, user.id(), "pack-cli (device login)", None).await {
             Ok((_, token)) => token,
-            Err(e) => {
-                return Html(message_html(
-                    "Error",
-                    &format!("could not mint API key: {e}"),
-                ))
-            }
+            Err(e) => return result_page("Error", &format!("could not mint API key: {e}")),
         };
 
     if state.device.approve(&form.user_code, token) {
-        Html(message_html(
+        result_page(
             "Approved ✓",
             "Device authorized. Return to your terminal — the CLI will finish logging in.",
-        ))
+        )
     } else {
-        Html(message_html(
+        result_page(
             "Not found",
             "That code is unknown or expired. Re-run `pack login` for a fresh code.",
-        ))
+        )
     }
 }
 
@@ -102,42 +122,4 @@ async fn poll_token(State(state): State<AppState>, Json(req): Json<TokenReq>) ->
         PollResult::Approved(token) => Json(json!({ "status": "approved", "api_key": token })),
         PollResult::Expired => Json(json!({ "status": "expired" })),
     }
-}
-
-fn html_escape(s: &str) -> String {
-    s.replace('&', "&amp;")
-        .replace('<', "&lt;")
-        .replace('>', "&gt;")
-        .replace('"', "&quot;")
-        .replace('\'', "&#39;")
-}
-
-const STYLE: &str = "body{font-family:system-ui,sans-serif;max-width:32rem;margin:4rem auto;padding:0 1rem;color:#18181b}\
-.code{font:1.5rem ui-monospace,monospace;letter-spacing:.15em;background:#f4f4f5;padding:.5rem 1rem;border-radius:.5rem;display:inline-block}\
-button{font-size:1rem;padding:.6rem 1.4rem;border:0;border-radius:.5rem;background:#18181b;color:#fff;cursor:pointer}\
-.muted{color:#71717a}";
-
-fn approve_html(code: &str) -> String {
-    let code = html_escape(code);
-    format!(
-        "<!doctype html><html><head><meta charset=utf-8><title>Authorize pack CLI</title>\
-<style>{STYLE}</style></head><body>\
-<h1>Authorize the pack CLI</h1>\
-<p>A command-line client is requesting access to your Pack account. Confirm the code shown in your terminal:</p>\
-<p class=code>{code}</p>\
-<form method=post action=\"/auth/device/approve\">\
-<input type=hidden name=user_code value=\"{code}\">\
-<button type=submit>Approve</button>\
-</form>\
-<p class=muted>Only approve if you started this from your own terminal.</p>\
-</body></html>"
-    )
-}
-
-fn message_html(title: &str, body: &str) -> String {
-    let (title, body) = (html_escape(title), html_escape(body));
-    format!(
-        "<!doctype html><html><head><meta charset=utf-8><title>{title}</title>\
-<style>{STYLE}</style></head><body><h1>{title}</h1><p>{body}</p></body></html>"
-    )
 }
