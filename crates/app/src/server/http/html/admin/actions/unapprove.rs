@@ -19,7 +19,7 @@ pub async fn handler(
     }
     let updated = User::unapprove(id, &state.database).await.ok().flatten();
     if updated.is_some() {
-        tracing::info!(admin = admin.email(), target = %id, "unapproved user");
+        tracing::info!(admin = %admin.email(), target = %id, "unapproved user");
     } else {
         tracing::warn!(target = %id, "unapprove: user not found");
     }

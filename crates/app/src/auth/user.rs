@@ -53,8 +53,8 @@ impl UserListItem {
         self.id
     }
 
-    pub fn email(&self) -> &str {
-        self.email.as_str()
+    pub fn email(&self) -> &Email {
+        &self.email
     }
 
     pub fn name(&self) -> &str {
@@ -87,8 +87,8 @@ impl User {
         self.id
     }
 
-    pub fn email(&self) -> &str {
-        self.email.as_str()
+    pub fn email(&self) -> &Email {
+        &self.email
     }
 
     pub fn name(&self) -> &str {

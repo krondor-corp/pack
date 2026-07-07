@@ -16,7 +16,7 @@ pub async fn handler(
 ) -> impl IntoResponse {
     let updated = User::approve(id, &state.database).await.ok().flatten();
     if updated.is_some() {
-        tracing::info!(admin = admin.email(), target = %id, "approved user");
+        tracing::info!(admin = %admin.email(), target = %id, "approved user");
     } else {
         tracing::warn!(target = %id, "approve: user not found");
     }

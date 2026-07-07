@@ -28,7 +28,7 @@ pub async fn handler(
         None => None,
     };
     if updated.is_some() {
-        tracing::info!(admin = admin.email(), target = %id, "demoted user from admin");
+        tracing::info!(admin = %admin.email(), target = %id, "demoted user from admin");
     }
     row_or_redirect(updated, &admin.id().to_string(), &headers)
 }

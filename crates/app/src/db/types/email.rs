@@ -1,6 +1,6 @@
 use std::fmt;
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 /// A validated, normalized email address.
 ///
@@ -10,7 +10,7 @@ use serde::Serialize;
 /// Construction trims and lowercases, so case/whitespace variants of one
 /// address can't mint duplicate users. Round-trips sqlx as TEXT via
 /// `#[sqlx(transparent)]`.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, sqlx::Type)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize, sqlx::Type)]
 #[serde(into = "String", try_from = "String")]
 #[sqlx(transparent)]
 pub struct Email(String);
