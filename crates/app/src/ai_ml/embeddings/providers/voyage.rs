@@ -13,24 +13,10 @@ use std::time::Duration;
 use reqwest::Client;
 use serde::{Deserialize, Serialize};
 
+use super::super::{EmbedError, EmbedSetupError};
+
 const ENDPOINT: &str = "https://api.voyageai.com/v1/contextualizedembeddings";
 const EMBEDDING_DIM: usize = 1024;
-
-#[derive(Debug, thiserror::Error)]
-pub enum EmbedSetupError {
-    #[error("reqwest client build failed: {0}")]
-    BuildClient(#[from] reqwest::Error),
-}
-
-#[derive(Debug, thiserror::Error)]
-pub enum EmbedError {
-    #[error("http error: {0}")]
-    Http(#[from] reqwest::Error),
-    #[error("voyage api error ({status}): {body}")]
-    Api { status: u16, body: String },
-    #[error("voyage returned unexpected shape: {0}")]
-    Shape(String),
-}
 
 #[derive(Clone)]
 pub struct VoyageContextClient {

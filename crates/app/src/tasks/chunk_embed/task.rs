@@ -19,8 +19,8 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use uuid::Uuid;
 
+use crate::ai_ml::{Ai, EmbedError};
 use crate::db::Database;
-use crate::fs::search::{Ai, EmbedError};
 use crate::tasks::{Task, TaskContext};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

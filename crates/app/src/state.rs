@@ -4,10 +4,10 @@ use std::sync::Arc;
 use crate::fs::refs::{DocResolver, DocSearch, RefEntity, RefRegistry, RefSearchRegistry};
 use axum::extract::FromRef;
 
+use crate::ai_ml::{Ai, AiSetupError};
 use crate::config::Config;
 use crate::db::Database;
 use crate::events::EventBus;
-use crate::fs::search::{Ai, AiSetupError};
 use crate::fs::sync::DocSyncManager;
 use crate::server::http::auth::device::DeviceStore;
 use crate::server::http::mcp::McpServer;

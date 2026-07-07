@@ -4,6 +4,7 @@ pub mod fs;
 pub mod profiles;
 
 // Infrastructure.
+pub mod ai_ml;
 pub mod config;
 pub mod db;
 pub mod events;

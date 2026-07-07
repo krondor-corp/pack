@@ -7,8 +7,8 @@ use pgvector::Vector;
 use serde::Serialize;
 use uuid::Uuid;
 
+use crate::ai_ml::{Ai, EmbedError};
 use crate::db::Database;
-use crate::fs::search::{Ai, EmbedError};
 
 const DEFAULT_LIMIT: i64 = 20;
 // Generous safety cap only — callers enforce their own user-facing limits

@@ -12,9 +12,9 @@ use tokio::sync::watch;
 use tokio::task::JoinHandle;
 use uuid::Uuid;
 
+use crate::ai_ml::Ai;
 use crate::db::Database;
 use crate::events::EventBus;
-use crate::fs::search::Ai;
 use crate::runtime;
 use crate::state::AppState;
 

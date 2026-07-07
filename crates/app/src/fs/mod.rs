@@ -1,5 +1,5 @@
 //! The knowledge-base subject: everything that describes the pg-fs system —
-//! nodes, paths, tags, chunks/embeddings, versions, semantic search, refs,
+//! nodes, paths, tags, documents (chunks/versions), semantic search, refs,
 //! and CRDT document sync. Each submodule owns its own queries.
 
 pub mod document;

@@ -37,11 +37,12 @@ crates/app/           # pack-app — the whole application
 │   │   ├── path.rs   #   FsPath
 │   │   ├── tags/     #   Tag parse/validate + TagDefinition (definition.rs)
 │   │   ├── document/ #   Document typestate + chunk.rs + chunking.rs + version.rs
-│   │   ├── search/   #   Voyage embedder (Ai) + semantic search
+│   │   ├── search.rs #   Semantic search over chunks (consumes ai_ml)
 │   │   ├── refs/     #   ref:doc:<uuid> resolution + search registries
 │   │   └── sync/     #   CRDT rooms + persist loop
 │   ├── profiles/     # Tag bundles attached to API keys (write-stamp)
 │   ├── auth/         # User + ApiKey models (boundary wiring lives in server/auth)
+│   ├── ai_ml/        # AI/ML infra: Ai handle + embeddings/providers/voyage
 │   ├── db/           # Postgres pool + migrate
 │   ├── server/       # Delivery layer
 │   │   ├── http/     #   HTTP entrypoints
