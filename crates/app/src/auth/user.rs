@@ -3,6 +3,7 @@ use serde::{Deserialize, Serialize};
 use struct_patch::Patch;
 use uuid::Uuid;
 
+use crate::db::types::Email;
 use crate::db::Database;
 
 #[derive(Debug, Clone, Serialize, sqlx::FromRow, Patch)]
@@ -10,7 +11,8 @@ use crate::db::Database;
 pub struct User {
     #[patch(skip)]
     id: Uuid,
-    email: String,
+    #[patch(skip)]
+    email: Email,
     name: String,
     is_admin: bool,
     #[patch(skip)]
@@ -24,7 +26,7 @@ pub struct User {
 #[derive(Debug, Clone, Serialize, sqlx::FromRow)]
 pub struct UserListItem {
     id: Uuid,
-    email: String,
+    email: Email,
     name: String,
     is_admin: bool,
     approved_at: Option<DateTime<Utc>>,
@@ -52,7 +54,7 @@ impl UserListItem {
     }
 
     pub fn email(&self) -> &str {
-        &self.email
+        self.email.as_str()
     }
 
     pub fn name(&self) -> &str {
@@ -86,7 +88,7 @@ impl User {
     }
 
     pub fn email(&self) -> &str {
-        &self.email
+        self.email.as_str()
     }
 
     pub fn name(&self) -> &str {
@@ -113,7 +115,7 @@ impl User {
         &self.updated_at
     }
 
-    pub async fn create(email: &str, name: &str, db: &Database) -> Result<Self, sqlx::Error> {
+    pub async fn create(email: &Email, name: &str, db: &Database) -> Result<Self, sqlx::Error> {
         sqlx::query_as::<_, User>("INSERT INTO users (email, name) VALUES ($1, $2) RETURNING *")
             .bind(email)
             .bind(name)
@@ -138,7 +140,7 @@ impl User {
         .await
     }
 
-    pub async fn find_by_email(email: &str, db: &Database) -> Result<Option<Self>, sqlx::Error> {
+    pub async fn find_by_email(email: &Email, db: &Database) -> Result<Option<Self>, sqlx::Error> {
         sqlx::query_as::<_, User>("SELECT * FROM users WHERE email = $1")
             .bind(email)
             .fetch_optional(&**db)

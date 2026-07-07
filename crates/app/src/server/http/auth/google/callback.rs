@@ -90,15 +90,25 @@ pub async fn handler(
         }
     };
 
+    // Parse the provider-supplied address at the boundary — everything past
+    // here carries a validated, normalized Email.
+    let email = match crate::db::types::Email::parse(&user_info.email) {
+        Ok(e) => e,
+        Err(e) => {
+            tracing::error!("google returned an unusable email: {e}");
+            return Redirect::to("/").into_response();
+        }
+    };
+
     // Find or create user
     let name = user_info.name.unwrap_or_default();
-    if User::find_by_email(&user_info.email, &state.database)
+    if User::find_by_email(&email, &state.database)
         .await
         .ok()
         .flatten()
         .is_none()
     {
-        if let Err(e) = User::create(&user_info.email, &name, &state.database).await {
+        if let Err(e) = User::create(&email, &name, &state.database).await {
             tracing::error!("failed to create user: {e}");
         }
     }
@@ -107,7 +117,7 @@ pub async fn handler(
     let exp = chrono::Utc::now() + chrono::Duration::hours(24);
     let claims = Claims {
         sub: user_info.sub,
-        email: user_info.email,
+        email: email.to_string(),
         name,
         exp: exp.timestamp() as usize,
     };

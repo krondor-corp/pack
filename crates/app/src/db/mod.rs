@@ -1,3 +1,5 @@
+pub mod types;
+
 use std::ops::Deref;
 use std::time::Duration;
 

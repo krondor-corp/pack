@@ -22,6 +22,7 @@ use serde_json::{json, Value};
 
 use pack_app::auth::User;
 use pack_app::config::Config;
+use pack_app::db::types::Email;
 use pack_app::db::Database;
 use pack_app::fs::tags::TagDefinition;
 use pack_app::fs::FsNode;
@@ -51,12 +52,13 @@ async fn spawn_app() -> (SocketAddr, String) {
         .expect("AppState::from_config — DB reachable?");
 
     // Ensure the test user exists so RequireUser resolves.
-    if User::find_by_email(TEST_EMAIL, &state.database)
+    let email = Email::parse(TEST_EMAIL).expect("valid test email");
+    if User::find_by_email(&email, &state.database)
         .await
         .expect("find_by_email")
         .is_none()
     {
-        User::create(TEST_EMAIL, TEST_NAME, &state.database)
+        User::create(&email, TEST_NAME, &state.database)
             .await
             .expect("create test user");
     }
@@ -85,7 +87,8 @@ async fn spawn_app() -> (SocketAddr, String) {
 }
 
 async fn seed_fs(db: &Database) {
-    let user_id = User::find_by_email(TEST_EMAIL, db)
+    let email = Email::parse(TEST_EMAIL).expect("valid test email");
+    let user_id = User::find_by_email(&email, db)
         .await
         .expect("find test user")
         .expect("test user exists")
@@ -684,7 +687,8 @@ async fn search_documents_invalid_match_returns_32602() {
 /// The `list_tags` tests operate over the whole `tag_definition` table and
 /// tolerate extra rows left by other tests.
 async fn seed_tag(db: &Database, name: &str, color: &str, desc: Option<&str>) {
-    let user_id = User::find_by_email(TEST_EMAIL, db)
+    let email = Email::parse(TEST_EMAIL).expect("valid test email");
+    let user_id = User::find_by_email(&email, db)
         .await
         .expect("find test user")
         .expect("test user exists")
@@ -744,7 +748,7 @@ async fn list_tags_excludes_archived_by_default() {
 
     let db = seeded_db().await;
     seed_tag(&db, "mcp-itest-archived", "#222222", None).await;
-    let user_id = User::find_by_email(TEST_EMAIL, &db)
+    let user_id = User::find_by_email(&Email::parse(TEST_EMAIL).expect("valid test email"), &db)
         .await
         .expect("find test user")
         .expect("test user exists")

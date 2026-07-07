@@ -170,7 +170,12 @@ async fn resolve_principal(
     secret: &str,
 ) -> Option<(User, Option<ApiKey>)> {
     if let Some(claims) = extract_claims(parts, secret) {
-        let user = User::find_by_email(&claims.email, db).await.ok().flatten();
+        // A session cookie whose email claim doesn't parse resolves to no
+        // user, same as an unknown address.
+        let user = match crate::db::types::Email::parse(&claims.email) {
+            Ok(email) => User::find_by_email(&email, db).await.ok().flatten(),
+            Err(_) => None,
+        };
         if user.is_none() {
             tracing::warn!(
                 email = claims.email,

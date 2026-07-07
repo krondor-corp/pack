@@ -5,6 +5,7 @@
 use std::collections::HashMap;
 
 use pack_app::auth::{User, UserPatch};
+use pack_app::db::types::Email;
 use pack_app::db::Database;
 use pack_app::fs::tags::TagDefinition;
 use pack_app::fs::FsNode;
@@ -204,7 +205,7 @@ async fn run(db: &Database) -> anyhow::Result<()> {
         .iter()
         .find(|u| u.is_admin)
         .expect("at least one admin seed user");
-    let user_id = User::find_by_email(admin.email, db)
+    let user_id = User::find_by_email(&Email::parse(admin.email).expect("valid seed email"), db)
         .await?
         .expect("seed_users just wrote this user")
         .id();
@@ -218,10 +219,10 @@ async fn seed_users(db: &Database) -> anyhow::Result<()> {
         let patch = UserPatch {
             name: Some(seed.name.into()),
             is_admin: Some(seed.is_admin),
-            ..Default::default()
         };
 
-        match User::find_by_email(seed.email, db).await? {
+        let email = Email::parse(seed.email).expect("valid seed email");
+        match User::find_by_email(&email, db).await? {
             Some(existing) => {
                 if existing.name() != seed.name || existing.is_admin() != seed.is_admin {
                     tracing::info!(email = seed.email, "updating user");
@@ -231,7 +232,7 @@ async fn seed_users(db: &Database) -> anyhow::Result<()> {
                 }
                 if seed.is_admin {
                     User::approve(
-                        User::find_by_email(seed.email, db)
+                        User::find_by_email(&email, db)
                             .await?
                             .expect("just-updated user")
                             .id(),
@@ -242,7 +243,7 @@ async fn seed_users(db: &Database) -> anyhow::Result<()> {
             }
             None => {
                 tracing::info!(email = seed.email, "creating user");
-                let user = User::create(seed.email, seed.name, db).await?;
+                let user = User::create(&email, seed.name, db).await?;
                 let id = user.id();
                 user.patch(patch, db).await?;
                 if seed.is_admin {
