@@ -11,9 +11,8 @@
 
 use std::collections::HashMap;
 
-use crate::fs::chunks::chunking::chunk_markdown;
 use crate::fs::chunks::DocumentChunk;
-use crate::fs::{FsError, FsNode, FsNodeType};
+use crate::fs::{FsError, FsNode};
 use apalis::prelude::*;
 use apalis_postgres::PostgresStorage;
 use serde::{Deserialize, Serialize};
@@ -90,22 +89,18 @@ pub fn chunk_content_hash(heading_path: &[String], content: &str) -> Vec<u8> {
 }
 
 async fn execute(fs_node_id: Uuid, ai: &Ai, db: &Database) -> Result<(), ChunkEmbedError> {
-    let node = match FsNode::cat_by_id(db, fs_node_id).await {
-        Ok(n) => n,
-        Err(FsError::NotFound(_)) => {
+    // A missing node (deleted) or a folder at this id both mean "nothing to
+    // embed" — archive any leftover chunks and succeed.
+    let doc = match FsNode::cat_by_id(db, fs_node_id).await {
+        Ok(doc) => doc,
+        Err(FsError::NotFound(_) | FsError::NotADocument(_)) => {
             archive_all(db, fs_node_id).await?;
             return Ok(());
         }
         Err(e) => return Err(e.into()),
     };
 
-    if node.node_type() != FsNodeType::Document {
-        archive_all(db, fs_node_id).await?;
-        return Ok(());
-    }
-
-    let source = node.content().unwrap_or("");
-    let new_chunks = chunk_markdown(source);
+    let new_chunks = doc.chunks();
 
     if new_chunks.is_empty() {
         archive_all(db, fs_node_id).await?;

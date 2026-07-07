@@ -58,7 +58,7 @@ impl Procedure for FsEdit {
         }
 
         let node = FsNode::cat(&state.database, &path, ctx.user.id()).await?;
-        let original = node.content().unwrap_or("");
+        let original = node.content();
 
         match original.matches(old_str).count() {
             0 => {

@@ -3,6 +3,7 @@
 //! and CRDT document sync. Each submodule owns its own queries.
 
 pub mod chunks;
+pub mod document;
 pub mod node;
 pub mod path;
 pub mod refs;
@@ -11,6 +12,7 @@ pub mod sync;
 pub mod tags;
 pub mod versions;
 
+pub use document::Document;
 pub use node::{
     FsError, FsNode, FsNodeType, FsStat, LsOptions, ResolveResult, ResolveState, RmOptions,
 };

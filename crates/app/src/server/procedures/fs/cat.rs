@@ -35,7 +35,7 @@ impl Procedure for FsCat {
     async fn run(self, ctx: &Ctx<'_>) -> Result<FsCatOutput, ProcedureError> {
         let path = parse_path(&self.path)?;
         let node = FsNode::cat(&ctx.state.database, &path, ctx.user.id()).await?;
-        let full = node.content().unwrap_or("");
+        let full = node.content();
         let truncated = full.len() > MAX_CAT_BYTES;
         let content = if truncated {
             // Back off to a char boundary — a fixed byte slice panics when the

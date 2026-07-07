@@ -68,9 +68,8 @@ impl DocSyncManager {
             return Err(SyncError::NotFound(node_id));
         }
 
-        let content = node.content().map(|s| s.to_string());
         let owner_id = node.user_id();
-        let doc = pack_wasm::crdt::new_doc(content.as_deref());
+        let doc = pack_wasm::crdt::new_doc(Some(node.content()));
         let state = pack_wasm::crdt::encode_state(&doc);
 
         self.inner.docs.insert(

@@ -6,6 +6,7 @@ use uuid::Uuid;
 
 use crate::db::Database;
 use crate::fs::chunks::DocumentChunk;
+use crate::fs::document::Document;
 use crate::fs::tags::{self, ValidateError};
 use crate::fs::FsPath;
 
@@ -329,7 +330,7 @@ impl FsNode {
     }
 
     /// Read a document at the given path, scoped to the user's pack.
-    pub async fn cat(db: &Database, path: &FsPath, user_id: Uuid) -> Result<FsNode, FsError> {
+    pub async fn cat(db: &Database, path: &FsPath, user_id: Uuid) -> Result<Document, FsError> {
         let node = sqlx::query_as::<_, FsNode>(
             "SELECT * FROM fs_node_with_tags WHERE user_id = $1 AND path = $2",
         )
@@ -339,8 +340,7 @@ impl FsNode {
         .await?;
 
         match node {
-            Some(n) if n.is_document() => Ok(n),
-            Some(_) => Err(FsError::NotADocument(path.to_string())),
+            Some(n) => Document::try_from(n),
             None => Err(FsError::NotFound(path.to_string())),
         }
     }
@@ -349,15 +349,14 @@ impl FsNode {
     /// owner in `user_id()`; callers at the HTTP boundary must compare and
     /// return `NotFound` on mismatch. Background tasks (chunk_embed) and the
     /// sync persist loop use this as-is.
-    pub async fn cat_by_id(db: &Database, id: Uuid) -> Result<FsNode, FsError> {
+    pub async fn cat_by_id(db: &Database, id: Uuid) -> Result<Document, FsError> {
         let node = sqlx::query_as::<_, FsNode>("SELECT * FROM fs_node_with_tags WHERE id = $1")
             .bind(id)
             .fetch_optional(&**db)
             .await?;
 
         match node {
-            Some(n) if n.is_document() => Ok(n),
-            Some(n) => Err(FsError::NotADocument(n.path().to_string())),
+            Some(n) => Document::try_from(n),
             None => Err(FsError::NotFound(format!("node {id} not found"))),
         }
     }

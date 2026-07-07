@@ -65,7 +65,7 @@ async fn cat_returns_document() {
     FsNode::write(&db, &path, Some("content"), U).await.unwrap();
 
     let node = FsNode::cat(&db, &path, U).await.unwrap();
-    assert_eq!(node.content(), Some("content"));
+    assert_eq!(node.content(), "content");
 }
 
 #[tokio::test]
@@ -98,7 +98,7 @@ async fn cat_by_id_works() {
         .unwrap();
 
     let node = FsNode::cat_by_id(&db, written.id()).await.unwrap();
-    assert_eq!(node.content(), Some("found me"));
+    assert_eq!(node.content(), "found me");
 }
 
 // --- mkdir ---
@@ -423,7 +423,7 @@ async fn mv_folder_moves_descendants() {
     let child = FsNode::cat(&db, &FsPath::new("/dst/file.md").unwrap(), U)
         .await
         .unwrap();
-    assert_eq!(child.content(), Some("x"));
+    assert_eq!(child.content(), "x");
 }
 
 #[tokio::test]
@@ -540,14 +540,14 @@ async fn cross_user_paths_are_isolated() {
             .await
             .unwrap()
             .content(),
-        Some("mine")
+        "mine"
     );
     assert_eq!(
         FsNode::cat(&db, &FsPath::new("/shared.md").unwrap(), other)
             .await
             .unwrap()
             .content(),
-        Some("yours")
+        "yours"
     );
 
     // User U's ls only shows their own row.

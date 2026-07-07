@@ -25,7 +25,7 @@ pub async fn handler(
         Ok(node) => {
             let tmpl = FileFormTemplate {
                 file_path: Some(node.path().clone()),
-                content: node.content().unwrap_or_default().to_string(),
+                content: node.content().to_string(),
                 node_id: node.id(),
                 tree: tree::load(&state.database, user.id(), &[]).await,
                 filter_tags: String::new(),
