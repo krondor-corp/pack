@@ -5,8 +5,8 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::db::Database;
-use crate::fs::chunks::DocumentChunk;
 use crate::fs::document::Document;
+use crate::fs::document::DocumentChunk;
 use crate::fs::tags::{self, ValidateError};
 use crate::fs::FsPath;
 

@@ -5,7 +5,7 @@ use axum::response::{Html, IntoResponse, Redirect};
 use crate::fs::FsPath;
 use crate::fs::{FsNode, ResolveState};
 
-use crate::fs::chunks::DocumentChunk;
+use crate::fs::document::DocumentChunk;
 use crate::server::http::auth::RequireUser;
 use crate::server::http::html::files::template::{ChunkView, ChunksPanel, FileFormTemplate};
 use crate::server::http::html::files::tree;

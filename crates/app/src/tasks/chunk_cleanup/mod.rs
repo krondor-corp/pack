@@ -11,7 +11,7 @@ use chrono::Utc;
 use tokio::sync::watch;
 
 use crate::db::Database;
-use crate::fs::chunks::DocumentChunk;
+use crate::fs::document::DocumentChunk;
 
 use crate::runtime;
 use crate::state::AppState;

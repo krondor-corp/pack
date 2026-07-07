@@ -2,7 +2,6 @@
 //! nodes, paths, tags, chunks/embeddings, versions, semantic search, refs,
 //! and CRDT document sync. Each submodule owns its own queries.
 
-pub mod chunks;
 pub mod document;
 pub mod node;
 pub mod path;

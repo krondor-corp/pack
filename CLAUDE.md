@@ -36,7 +36,7 @@ crates/app/           # pack-app — the whole application
 │   │   ├── node.rs   #   FsNode + ops (write/cat/ls/rm/mv/stat/resolve/set_tags)
 │   │   ├── path.rs   #   FsPath
 │   │   ├── tags/     #   Tag parse/validate + TagDefinition (definition.rs)
-│   │   ├── chunks/   #   DocumentChunk (document_chunk.rs) + markdown chunking
+│   │   ├── document/ #   Document typestate + DocumentChunk (chunk.rs) + markdown chunking
 │   │   ├── versions.rs # DocumentVersion
 │   │   ├── search/   #   Voyage embedder (Ai) + semantic search
 │   │   ├── refs/     #   ref:doc:<uuid> resolution + search registries

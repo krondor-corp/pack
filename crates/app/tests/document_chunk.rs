@@ -2,7 +2,7 @@ mod common;
 
 use chrono::{Duration, Utc};
 use common::TEST_USER_ID as U;
-use pack_app::fs::chunks::DocumentChunk;
+use pack_app::fs::document::DocumentChunk;
 use pack_app::fs::FsPath;
 use pack_app::fs::{FsNode, RmOptions};
 

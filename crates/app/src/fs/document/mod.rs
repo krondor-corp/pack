@@ -1,5 +1,10 @@
-use super::chunks::chunking::{chunk_markdown, Chunk};
+pub mod chunk;
+pub mod chunking;
+
+pub use chunk::{ChunkCounts, DocumentChunk};
+
 use super::node::{FsError, FsNode};
+use chunking::{chunk_markdown, Chunk};
 
 /// An [`FsNode`] proven to be a document — the typestate `cat`/`cat_by_id`
 /// return, so "is this a document?" is checked exactly once (in [`TryFrom`])
