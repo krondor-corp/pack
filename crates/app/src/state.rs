@@ -8,10 +8,10 @@ use crate::config::Config;
 use crate::db::Database;
 use crate::fs::search::{Ai, AiSetupError};
 use crate::fs::sync::DocSyncManager;
-use crate::server::auth::device::DeviceStore;
-use crate::server::mcp::McpServer;
+use crate::server::http::auth::device::DeviceStore;
+use crate::server::http::mcp::McpServer;
 use crate::server::procedures::{self, ProcedureRegistry};
-use crate::sse::EventBus;
+use crate::server::sse::events::EventBus;
 use crate::tasks::TaskProducer;
 
 #[derive(Clone)]

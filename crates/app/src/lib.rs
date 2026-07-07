@@ -7,7 +7,6 @@ pub mod profiles;
 pub mod config;
 pub mod db;
 pub mod runtime;
-pub mod sse;
 pub mod state;
 pub mod tasks;
 pub(crate) mod version;

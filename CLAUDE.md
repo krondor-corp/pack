@@ -45,15 +45,15 @@ crates/app/           # pack-app — the whole application
 │   ├── auth/         # User + ApiKey models (boundary wiring lives in server/auth)
 │   ├── db/           # Postgres pool + migrate
 │   ├── server/       # Delivery layer
-│   │   ├── auth/     #   Extractors (RequireUser, Caller), Google OAuth, device flow
-│   │   ├── procedures/ # Transport-neutral ops (fs_*, search, tags) — served via /rpc and /mcp
-│   │   ├── mcp/      #   MCP server (opt-in catalogue over procedures)
-│   │   ├── rpc.rs    #   Raw JSON-RPC transport over all procedures
-│   │   ├── html/     #   HTMX page handlers (files/, search/, settings/, tags/, admin/, palette/, …)
-│   │   ├── sse/      #   Server-sent events
-│   │   └── health/   #   Liveness, readiness, version
+│   │   ├── http/     #   HTTP entrypoints
+│   │   │   ├── auth/   #   Extractors (RequireUser, Caller), Google OAuth, device flow
+│   │   │   ├── html/   #   HTMX page handlers (files/, search/, settings/, tags/, admin/, palette/, …)
+│   │   │   ├── mcp/    #   MCP server (opt-in catalogue over procedures)
+│   │   │   ├── rpc.rs  #   Raw JSON-RPC transport over all procedures
+│   │   │   └── health/ #   Liveness, readiness, version
+│   │   ├── sse/      #   SSE route + events.rs (EventBus + event types)
+│   │   └── procedures/ # Transport-neutral ops (fs_*, search, tags) — served via /rpc and /mcp
 │   ├── tasks/        # Apalis: chunk_embed, chunk_cleanup, keepalive
-│   ├── sse/          # EventBus + event types (delivered by server/sse)
 │   ├── runtime/      # Service trait + ShutdownHandle
 │   ├── state.rs      # AppState (Database, EventBus, TaskProducer, McpServer, ProcedureRegistry)
 │   └── main.rs       # Entry point: config, tracing, service spawning

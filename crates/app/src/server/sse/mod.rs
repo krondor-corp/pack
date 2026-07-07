@@ -1,7 +1,9 @@
+pub mod events;
+
 use std::convert::Infallible;
 
-use crate::server::auth::RequireUser;
-use crate::sse::Scope;
+use crate::server::http::auth::RequireUser;
+use crate::server::sse::events::Scope;
 use crate::state::AppState;
 use axum::extract::State;
 use axum::response::sse::{Event, Sse};

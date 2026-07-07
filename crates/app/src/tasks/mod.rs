@@ -15,7 +15,7 @@ use uuid::Uuid;
 use crate::db::Database;
 use crate::fs::search::Ai;
 use crate::runtime;
-use crate::sse::EventBus;
+use crate::server::sse::events::EventBus;
 use crate::state::AppState;
 
 pub use chunk_embed::ChunkAndEmbedTask;
