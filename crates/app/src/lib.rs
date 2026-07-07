@@ -6,8 +6,8 @@ pub mod profiles;
 // Infrastructure.
 pub mod config;
 pub mod db;
-pub mod events;
 pub mod runtime;
+pub mod sse;
 pub mod state;
 pub mod tasks;
 pub(crate) mod version;

@@ -13,9 +13,9 @@ use tokio::task::JoinHandle;
 use uuid::Uuid;
 
 use crate::db::Database;
-use crate::events::EventBus;
 use crate::fs::search::Ai;
 use crate::runtime;
+use crate::sse::EventBus;
 use crate::state::AppState;
 
 pub use chunk_embed::ChunkAndEmbedTask;

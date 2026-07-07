@@ -1,7 +1,7 @@
 use std::convert::Infallible;
 
-use crate::events::Scope;
 use crate::server::auth::RequireUser;
+use crate::sse::Scope;
 use crate::state::AppState;
 use axum::extract::State;
 use axum::response::sse::{Event, Sse};

@@ -53,7 +53,7 @@ crates/app/           # pack-app — the whole application
 │   │   ├── sse/      #   Server-sent events
 │   │   └── health/   #   Liveness, readiness, version
 │   ├── tasks/        # Apalis: chunk_embed, chunk_cleanup, keepalive
-│   ├── events/       # EventBus (broadcast channel for SSE)
+│   ├── sse/          # EventBus + event types (delivered by server/sse)
 │   ├── runtime/      # Service trait + ShutdownHandle
 │   ├── state.rs      # AppState (Database, EventBus, TaskProducer, McpServer, ProcedureRegistry)
 │   └── main.rs       # Entry point: config, tracing, service spawning

@@ -17,7 +17,7 @@ Overview of the codebase structure.
 │   │   │   ├── db/              # Postgres pool + migrate
 │   │   │   ├── server/          # Delivery: router, auth wiring, html/ pages, procedures/, mcp/, rpc, sse, health
 │   │   │   ├── tasks/           # Apalis background jobs (chunk_embed, cleanup, keepalive)
-│   │   │   ├── events/          # EventBus for SSE
+│   │   │   ├── sse/             # EventBus + event types (route in server/sse)
 │   │   │   ├── runtime/         # Service trait + shutdown
 │   │   │   └── main.rs          # Entry point
 │   │   ├── migrations/          # SQL migrations (forward-only, globally ordered)
