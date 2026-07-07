@@ -823,7 +823,7 @@ impl FsNode {
     /// don't need content (write paths return base-table rows with empty
     /// `tags`, and re-reading the whole document just for names is wasteful).
     pub async fn tag_names(db: &Database, id: Uuid) -> Result<Vec<Tag>, FsError> {
-        let rows: Vec<(String,)> = sqlx::query_as(
+        let rows: Vec<(Tag,)> = sqlx::query_as(
             "SELECT td.name FROM fs_node_tag jt \
              JOIN tag_definition td ON td.id = jt.tag_definition_id \
              WHERE jt.fs_node_id = $1 AND td.archived_at IS NULL \
@@ -832,7 +832,7 @@ impl FsNode {
         .bind(id)
         .fetch_all(&**db)
         .await?;
-        Ok(rows.into_iter().map(|(n,)| Tag::trusted(n)).collect())
+        Ok(rows.into_iter().map(|(n,)| n).collect())
     }
 
     /// Tag names inherited at `path` from ancestor folders (the path itself

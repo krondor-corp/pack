@@ -26,12 +26,6 @@ pub use validate::ValidateError;
 pub struct Tag(String);
 
 impl Tag {
-    /// Wrap a name already proven valid — ONLY for values read back from the
-    /// database (every write path parses). Not for external input.
-    pub(crate) fn trusted(name: String) -> Self {
-        Self(name)
-    }
-
     pub fn as_str(&self) -> &str {
         &self.0
     }
