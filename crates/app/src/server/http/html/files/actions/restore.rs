@@ -1,5 +1,5 @@
 use crate::fs::FsPath;
-use crate::fs::{DocumentVersion, FsNode};
+use crate::fs::{Document, DocumentVersion, FsNode};
 use axum::extract::{Path, State};
 use axum::response::{IntoResponse, Redirect};
 use uuid::Uuid;
@@ -21,7 +21,7 @@ pub async fn handler(
         Err(_) => return Redirect::to("/files").into_response(),
     };
 
-    let node = match FsNode::cat_by_id(&state.database, target.fs_node_id).await {
+    let node = match Document::by_id(&state.database, target.fs_node_id).await {
         Ok(n) if n.user_id() == user.id() => n,
         _ => return Redirect::to("/files").into_response(),
     };

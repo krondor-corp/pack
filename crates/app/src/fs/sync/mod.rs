@@ -2,7 +2,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use crate::db::Database;
-use crate::fs::{DocumentVersion, FsNode};
+use crate::fs::{Document, DocumentVersion, FsNode};
 use base64::Engine;
 use dashmap::DashMap;
 use tokio::sync::{watch, Notify};
@@ -60,7 +60,7 @@ impl DocSyncManager {
             return Ok(pack_wasm::crdt::encode_state(&entry.doc));
         }
 
-        let node = FsNode::cat_by_id(&self.inner.db, node_id)
+        let node = Document::by_id(&self.inner.db, node_id)
             .await
             .map_err(|e| SyncError::Fs(e.to_string()))?;
 

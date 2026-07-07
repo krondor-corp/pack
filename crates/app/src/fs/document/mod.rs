@@ -7,6 +7,10 @@ pub use version::{DocumentVersion, VersionError};
 
 use super::node::{FsError, FsNode};
 use chunking::{chunk_markdown, Chunk};
+use uuid::Uuid;
+
+use crate::db::Database;
+use crate::fs::FsPath;
 
 /// An [`FsNode`] proven to be a document — the typestate `cat`/`cat_by_id`
 /// return, so "is this a document?" is checked exactly once (in [`TryFrom`])
@@ -52,5 +56,42 @@ impl Document {
     /// Unwrap back into the plain node.
     pub fn into_node(self) -> FsNode {
         self.0
+    }
+}
+
+// --- Reads ---
+
+impl Document {
+    /// Read the document at `path`, scoped to the user's pack. Folders (real
+    /// or virtual) at that path are `NotADocument`.
+    pub async fn read(db: &Database, path: &FsPath, user_id: Uuid) -> Result<Self, FsError> {
+        let node = sqlx::query_as::<_, FsNode>(
+            "SELECT * FROM fs_node_with_tags WHERE user_id = $1 AND path = $2",
+        )
+        .bind(user_id)
+        .bind(path)
+        .fetch_optional(&**db)
+        .await?;
+
+        match node {
+            Some(n) => Self::try_from(n),
+            None => Err(FsError::NotFound(path.to_string())),
+        }
+    }
+
+    /// Read a document by UUID. **Unscoped** — the returned document carries
+    /// its owner in `user_id()`; callers at the HTTP boundary must compare and
+    /// return `NotFound` on mismatch. Background tasks (chunk_embed) and the
+    /// sync persist loop use this as-is.
+    pub async fn by_id(db: &Database, id: Uuid) -> Result<Self, FsError> {
+        let node = sqlx::query_as::<_, FsNode>("SELECT * FROM fs_node_with_tags WHERE id = $1")
+            .bind(id)
+            .fetch_optional(&**db)
+            .await?;
+
+        match node {
+            Some(n) => Self::try_from(n),
+            None => Err(FsError::NotFound(format!("node {id} not found"))),
+        }
     }
 }

@@ -3,7 +3,7 @@ mod common;
 use common::TEST_USER_ID as U;
 
 use pack_app::fs::FsPath;
-use pack_app::fs::{FsError, FsNode, FsNodeType, LsOptions, ResolveState, RmOptions};
+use pack_app::fs::{Document, FsError, FsNode, FsNodeType, LsOptions, ResolveState, RmOptions};
 
 async fn db() -> pack_app::db::Database {
     let db = common::setup_db().await;
@@ -64,7 +64,7 @@ async fn cat_returns_document() {
     let path = FsPath::new("/readme.md").unwrap();
     FsNode::write(&db, &path, Some("content"), U).await.unwrap();
 
-    let node = FsNode::cat(&db, &path, U).await.unwrap();
+    let node = Document::read(&db, &path, U).await.unwrap();
     assert_eq!(node.content(), "content");
 }
 
@@ -74,7 +74,7 @@ async fn cat_folder_fails() {
     let path = FsPath::new("/dir").unwrap();
     FsNode::mkdir(&db, &path, U).await.unwrap();
 
-    let err = FsNode::cat(&db, &path, U).await.unwrap_err();
+    let err = Document::read(&db, &path, U).await.unwrap_err();
     assert!(matches!(err, FsError::NotADocument(_)));
 }
 
@@ -83,7 +83,7 @@ async fn cat_missing_fails() {
     let db = db().await;
     let path = FsPath::new("/ghost.md").unwrap();
 
-    let err = FsNode::cat(&db, &path, U).await.unwrap_err();
+    let err = Document::read(&db, &path, U).await.unwrap_err();
     assert!(matches!(err, FsError::NotFound(_)));
 }
 
@@ -97,7 +97,7 @@ async fn cat_by_id_works() {
         .await
         .unwrap();
 
-    let node = FsNode::cat_by_id(&db, written.id()).await.unwrap();
+    let node = Document::by_id(&db, written.id()).await.unwrap();
     assert_eq!(node.content(), "found me");
 }
 
@@ -420,7 +420,7 @@ async fn mv_folder_moves_descendants() {
     .await
     .unwrap();
 
-    let child = FsNode::cat(&db, &FsPath::new("/dst/file.md").unwrap(), U)
+    let child = Document::read(&db, &FsPath::new("/dst/file.md").unwrap(), U)
         .await
         .unwrap();
     assert_eq!(child.content(), "x");
@@ -536,14 +536,14 @@ async fn cross_user_paths_are_isolated() {
     .unwrap();
 
     assert_eq!(
-        FsNode::cat(&db, &FsPath::new("/shared.md").unwrap(), U)
+        Document::read(&db, &FsPath::new("/shared.md").unwrap(), U)
             .await
             .unwrap()
             .content(),
         "mine"
     );
     assert_eq!(
-        FsNode::cat(&db, &FsPath::new("/shared.md").unwrap(), other)
+        Document::read(&db, &FsPath::new("/shared.md").unwrap(), other)
             .await
             .unwrap()
             .content(),

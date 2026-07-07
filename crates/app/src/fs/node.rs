@@ -5,7 +5,6 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::db::Database;
-use crate::fs::document::Document;
 use crate::fs::document::DocumentChunk;
 use crate::fs::tags::{self, ValidateError};
 use crate::fs::FsPath;
@@ -327,38 +326,6 @@ impl FsNode {
         .await?;
 
         node.ok_or_else(|| FsError::NotFound(format!("node {id} not found")))
-    }
-
-    /// Read a document at the given path, scoped to the user's pack.
-    pub async fn cat(db: &Database, path: &FsPath, user_id: Uuid) -> Result<Document, FsError> {
-        let node = sqlx::query_as::<_, FsNode>(
-            "SELECT * FROM fs_node_with_tags WHERE user_id = $1 AND path = $2",
-        )
-        .bind(user_id)
-        .bind(path)
-        .fetch_optional(&**db)
-        .await?;
-
-        match node {
-            Some(n) => Document::try_from(n),
-            None => Err(FsError::NotFound(path.to_string())),
-        }
-    }
-
-    /// Read a document by UUID. **Unscoped** — the returned node carries its
-    /// owner in `user_id()`; callers at the HTTP boundary must compare and
-    /// return `NotFound` on mismatch. Background tasks (chunk_embed) and the
-    /// sync persist loop use this as-is.
-    pub async fn cat_by_id(db: &Database, id: Uuid) -> Result<Document, FsError> {
-        let node = sqlx::query_as::<_, FsNode>("SELECT * FROM fs_node_with_tags WHERE id = $1")
-            .bind(id)
-            .fetch_optional(&**db)
-            .await?;
-
-        match node {
-            Some(n) => Document::try_from(n),
-            None => Err(FsError::NotFound(format!("node {id} not found"))),
-        }
     }
 
     /// List children of a path. Derives virtual folders from deeper descendants.

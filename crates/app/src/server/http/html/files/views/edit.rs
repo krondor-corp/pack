@@ -1,4 +1,4 @@
-use crate::fs::FsNode;
+use crate::fs::Document;
 use crate::fs::FsPath;
 use askama::Template;
 use axum::extract::{Path, State};
@@ -21,7 +21,7 @@ pub async fn handler(
         Err(_) => return Redirect::to("/files").into_response(),
     };
 
-    match FsNode::cat(&state.database, &fs_path, user.id()).await {
+    match Document::read(&state.database, &fs_path, user.id()).await {
         Ok(node) => {
             let tmpl = FileFormTemplate {
                 file_path: Some(node.path().clone()),

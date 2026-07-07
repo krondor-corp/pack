@@ -12,7 +12,7 @@
 use std::collections::HashMap;
 
 use crate::fs::document::DocumentChunk;
-use crate::fs::{FsError, FsNode};
+use crate::fs::{Document, FsError};
 use apalis::prelude::*;
 use apalis_postgres::PostgresStorage;
 use serde::{Deserialize, Serialize};
@@ -91,7 +91,7 @@ pub fn chunk_content_hash(heading_path: &[String], content: &str) -> Vec<u8> {
 async fn execute(fs_node_id: Uuid, ai: &Ai, db: &Database) -> Result<(), ChunkEmbedError> {
     // A missing node (deleted) or a folder at this id both mean "nothing to
     // embed" — archive any leftover chunks and succeed.
-    let doc = match FsNode::cat_by_id(db, fs_node_id).await {
+    let doc = match Document::by_id(db, fs_node_id).await {
         Ok(doc) => doc,
         Err(FsError::NotFound(_) | FsError::NotADocument(_)) => {
             archive_all(db, fs_node_id).await?;

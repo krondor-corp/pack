@@ -3,7 +3,7 @@
 use async_trait::async_trait;
 use serde_json::{json, Value};
 
-use crate::fs::{DocumentVersion, FsNode};
+use crate::fs::{Document, DocumentVersion, FsNode};
 use pack_api::fs::*;
 
 use crate::server::procedures::parse_path;
@@ -57,7 +57,7 @@ impl Procedure for FsEdit {
             ));
         }
 
-        let node = FsNode::cat(&state.database, &path, ctx.user.id()).await?;
+        let node = Document::read(&state.database, &path, ctx.user.id()).await?;
         let original = node.content();
 
         match original.matches(old_str).count() {

@@ -3,7 +3,7 @@
 use async_trait::async_trait;
 use serde_json::{json, Value};
 
-use crate::fs::FsNode;
+use crate::fs::Document;
 use pack_api::fs::*;
 
 use crate::server::procedures::parse_path;
@@ -34,7 +34,7 @@ impl Procedure for FsCat {
 
     async fn run(self, ctx: &Ctx<'_>) -> Result<FsCatOutput, ProcedureError> {
         let path = parse_path(&self.path)?;
-        let node = FsNode::cat(&ctx.state.database, &path, ctx.user.id()).await?;
+        let node = Document::read(&ctx.state.database, &path, ctx.user.id()).await?;
         let full = node.content();
         let truncated = full.len() > MAX_CAT_BYTES;
         let content = if truncated {
