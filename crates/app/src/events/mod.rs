@@ -1,58 +1,28 @@
+//! Domain events: one file per event area, registered in [`AppEvent`] below.
+//! Subjects publish facts onto the [`EventBus`]; delivery (server/sse)
+//! subscribes and filters by [`Scope`].
+
+mod bus;
+pub mod doc_sync;
+
+pub use bus::{Envelope, EventBus};
+pub use doc_sync::DocSyncEvent;
+
 use serde::Serialize;
-use tokio::sync::broadcast;
 use uuid::Uuid;
 
+/// Who an event is for. SSE streams drop envelopes outside the session's scope.
 #[derive(Debug, Clone)]
 pub enum Scope {
     User(Uuid),
     Broadcast,
 }
 
+/// The registry of event areas. Two-level serde tagging gives the wire shape
+/// `{ "domain": "DocSync", "event": { "type": "Update", ... } }` — add a new
+/// area by adding a file + a variant here.
 #[derive(Debug, Clone, Serialize)]
 #[serde(tag = "domain", content = "event")]
 pub enum AppEvent {
     DocSync(DocSyncEvent),
-}
-
-#[derive(Debug, Clone, Serialize)]
-#[serde(tag = "type")]
-pub enum DocSyncEvent {
-    /// Full state for initial load (base64-encoded yrs state)
-    State { node_id: Uuid, data: String },
-    /// Incremental update from another client (base64-encoded yrs update)
-    Update { node_id: Uuid, data: String },
-}
-
-#[derive(Debug, Clone)]
-pub struct Envelope {
-    pub scope: Scope,
-    pub event: AppEvent,
-}
-
-#[derive(Clone)]
-pub struct EventBus {
-    tx: broadcast::Sender<Envelope>,
-}
-
-impl std::fmt::Debug for EventBus {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("EventBus")
-            .field("subscribers", &self.tx.receiver_count())
-            .finish()
-    }
-}
-
-impl EventBus {
-    pub fn new(capacity: usize) -> Self {
-        let (tx, _) = broadcast::channel(capacity);
-        Self { tx }
-    }
-
-    pub fn publish(&self, envelope: Envelope) {
-        let _ = self.tx.send(envelope);
-    }
-
-    pub fn subscribe(&self) -> broadcast::Receiver<Envelope> {
-        self.tx.subscribe()
-    }
 }

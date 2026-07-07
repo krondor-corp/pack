@@ -6,6 +6,8 @@ use uuid::Uuid;
 use crate::db::types::Email;
 use crate::db::Database;
 
+// TODO: workspace tenancy
+
 #[derive(Debug, Clone, Serialize, sqlx::FromRow, Patch)]
 #[patch(attribute(derive(Debug, Default, Deserialize)))]
 pub struct User {
@@ -14,6 +16,7 @@ pub struct User {
     #[patch(skip)]
     email: Email,
     name: String,
+    // TODO: at some point this should be an enum of roles
     is_admin: bool,
     #[patch(skip)]
     approved_at: Option<DateTime<Utc>>,
