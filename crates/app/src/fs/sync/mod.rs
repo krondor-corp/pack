@@ -8,7 +8,7 @@ use dashmap::DashMap;
 use tokio::sync::{watch, Notify};
 use uuid::Uuid;
 
-use crate::server::sse::events::{AppEvent, DocSyncEvent, Envelope, EventBus, Scope};
+use crate::events::{AppEvent, DocSyncEvent, Envelope, EventBus, Scope};
 use crate::tasks::TaskProducer;
 
 const PERSIST_DEBOUNCE: Duration = Duration::from_secs(2);

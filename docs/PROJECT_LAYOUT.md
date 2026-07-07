@@ -15,7 +15,8 @@ Overview of the codebase structure.
 │   │   │   ├── profiles/        # Tag bundles attached to API keys (write-stamp)
 │   │   │   ├── auth/            # User + ApiKey models (HTTP wiring in server/auth)
 │   │   │   ├── db/              # Postgres pool + migrate
-│   │   │   ├── server/          # Delivery: http/ (auth, html, mcp, rpc, health), sse/ (route + events), procedures/
+│   │   │   ├── server/          # Delivery: http/ (auth, html, mcp, rpc, health), sse/ (route), procedures/
+│   │   │   ├── events/          # EventBus + event types (subjects publish; server/sse delivers)
 │   │   │   ├── tasks/           # Apalis background jobs (chunk_embed, cleanup, keepalive)
 │   │   │   ├── runtime/         # Service trait + shutdown
 │   │   │   └── main.rs          # Entry point

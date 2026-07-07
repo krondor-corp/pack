@@ -51,8 +51,9 @@ crates/app/           # pack-app — the whole application
 │   │   │   ├── mcp/    #   MCP server (opt-in catalogue over procedures)
 │   │   │   ├── rpc.rs  #   Raw JSON-RPC transport over all procedures
 │   │   │   └── health/ #   Liveness, readiness, version
-│   │   ├── sse/      #   SSE route + events.rs (EventBus + event types)
+│   │   ├── sse/      #   SSE route (streams crate::events)
 │   │   └── procedures/ # Transport-neutral ops (fs_*, search, tags) — served via /rpc and /mcp
+│   ├── events/       # EventBus + event types (subjects publish; server/sse delivers)
 │   ├── tasks/        # Apalis: chunk_embed, chunk_cleanup, keepalive
 │   ├── runtime/      # Service trait + ShutdownHandle
 │   ├── state.rs      # AppState (Database, EventBus, TaskProducer, McpServer, ProcedureRegistry)

@@ -6,12 +6,12 @@ use axum::extract::FromRef;
 
 use crate::config::Config;
 use crate::db::Database;
+use crate::events::EventBus;
 use crate::fs::search::{Ai, AiSetupError};
 use crate::fs::sync::DocSyncManager;
 use crate::server::http::auth::device::DeviceStore;
 use crate::server::http::mcp::McpServer;
 use crate::server::procedures::{self, ProcedureRegistry};
-use crate::server::sse::events::EventBus;
 use crate::tasks::TaskProducer;
 
 #[derive(Clone)]
