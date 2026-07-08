@@ -37,6 +37,7 @@ impl Procedure for FsStat {
             size_bytes: stat.size.map(|s| s as u64),
             tags: stat.tags,
             effective_tags: stat.effective_tags,
+            locked: stat.locked,
             created_at: stat.created_at.to_rfc3339(),
             updated_at: stat.updated_at.to_rfc3339(),
         })

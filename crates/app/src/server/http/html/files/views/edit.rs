@@ -27,6 +27,7 @@ pub async fn handler(
                 file_path: Some(node.path().clone()),
                 content: node.content().to_string(),
                 node_id: node.id(),
+                locked: node.is_locked(),
                 tree: tree::load(&state.database, user.id(), &[]).await,
                 filter_tags: String::new(),
                 chunks: None,

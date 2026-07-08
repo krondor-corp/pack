@@ -14,6 +14,8 @@ pub struct FileFormTemplate {
     /// Active tag filter for the tree (comma-separated, raw for the input box).
     /// Empty = unfiltered.
     pub filter_tags: String,
+    /// Document is locked against edits (badge + readonly editor).
+    pub locked: bool,
     pub chunks: Option<ChunksPanel>,
     pub versions: Option<VersionsPanel>,
     pub backlinks: Option<BacklinksPanel>,

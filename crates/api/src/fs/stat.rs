@@ -24,6 +24,8 @@ pub struct FsStatOutput {
     pub tags: Vec<String>,
     /// Own tags plus tags inherited from ancestor folders.
     pub effective_tags: Vec<String>,
+    /// True when the document is locked against edits/deletion (`fs_lock`).
+    pub locked: bool,
     pub created_at: String,
     pub updated_at: String,
 }

@@ -58,6 +58,11 @@ impl Procedure for FsEdit {
         }
 
         let node = Document::read(&state.database, &path, ctx.user.id()).await?;
+        // Refuse BEFORE mutating the CRDT room — swap_text runs ahead of the
+        // (also-guarded) write, and a locked doc's room must stay untouched.
+        if node.is_locked() {
+            return Err(crate::fs::FsError::Locked(path.to_string()).into());
+        }
         let original = node.content();
 
         match original.matches(old_str).count() {

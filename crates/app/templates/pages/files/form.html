@@ -3,7 +3,8 @@
 <div class="editor-layout"
      data-path="{% match file_path %}{% when Some with (p) %}{{ p }}{% when None %}{% endmatch %}"
      data-editing="{% match file_path %}{% when Some with (_p) %}true{% when None %}false{% endmatch %}"
-     data-node-id="{{ node_id }}">
+     data-node-id="{{ node_id }}"
+     data-locked="{{ locked }}">
 
     {% include "partials/tree_pane.html" %}
 
@@ -61,6 +62,16 @@
                     <!-- Rust/WASM island: tag editor (own tags editable, inherited shown read-only) -->
                     <div class="editor-metadata__label">Tags</div>
                     <div data-island="tag-editor" data-path="{% match file_path %}{% when Some with (p) %}{{ p }}{% when None %}{% endmatch %}"></div>
+                    <div class="editor-lock">
+                        {% if locked %}
+                        <span class="editor-lock__badge" title="Locked — edits and deletion are refused">🔒 Locked</span>
+                        {% endif %}
+                        <button type="button" id="lock-toggle" class="editor-lock__btn"
+                                data-locked="{{ locked }}"
+                                data-path="{% match file_path %}{% when Some with (p) %}{{ p }}{% when None %}{% endmatch %}">
+                            {% if locked %}Unlock{% else %}Lock{% endif %}
+                        </button>
+                    </div>
                 </div>
                 {% endif %}
                 <div class="editor-byline">

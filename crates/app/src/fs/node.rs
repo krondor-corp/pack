@@ -6,7 +6,7 @@ use uuid::Uuid;
 
 use crate::db::Database;
 use crate::fs::document::DocumentChunk;
-use crate::fs::tags::{Tag, ValidateError};
+use crate::fs::tags::Tag;
 use crate::fs::FsPath;
 
 #[derive(Debug, thiserror::Error)]
@@ -23,8 +23,10 @@ pub enum FsError {
     NotEmpty(String),
     #[error("invalid path: {0}")]
     InvalidPath(String),
-    #[error(transparent)]
-    Tag(#[from] ValidateError),
+    #[error("locked: {0} — unlock it before editing or deleting")]
+    Locked(String),
+    #[error("unknown tag: {0:?} — tags must be registered in tag_definition before use")]
+    UnknownTag(String),
     #[error(transparent)]
     Db(#[from] sqlx::Error),
 }
@@ -84,6 +86,7 @@ pub struct FsNode {
     // read back through the view).
     #[sqlx(default)]
     effective_tags: Vec<String>,
+    locked_at: Option<DateTime<Utc>>,
     created_at: DateTime<Utc>,
     updated_at: DateTime<Utc>,
 }
@@ -119,6 +122,15 @@ impl FsNode {
     /// Own tags plus tags inherited from ancestor folders.
     pub fn effective_tags(&self) -> &[String] {
         &self.effective_tags
+    }
+
+    /// When the document was locked against edits; `None` = editable.
+    pub fn locked_at(&self) -> Option<&DateTime<Utc>> {
+        self.locked_at.as_ref()
+    }
+
+    pub fn is_locked(&self) -> bool {
+        self.locked_at.is_some()
     }
 
     pub fn created_at(&self) -> &DateTime<Utc> {
@@ -161,6 +173,7 @@ impl FsNode {
             content: None,
             tags: Vec::new(),
             effective_tags: Vec::new(),
+            locked_at: None,
             created_at,
             updated_at,
         }
@@ -246,11 +259,15 @@ impl FsNode {
 
         let node = match resolved.state {
             ResolveState::Document => {
+                let existing = resolved.node.unwrap();
+                if existing.is_locked() {
+                    return Err(FsError::Locked(path.to_string()));
+                }
                 sqlx::query_as::<_, FsNode>(
                     "UPDATE fs_node SET content = $1 WHERE id = $2 RETURNING *",
                 )
                 .bind(content)
-                .bind(resolved.node.unwrap().id())
+                .bind(existing.id())
                 .fetch_one(&mut *tx)
                 .await?
             }
@@ -318,14 +335,30 @@ impl FsNode {
     ) -> Result<FsNode, FsError> {
         let node = sqlx::query_as::<_, FsNode>(
             "UPDATE fs_node SET content = $1 \
-             WHERE id = $2 AND type = 'document' RETURNING *",
+             WHERE id = $2 AND type = 'document' AND locked_at IS NULL RETURNING *",
         )
         .bind(content)
         .bind(id)
         .fetch_optional(&**db)
         .await?;
 
-        node.ok_or_else(|| FsError::NotFound(format!("node {id} not found")))
+        match node {
+            Some(n) => Ok(n),
+            // Distinguish "locked" from "gone" so callers can report honestly.
+            None => {
+                let locked: bool = sqlx::query_scalar(
+                    "SELECT EXISTS(SELECT 1 FROM fs_node WHERE id = $1 AND locked_at IS NOT NULL)",
+                )
+                .bind(id)
+                .fetch_one(&**db)
+                .await?;
+                if locked {
+                    Err(FsError::Locked(format!("node {id}")))
+                } else {
+                    Err(FsError::NotFound(format!("node {id} not found")))
+                }
+            }
+        }
     }
 
     /// List children of a path. Derives virtual folders from deeper descendants.
@@ -523,6 +556,9 @@ impl FsNode {
         match res.state {
             ResolveState::Nothing => return Err(FsError::NotFound(path.to_string())),
             ResolveState::Document => {
+                if res.node.as_ref().is_some_and(|n| n.is_locked()) {
+                    return Err(FsError::Locked(path.to_string()));
+                }
                 let mut tx = db.begin().await?;
                 DocumentChunk::archive_by_path(&mut *tx, user_id, path.as_str()).await?;
                 sqlx::query("DELETE FROM fs_node WHERE user_id = $1 AND path = $2")
@@ -534,6 +570,21 @@ impl FsNode {
             }
             ResolveState::Folder | ResolveState::Virtual => {
                 let prefix = format!("{}/%", escape_like(path.as_str()));
+
+                // A recursive rm must not be a lock bypass: refuse the whole
+                // delete if any descendant document is locked.
+                let locked_descendant: Option<String> = sqlx::query_scalar(
+                    "SELECT path FROM fs_node \
+                     WHERE user_id = $1 AND path LIKE $2 AND locked_at IS NOT NULL \
+                     LIMIT 1",
+                )
+                .bind(user_id)
+                .bind(&prefix)
+                .fetch_optional(&**db)
+                .await?;
+                if let Some(locked_path) = locked_descendant {
+                    return Err(FsError::Locked(locked_path));
+                }
 
                 if !opts.recursive {
                     let has_children: bool = sqlx::query_scalar(
@@ -648,6 +699,7 @@ impl FsNode {
                     size: n.content().map(|c| c.len()),
                     tags: n.tags().to_vec(),
                     effective_tags: n.effective_tags().to_vec(),
+                    locked: n.is_locked(),
                     created_at: *n.created_at(),
                     updated_at: *n.updated_at(),
                 })
@@ -672,6 +724,7 @@ impl FsNode {
                     size: None,
                     tags: Vec::new(),
                     effective_tags,
+                    locked: false,
                     created_at,
                     updated_at,
                 })
@@ -750,7 +803,7 @@ impl FsNode {
                 .find(|n| !known.contains(n.as_str()))
                 .cloned()
                 .unwrap_or_default();
-            return Err(ValidateError::Unknown(missing).into());
+            return Err(FsError::UnknownTag(missing));
         }
         let ids: Vec<Uuid> = resolved.into_iter().map(|(id, _)| id).collect();
 
@@ -997,6 +1050,8 @@ pub struct FsStat {
     pub tags: Vec<String>,
     /// Own tags plus tags inherited from ancestor folders.
     pub effective_tags: Vec<String>,
+    /// True when the document is locked against edits/deletion.
+    pub locked: bool,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
 }

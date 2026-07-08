@@ -20,6 +20,7 @@ pub async fn handler(
         file_path: None,
         content: String::new(),
         node_id: Uuid::nil(),
+        locked: false,
         tree: tree::load(&state.database, user.id(), &tags).await,
         filter_tags: filter.tags.unwrap_or_default(),
         chunks: None,

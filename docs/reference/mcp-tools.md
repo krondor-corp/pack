@@ -20,11 +20,13 @@ by the server, the CLI, and the browser islands).
 | `ping` | ✓ | Echo + authenticated user email. |
 | `fs_ls` | ✓ | List a directory's children: path, kind, size, tags, updated_at. |
 | `fs_cat` | ✓ | Read a document (content capped at 256 KiB) + metadata + tags. |
-| `fs_stat` | ✓ | Metadata without content: kind, size, **tags + effective_tags**, timestamps. Works for folders (incl. virtual). |
+| `fs_stat` | ✓ | Metadata without content: kind, size, **tags + effective_tags**, `locked`, timestamps. Works for folders (incl. virtual). |
 | `fs_find_by_tags` | ✓ | Nodes whose **effective** tags (own ∪ inherited from ancestor folders) overlap ANY of the given tags. |
 | `fs_write` | ✓ | Create/overwrite a document; optional `tags` replaces its tag set; enqueues chunk+embed. `overwrite: true` required to clobber. |
 | `fs_edit` | ✓ | Targeted unique-substring replacement; records a `document_version`; re-embeds. |
-| `fs_rm` | ✓ | Delete a document/folder (chunks soft-archive). `recursive: true` for non-empty folders. |
+| `fs_rm` | ✓ | Delete a document/folder (chunks soft-archive). `recursive: true` for non-empty folders. Refused for locked documents. |
+| `fs_lock` | ✓ | Freeze a document: writes, edits, restores, CRDT updates, and deletion are refused until unlocked. Idempotent. |
+| `fs_unlock` | ✓ | Lift a lock. Idempotent. |
 | `search_documents` | ✓ | Semantic search over chunks; optional `tags` filter (`match: all\|any`) against effective tags; `limit` 1–50. |
 | `list_tags` | ✓ | The tag registry: name, color, description, timestamps. `include_archived`, `prefix` filters. |
 | `get_tags` | ✓ | A node's `tags` (own) and `effective_tags` (own + inherited) by path. Works for folders and virtual paths. |

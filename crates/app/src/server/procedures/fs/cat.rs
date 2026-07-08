@@ -55,6 +55,7 @@ impl Procedure for FsCat {
             size_bytes: full.len() as u64,
             truncated,
             tags: node.tags().to_vec(),
+            locked: node.is_locked(),
             updated_at: node.updated_at().to_rfc3339(),
         })
     }

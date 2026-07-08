@@ -1278,3 +1278,111 @@ async fn rpc_missing_required_param_returns_32602() {
     let body = rpc_call(&client, addr, &jwt, "fs_cat", json!({})).await;
     assert_eq!(body["error"]["code"], -32602);
 }
+
+#[tokio::test]
+#[ignore]
+async fn lock_flow_freezes_and_releases_a_document() {
+    let (addr, secret) = spawn_app().await;
+    let jwt = forge_jwt(&secret, TEST_EMAIL);
+    let client = reqwest::Client::new();
+    let path = "/mcp-itest/lock-me.md";
+
+    // Create, then lock.
+    let res = rpc_call(
+        &client,
+        addr,
+        &jwt,
+        pack_api::fs::write::NAME,
+        json!({"path": path, "content": "final", "overwrite": true}),
+    )
+    .await;
+    assert!(res["error"].is_null(), "write: {res}");
+    let res = rpc_call(
+        &client,
+        addr,
+        &jwt,
+        pack_api::fs::lock::NAME,
+        json!({"path": path}),
+    )
+    .await;
+    assert!(res["error"].is_null(), "lock: {res}");
+    assert!(!res["result"]["locked_at"].as_str().unwrap().is_empty());
+
+    // Writes, edits, and deletion refuse while locked.
+    let res = rpc_call(
+        &client,
+        addr,
+        &jwt,
+        pack_api::fs::write::NAME,
+        json!({"path": path, "content": "sneaky", "overwrite": true}),
+    )
+    .await;
+    assert!(
+        res["error"]["message"].as_str().unwrap().contains("locked"),
+        "write while locked: {res}"
+    );
+    let res = rpc_call(
+        &client,
+        addr,
+        &jwt,
+        pack_api::fs::edit::NAME,
+        json!({"path": path, "old_str": "final", "new_str": "sneaky"}),
+    )
+    .await;
+    assert!(
+        res["error"]["message"].as_str().unwrap().contains("locked"),
+        "edit while locked: {res}"
+    );
+    let res = rpc_call(
+        &client,
+        addr,
+        &jwt,
+        pack_api::fs::rm::NAME,
+        json!({"path": path}),
+    )
+    .await;
+    assert!(
+        res["error"]["message"].as_str().unwrap().contains("locked"),
+        "rm while locked: {res}"
+    );
+
+    // fs_stat reports the lock.
+    let res = rpc_call(
+        &client,
+        addr,
+        &jwt,
+        pack_api::fs::stat::NAME,
+        json!({"path": path}),
+    )
+    .await;
+    assert_eq!(res["result"]["locked"], true, "stat: {res}");
+
+    // Unlock releases everything.
+    let res = rpc_call(
+        &client,
+        addr,
+        &jwt,
+        pack_api::fs::unlock::NAME,
+        json!({"path": path}),
+    )
+    .await;
+    assert!(res["error"].is_null(), "unlock: {res}");
+    let res = rpc_call(
+        &client,
+        addr,
+        &jwt,
+        pack_api::fs::write::NAME,
+        json!({"path": path, "content": "v2", "overwrite": true}),
+    )
+    .await;
+    assert!(res["error"].is_null(), "write after unlock: {res}");
+    let res = rpc_call(
+        &client,
+        addr,
+        &jwt,
+        pack_api::fs::rm::NAME,
+        json!({"path": path}),
+    )
+    .await;
+    assert!(res["error"].is_null(), "rm after unlock: {res}");
+}

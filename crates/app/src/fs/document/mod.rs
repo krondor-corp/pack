@@ -95,3 +95,27 @@ impl Document {
         }
     }
 }
+
+// --- Locking ---
+
+impl Document {
+    /// Freeze the document: content writes, edits, CRDT updates, restores,
+    /// and deletion are all refused until [`Self::unlock`]. Idempotent — the
+    /// original lock timestamp is kept. Returns the updated document.
+    pub async fn lock(self, db: &Database) -> Result<Self, FsError> {
+        sqlx::query("UPDATE fs_node SET locked_at = COALESCE(locked_at, NOW()) WHERE id = $1")
+            .bind(self.id())
+            .execute(&**db)
+            .await?;
+        Self::by_id(db, self.id()).await
+    }
+
+    /// Lift the lock. Idempotent. Returns the updated document.
+    pub async fn unlock(self, db: &Database) -> Result<Self, FsError> {
+        sqlx::query("UPDATE fs_node SET locked_at = NULL WHERE id = $1")
+            .bind(self.id())
+            .execute(&**db)
+            .await?;
+        Self::by_id(db, self.id()).await
+    }
+}

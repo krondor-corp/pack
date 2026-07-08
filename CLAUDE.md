@@ -81,7 +81,7 @@ crates/cli/src/       # pack CLI (JSON-RPC client over /rpc)
 - **Tags** — junction-normalized (`fs_node_tag`), read through the `fs_node_with_tags` view (`tags` = own, `effective_tags` = own + inherited from ancestor folders). Namespaces are `name:` prefixes, derived not stored.
 - **Events** — scoped (`User(Uuid)` or `Broadcast`), two-level serde tagging. SSE filters by scope.
 - **Tasks** — `TaskProducer` (client in AppState) + `TaskWorker` (Service impl). Domain-scoped under `tasks/`.
-- **pg-fs** — `FsNode` in `fs/node.rs` provides write/cat/ls/mkdir/rm/mv/stat/resolve/set_tags, all scoped by `user_id`.
+- **pg-fs** — `FsNode` in `fs/node.rs` provides write/ls/mkdir/rm/mv/stat/resolve/set_tags, all scoped by `user_id`. `Document` (fs/document/) is the typestate for reads/locking: `Document::read/by_id/lock/unlock` — locked docs refuse writes, edits, CRDT updates, restore, and rm.
 - **Branch DBs** — `bin/db.sh` derives the PostgreSQL database name from the git branch; one shared podman container on :5434.
 
 ## Constraints

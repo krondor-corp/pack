@@ -87,6 +87,7 @@ impl From<crate::fs::FsError> for ProcedureError {
             FsError::NotEmpty(m) => format!("not empty: {m}"),
             FsError::AlreadyExists(m) => format!("already exists: {m}"),
             FsError::InvalidPath(m) => format!("invalid path: {m}"),
+            FsError::Locked(m) => format!("locked: {m} — unlock it first (fs_unlock)"),
             other => format!("fs error: {other}"),
         };
         ProcedureError::Failed(msg)
@@ -241,6 +242,8 @@ pub fn registry() -> ProcedureRegistry {
         .with::<fs::write::FsWrite>()
         .with::<fs::edit::FsEdit>()
         .with::<fs::rm::FsRm>()
+        .with::<fs::lock::FsLock>()
+        .with::<fs::unlock::FsUnlock>()
         .with::<search::documents::SearchDocuments>()
         .with::<tags::list::ListTags>()
         .with::<tags::get::GetTags>()

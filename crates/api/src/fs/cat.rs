@@ -23,5 +23,7 @@ pub struct FsCatOutput {
     pub size_bytes: u64,
     pub truncated: bool,
     pub tags: Vec<String>,
+    /// True when the document is locked against edits/deletion (`fs_lock`).
+    pub locked: bool,
     pub updated_at: String,
 }

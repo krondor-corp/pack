@@ -13,6 +13,7 @@ The virtual filesystem. One row per document or folder.
 | `path` | text | includes leading `/`; unique per `(user_id, path)` |
 | `type` | text | `document` or `folder` |
 | `content` | text | null for folders |
+| `locked_at` | timestamptz | null = editable; set = document refuses writes/edits/CRDT updates/restore/deletion (`fs_lock`/`fs_unlock`) |
 | `created_at`, `updated_at` | timestamptz | |
 
 Tags are **not** a column — they live in the `fs_node_tag` junction (below).

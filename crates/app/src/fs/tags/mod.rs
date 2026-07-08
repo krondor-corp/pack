@@ -1,6 +1,5 @@
 pub mod definition;
 pub mod parse;
-pub mod validate;
 
 use std::fmt;
 
@@ -8,7 +7,6 @@ use serde::{Deserialize, Serialize};
 
 pub use definition::TagDefinition;
 pub use parse::{parse, ParseError};
-pub use validate::ValidateError;
 
 /// A parsed, syntactically-valid tag name.
 ///

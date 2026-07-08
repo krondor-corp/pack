@@ -67,6 +67,14 @@ pub async fn apply_update(
             }),
         )
             .into_response(),
+        Err(crate::fs::sync::SyncError::Locked(_)) => (
+            StatusCode::LOCKED,
+            Json(SyncResponse {
+                ok: false,
+                state: None,
+            }),
+        )
+            .into_response(),
         Err(e) => {
             tracing::error!(node_id = %node_id, error = %e, "sync apply_update failed");
             (

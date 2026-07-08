@@ -557,3 +557,75 @@ async fn cross_user_paths_are_isolated() {
     assert_eq!(u_list.len(), 1);
     assert_eq!(u_list[0].user_id(), U);
 }
+
+// --- locking ---
+
+#[tokio::test]
+async fn locked_document_refuses_writes_edits_and_rm() {
+    let db = db().await;
+    let path = FsPath::new("/frozen.md").unwrap();
+    FsNode::write(&db, &path, Some("final"), U).await.unwrap();
+
+    let doc = Document::read(&db, &path, U).await.unwrap();
+    let doc = doc.lock(&db).await.unwrap();
+    assert!(doc.is_locked());
+
+    // Content writes refuse (path + id forms).
+    let err = FsNode::write(&db, &path, Some("sneaky"), U)
+        .await
+        .unwrap_err();
+    assert!(matches!(err, FsError::Locked(_)), "write: {err:?}");
+    let err = FsNode::write_by_id(&db, doc.id(), Some("sneaky"))
+        .await
+        .unwrap_err();
+    assert!(matches!(err, FsError::Locked(_)), "write_by_id: {err:?}");
+
+    // Deletion refuses — directly and via recursive parent rm.
+    let err = FsNode::rm(&db, &path, &RmOptions { recursive: false }, U)
+        .await
+        .unwrap_err();
+    assert!(matches!(err, FsError::Locked(_)), "rm: {err:?}");
+
+    let nested = FsPath::new("/vault/frozen.md").unwrap();
+    FsNode::write(&db, &nested, Some("final"), U).await.unwrap();
+    Document::read(&db, &nested, U)
+        .await
+        .unwrap()
+        .lock(&db)
+        .await
+        .unwrap();
+    let err = FsNode::rm(
+        &db,
+        &FsPath::new("/vault").unwrap(),
+        &RmOptions { recursive: true },
+        U,
+    )
+    .await
+    .unwrap_err();
+    assert!(matches!(err, FsError::Locked(_)), "recursive rm: {err:?}");
+
+    // Content untouched throughout.
+    let doc = Document::read(&db, &path, U).await.unwrap();
+    assert_eq!(doc.content(), "final");
+
+    // Unlock restores normal behavior.
+    let doc = doc.unlock(&db).await.unwrap();
+    assert!(!doc.is_locked());
+    FsNode::write(&db, &path, Some("v2"), U).await.unwrap();
+    FsNode::rm(&db, &path, &RmOptions { recursive: false }, U)
+        .await
+        .unwrap();
+}
+
+#[tokio::test]
+async fn lock_is_idempotent_and_keeps_first_timestamp() {
+    let db = db().await;
+    let path = FsPath::new("/once.md").unwrap();
+    FsNode::write(&db, &path, Some("x"), U).await.unwrap();
+
+    let doc = Document::read(&db, &path, U).await.unwrap();
+    let first = doc.lock(&db).await.unwrap();
+    let t1 = *first.locked_at().unwrap();
+    let second = first.lock(&db).await.unwrap();
+    assert_eq!(*second.locked_at().unwrap(), t1);
+}

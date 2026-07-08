@@ -21,6 +21,9 @@ struct ActiveDoc {
     dirty: bool,
     update_buffer: Vec<u8>,
     last_author: Option<Uuid>,
+    /// Mirrors `fs_node.locked_at IS NOT NULL`; kept fresh by
+    /// [`DocSyncManager::set_locked`] when the lock procedures run.
+    locked: bool,
 }
 
 #[derive(Clone)]
@@ -81,10 +84,20 @@ impl DocSyncManager {
                 dirty: false,
                 update_buffer: Vec::new(),
                 last_author: None,
+                locked: node.is_locked(),
             },
         );
 
         Ok(state)
+    }
+
+    /// Reflect a lock/unlock in the live room (if any) so open editor
+    /// sessions are refused/admitted immediately — the DB flag alone only
+    /// covers rooms loaded after the change.
+    pub fn set_locked(&self, node_id: Uuid, locked: bool) {
+        if let Some(mut entry) = self.inner.docs.get_mut(&node_id) {
+            entry.locked = locked;
+        }
     }
 
     /// Apply a binary update from a client.
@@ -106,6 +119,10 @@ impl DocSyncManager {
 
         if entry.owner_id != user_id {
             return Err(SyncError::NotFound(node_id));
+        }
+
+        if entry.locked {
+            return Err(SyncError::Locked(node_id));
         }
 
         pack_wasm::crdt::apply_update(&entry.doc, update).map_err(|_| SyncError::InvalidUpdate)?;
@@ -266,6 +283,8 @@ impl DocSyncManager {
 pub enum SyncError {
     #[error("document not found: {0}")]
     NotFound(Uuid),
+    #[error("document is locked: {0}")]
+    Locked(Uuid),
     #[error("invalid update bytes")]
     InvalidUpdate,
     #[error("filesystem error: {0}")]

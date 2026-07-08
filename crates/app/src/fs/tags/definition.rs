@@ -217,6 +217,7 @@ impl TagDefinition {
         .await
     }
 
+    // TODO: this can prolly be an option on the above
     /// List every tag in the user's pack — active and archived.
     pub async fn list_including_archived(
         user_id: Uuid,

@@ -71,6 +71,9 @@ impl AppState {
                 pack_api::fs::write::NAME,
                 pack_api::fs::edit::NAME,
                 pack_api::fs::rm::NAME,
+                // lock/unlock let agents freeze finalized docs against edits.
+                pack_api::fs::lock::NAME,
+                pack_api::fs::unlock::NAME,
                 pack_api::search::documents::NAME,
                 pack_api::tags::list::NAME,
                 // get_tags pairs with replace-semantics set_tags: agents must

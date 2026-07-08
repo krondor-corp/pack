@@ -3,9 +3,11 @@
 pub mod cat;
 pub mod edit;
 pub mod find_by_tags;
+pub mod lock;
 pub mod ls;
 pub mod rm;
 pub mod stat;
+pub mod unlock;
 pub mod write;
 
 use pack_api::fs::NodeSummary;

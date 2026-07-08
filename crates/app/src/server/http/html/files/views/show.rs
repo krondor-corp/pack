@@ -50,6 +50,7 @@ pub async fn handler(
                 file_path: Some(node.path().clone()),
                 content: node.content().unwrap_or_default().to_string(),
                 node_id: node.id(),
+                locked: node.is_locked(),
                 tree: tree::load(&state.database, user.id(), &tags).await,
                 filter_tags: filter.tags.unwrap_or_default(),
                 chunks: None,
