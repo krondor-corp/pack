@@ -21,13 +21,10 @@ impl Op for Rm {
     type Error = RpcError;
 
     fn run(&self, ctx: &Ctx) -> Result<Self::Output, RpcError> {
-        let out = ctx.call_typed(
-            pack_api::fs::rm::NAME,
-            &fs::FsRm {
-                path: self.path.clone(),
-                recursive: self.recursive,
-            },
-        )?;
+        let out = ctx.call_typed(&fs::FsRm {
+            path: self.path.clone(),
+            recursive: self.recursive,
+        })?;
         Ok(Json(out))
     }
 }

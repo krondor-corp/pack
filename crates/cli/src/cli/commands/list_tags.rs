@@ -22,13 +22,10 @@ impl Op for ListTags {
     type Error = RpcError;
 
     fn run(&self, ctx: &Ctx) -> Result<Self::Output, RpcError> {
-        let out = ctx.call_typed(
-            pack_api::tags::list::NAME,
-            &tags::ListTags {
-                include_archived: self.include_archived,
-                prefix: self.prefix.clone(),
-            },
-        )?;
+        let out = ctx.call_typed(&tags::ListTags {
+            include_archived: self.include_archived,
+            prefix: self.prefix.clone(),
+        })?;
         Ok(Json(out))
     }
 }

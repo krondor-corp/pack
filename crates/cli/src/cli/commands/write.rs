@@ -33,15 +33,12 @@ impl Op for Write {
         } else {
             Some(self.tags.clone())
         };
-        let out = ctx.call_typed(
-            pack_api::fs::write::NAME,
-            &fs::FsWrite {
-                path: self.path.clone(),
-                content: self.content.clone(),
-                tags,
-                overwrite: self.overwrite,
-            },
-        )?;
+        let out = ctx.call_typed(&fs::FsWrite {
+            path: self.path.clone(),
+            content: self.content.clone(),
+            tags,
+            overwrite: self.overwrite,
+        })?;
         Ok(Json(out))
     }
 }

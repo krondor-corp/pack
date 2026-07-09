@@ -20,13 +20,10 @@ impl Op for SetTags {
     type Error = RpcError;
 
     fn run(&self, ctx: &Ctx) -> Result<Self::Output, RpcError> {
-        let out = ctx.call_typed(
-            pack_api::tags::set::NAME,
-            &tags::SetTags {
-                path: self.path.clone(),
-                tags: self.tags.clone(),
-            },
-        )?;
+        let out = ctx.call_typed(&tags::SetTags {
+            path: self.path.clone(),
+            tags: self.tags.clone(),
+        })?;
         Ok(Json(out))
     }
 }

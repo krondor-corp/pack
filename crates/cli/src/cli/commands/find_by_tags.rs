@@ -18,12 +18,9 @@ impl Op for FindByTags {
     type Error = RpcError;
 
     fn run(&self, ctx: &Ctx) -> Result<Self::Output, RpcError> {
-        let out = ctx.call_typed(
-            pack_api::fs::find_by_tags::NAME,
-            &fs::FsFindByTags {
-                tags: self.tags.clone(),
-            },
-        )?;
+        let out = ctx.call_typed(&fs::FsFindByTags {
+            tags: self.tags.clone(),
+        })?;
         Ok(Json(out))
     }
 }

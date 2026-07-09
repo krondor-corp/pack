@@ -2,8 +2,6 @@
 //! client, plus the JSON-RPC call helpers every command uses.
 
 use reqwest::blocking::Client;
-use serde::de::DeserializeOwned;
-use serde::Serialize;
 use serde_json::{json, Value};
 
 use crate::cli::config;
@@ -93,14 +91,12 @@ impl Ctx {
         resp.json().map_err(RpcError::Transport)
     }
 
-    /// Typed call: serialize `input`, dispatch, deserialize the `result`.
-    pub fn call_typed<I, O>(&self, method: &str, input: &I) -> Result<O, RpcError>
-    where
-        I: Serialize,
-        O: DeserializeOwned,
-    {
+    /// Typed call over a `pack_api::Method` contract: the method name and the
+    /// output type both come from `M`, so a call can't name one method and
+    /// send another's params.
+    pub fn call_typed<M: pack_api::Method>(&self, input: &M) -> Result<M::Output, RpcError> {
         let params = serde_json::to_value(input).map_err(RpcError::Encode)?;
-        let result = self.call(method, params)?;
+        let result = self.call(M::NAME, params)?;
         serde_json::from_value(result).map_err(RpcError::Decode)
     }
 }

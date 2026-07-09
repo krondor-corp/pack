@@ -50,15 +50,12 @@ impl Op for Search {
         } else {
             Some(self.tags.clone())
         };
-        let out = ctx.call_typed(
-            pack_api::search::documents::NAME,
-            &search::SearchDocuments {
-                query: self.query.clone(),
-                limit: self.limit,
-                tags,
-                match_mode: self.match_mode.map(Into::into),
-            },
-        )?;
+        let out = ctx.call_typed(&search::SearchDocuments {
+            query: self.query.clone(),
+            limit: self.limit,
+            tags,
+            match_mode: self.match_mode.map(Into::into),
+        })?;
         Ok(Json(out))
     }
 }

@@ -15,7 +15,7 @@ impl Op for Ping {
     type Error = RpcError;
 
     fn run(&self, ctx: &Ctx) -> Result<Self::Output, RpcError> {
-        let out = ctx.call_typed(pack_api::ping::NAME, &ping::Ping {})?;
+        let out = ctx.call_typed(&ping::Ping {})?;
         Ok(Json(out))
     }
 }

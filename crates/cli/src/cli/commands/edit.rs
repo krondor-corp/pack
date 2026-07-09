@@ -25,14 +25,11 @@ impl Op for Edit {
     type Error = RpcError;
 
     fn run(&self, ctx: &Ctx) -> Result<Self::Output, RpcError> {
-        let out = ctx.call_typed(
-            pack_api::fs::edit::NAME,
-            &fs::FsEdit {
-                path: self.path.clone(),
-                old_str: self.old.clone(),
-                new_str: self.new.clone(),
-            },
-        )?;
+        let out = ctx.call_typed(&fs::FsEdit {
+            path: self.path.clone(),
+            old_str: self.old.clone(),
+            new_str: self.new.clone(),
+        })?;
         Ok(Json(out))
     }
 }

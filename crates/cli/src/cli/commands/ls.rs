@@ -22,12 +22,9 @@ impl Op for Ls {
     type Error = RpcError;
 
     fn run(&self, ctx: &Ctx) -> Result<Self::Output, RpcError> {
-        let mut out: fs::FsLsOutput = ctx.call_typed(
-            pack_api::fs::ls::NAME,
-            &fs::FsLs {
-                path: self.path.clone(),
-            },
-        )?;
+        let mut out: fs::FsLsOutput = ctx.call_typed(&fs::FsLs {
+            path: self.path.clone(),
+        })?;
 
         if !self.tags.is_empty() {
             let wanted: Vec<String> = self.tags.iter().map(|t| t.to_lowercase()).collect();

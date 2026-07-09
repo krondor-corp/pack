@@ -17,12 +17,9 @@ impl Op for Stat {
     type Error = RpcError;
 
     fn run(&self, ctx: &Ctx) -> Result<Self::Output, RpcError> {
-        let out = ctx.call_typed(
-            pack_api::fs::stat::NAME,
-            &fs::FsStat {
-                path: self.path.clone(),
-            },
-        )?;
+        let out = ctx.call_typed(&fs::FsStat {
+            path: self.path.clone(),
+        })?;
         Ok(Json(out))
     }
 }

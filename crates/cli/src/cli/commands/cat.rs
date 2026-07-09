@@ -17,12 +17,9 @@ impl Op for Cat {
     type Error = RpcError;
 
     fn run(&self, ctx: &Ctx) -> Result<Self::Output, RpcError> {
-        let out = ctx.call_typed(
-            pack_api::fs::cat::NAME,
-            &fs::FsCat {
-                path: self.path.clone(),
-            },
-        )?;
+        let out = ctx.call_typed(&fs::FsCat {
+            path: self.path.clone(),
+        })?;
         Ok(Json(out))
     }
 }
