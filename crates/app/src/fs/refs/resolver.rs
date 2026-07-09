@@ -51,40 +51,6 @@ impl RefRegistry {
     }
 }
 
-/// Per-request cache so the same `Ref` is resolved once per render pass.
-#[derive(Default)]
-pub struct RefCache {
-    entries: HashMap<Ref, ResolvedRef>,
-}
-
-impl RefCache {
-    pub fn new() -> Self {
-        Self::default()
-    }
-
-    pub fn get(&self, r: &Ref) -> Option<&ResolvedRef> {
-        self.entries.get(r)
-    }
-
-    pub fn insert(&mut self, r: Ref, resolved: ResolvedRef) {
-        self.entries.insert(r, resolved);
-    }
-
-    /// Resolve any refs not already cached and merge the results in.
-    pub async fn populate(&mut self, registry: &RefRegistry, refs: &[Ref]) {
-        let missing: Vec<Ref> = refs
-            .iter()
-            .filter(|r| !self.entries.contains_key(r))
-            .cloned()
-            .collect();
-        if missing.is_empty() {
-            return;
-        }
-        let resolved = registry.resolve(&missing).await;
-        self.entries.extend(resolved);
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -130,21 +96,5 @@ mod tests {
         let r = Ref::new(RefEntity::Unknown("note".into()), Uuid::new_v4());
         let out = reg.resolve(&[r]).await;
         assert!(out.is_empty());
-    }
-
-    #[tokio::test]
-    async fn cache_skips_already_populated() {
-        let mut reg = RefRegistry::new();
-        reg.register(RefEntity::Doc, Box::new(FakeDoc));
-        let mut cache = RefCache::new();
-
-        let id = Uuid::new_v4();
-        let r = Ref::new(RefEntity::Doc, id);
-
-        cache.populate(&reg, std::slice::from_ref(&r)).await;
-        assert!(cache.get(&r).is_some());
-
-        cache.populate(&reg, std::slice::from_ref(&r)).await;
-        assert!(cache.get(&r).is_some());
     }
 }
