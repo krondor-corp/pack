@@ -63,7 +63,7 @@ impl AppState {
         let mcp = McpServer::new(
             procedures.clone(),
             &[
-                pack_api::ping::NAME,
+                pack_api::auth::whoami::NAME,
                 pack_api::fs::ls::NAME,
                 pack_api::fs::cat::NAME,
                 pack_api::fs::stat::NAME,

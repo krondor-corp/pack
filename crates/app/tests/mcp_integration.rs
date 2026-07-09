@@ -198,7 +198,7 @@ async fn initialize_returns_expected_envelope() {
 
 #[tokio::test]
 #[ignore]
-async fn tools_list_returns_ping() {
+async fn tools_list_returns_whoami() {
     let (addr, secret) = spawn_app().await;
     let jwt = forge_jwt(&secret, TEST_EMAIL);
     let client = reqwest::Client::new();
@@ -217,14 +217,14 @@ async fn tools_list_returns_ping() {
     let tools = body["result"]["tools"].as_array().expect("tools array");
     let names: Vec<&str> = tools.iter().map(|t| t["name"].as_str().unwrap()).collect();
     assert!(
-        names.contains(&"ping"),
-        "tools/list missing ping: {names:?}"
+        names.contains(&"whoami"),
+        "tools/list missing whoami: {names:?}"
     );
 }
 
 #[tokio::test]
 #[ignore]
-async fn ping_echoes_email() {
+async fn whoami_returns_identity() {
     let (addr, secret) = spawn_app().await;
     let jwt = forge_jwt(&secret, TEST_EMAIL);
     let client = reqwest::Client::new();
@@ -236,7 +236,7 @@ async fn ping_echoes_email() {
         json!({
             "jsonrpc":"2.0","id":3,
             "method":"tools/call",
-            "params":{"name":"ping"}
+            "params":{"name":"whoami"}
         }),
     )
     .await
@@ -245,13 +245,12 @@ async fn ping_echoes_email() {
     .expect("json");
 
     let text = body["result"]["content"][0]["text"].as_str().expect("text");
-    assert!(text.contains("pong"));
     assert!(text.contains(TEST_EMAIL));
     assert_eq!(body["result"]["isError"], false);
     // 2025-06-18 structured content: the typed result is machine-readable
     // without parsing the text block.
-    assert_eq!(body["result"]["structuredContent"]["message"], "pong");
-    assert_eq!(body["result"]["structuredContent"]["user"], TEST_EMAIL);
+    assert_eq!(body["result"]["structuredContent"]["email"], TEST_EMAIL);
+    assert_eq!(body["result"]["structuredContent"]["name"], TEST_NAME);
 }
 
 #[tokio::test]
@@ -396,7 +395,7 @@ async fn tools_list_includes_fs_tools() {
         .map(|t| t["name"].as_str().unwrap())
         .collect();
     for name in [
-        "ping",
+        "whoami",
         "fs_ls",
         "fs_cat",
         "fs_stat",
@@ -1196,15 +1195,15 @@ async fn fs_edit_missing_old_str_errors() {
 /// MCP `content`/`structuredContent`/`isError` envelope.
 #[tokio::test]
 #[ignore]
-async fn rpc_ping_returns_raw_result() {
+async fn rpc_whoami_returns_raw_result() {
     let (addr, secret) = spawn_app().await;
     let jwt = forge_jwt(&secret, TEST_EMAIL);
     let client = reqwest::Client::new();
 
-    let body = rpc_call(&client, addr, &jwt, "ping", json!({})).await;
+    let body = rpc_call(&client, addr, &jwt, "whoami", json!({})).await;
     assert_eq!(body["jsonrpc"], "2.0");
-    assert_eq!(body["result"]["message"], "pong");
-    assert_eq!(body["result"]["user"], TEST_EMAIL);
+    assert_eq!(body["result"]["email"], TEST_EMAIL);
+    assert_eq!(body["result"]["name"], TEST_NAME);
     // Raw result — not wrapped in the MCP envelope.
     assert!(body["result"]["content"].is_null());
     assert!(body["result"]["structuredContent"].is_null());

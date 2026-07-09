@@ -49,7 +49,9 @@ impl Op for Login {
 
         // 2. Point the user at the approval page.
         ui::progress(&format!(
-            "To authorize, visit:\n    {verify}\n  and confirm the code: {user_code}"
+            "To authorize, visit:\n    {}\n  and confirm the code: {}",
+            ui::highlight(verify),
+            ui::highlight(user_code),
         ));
         if !self.no_browser {
             let _ = open_browser(verify);

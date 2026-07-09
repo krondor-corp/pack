@@ -6,8 +6,8 @@
 //! call them over JSON-RPC) depend on one type-checked contract. This crate
 //! carries no execution logic and no `AppState` coupling — only data shapes.
 
+pub mod auth;
 pub mod fs;
-pub mod ping;
 pub mod search;
 pub mod tags;
 

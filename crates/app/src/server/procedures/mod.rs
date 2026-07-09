@@ -13,8 +13,8 @@
 //! The blanket [`ErasedProcedure`] impl erases the types to `Value -> Value` so
 //! procedures can live behind `dyn` in a registry and be dispatched by name.
 
+pub mod auth;
 pub mod fs;
-pub mod ping;
 pub mod search;
 pub mod tags;
 
@@ -234,7 +234,7 @@ impl ProcedureRegistry {
 /// `/mcp` over the same procedures wrapped as `Tool`s.
 pub fn registry() -> ProcedureRegistry {
     ProcedureRegistry::builder()
-        .with::<ping::Ping>()
+        .with::<auth::whoami::WhoAmI>()
         .with::<fs::ls::FsLs>()
         .with::<fs::cat::FsCat>()
         .with::<fs::stat::FsStat>()
@@ -276,7 +276,7 @@ impl ProcedureRegistryBuilder {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::server::procedures::ping::Ping;
+    use crate::server::procedures::auth::whoami::WhoAmI;
 
     #[test]
     fn error_codes_map_to_jsonrpc() {
@@ -287,13 +287,13 @@ mod tests {
 
     #[test]
     fn registry_lists_procedure_metadata() {
-        let registry = ProcedureRegistry::builder().with::<Ping>().build();
+        let registry = ProcedureRegistry::builder().with::<WhoAmI>().build();
         let list = registry.list();
         assert_eq!(list.len(), 1);
-        assert_eq!(list[0]["name"], "ping");
+        assert_eq!(list[0]["name"], "whoami");
         assert_eq!(list[0]["inputSchema"]["type"], "object");
         assert!(list[0]["outputSchema"].is_object());
-        assert!(registry.get("ping").is_some());
+        assert!(registry.get("whoami").is_some());
         assert!(registry.get("nope").is_none());
     }
 }

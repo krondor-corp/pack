@@ -6,9 +6,7 @@ pub mod ui;
 
 use clap::Parser;
 
-use commands::{
-    cat, edit, find_by_tags, list_tags, login, ls, ping, rm, search, set_tags, stat, version, write,
-};
+use commands::{auth, fs, search, tags, version};
 use op::command_enum;
 
 #[derive(Parser)]
@@ -26,6 +24,10 @@ pub struct Cli {
     #[arg(long, global = true, env = "PACK_API_KEY")]
     pub api_key: Option<String>,
 
+    /// Plain output — no color or symbols on status lines (for scripts)
+    #[arg(long, global = true)]
+    pub plain: bool,
+
     #[command(subcommand)]
     pub command: Command,
 }
@@ -33,30 +35,17 @@ pub struct Cli {
 command_enum! {
     #[derive(clap::Subcommand)]
     pub enum Command {
-        /// Health check — returns pong and your identity
-        Ping(ping::Ping),
-        /// List a directory
-        Ls(ls::Ls),
-        /// Read a document
-        Cat(cat::Cat),
-        /// Show a path's metadata (no content)
-        Stat(stat::Stat),
-        /// Find documents by tag overlap
-        FindByTags(find_by_tags::FindByTags),
-        /// Create or overwrite a document
-        Write(write::Write),
-        /// Replace a unique substring in a document
-        Edit(edit::Edit),
-        /// Delete a document
-        Rm(rm::Rm),
+        /// Log in and inspect the current identity
+        #[command(subcommand)]
+        Auth(auth::AuthCommand),
+        /// pg-fs operations (read, write, list, tag-filter)
+        #[command(subcommand)]
+        Fs(fs::FsCommand),
+        /// Tag registry operations
+        #[command(subcommand)]
+        Tags(tags::TagsCommand),
         /// Semantic search over indexed documents
         Search(search::Search),
-        /// List tag definitions
-        ListTags(list_tags::ListTags),
-        /// Replace the tag set on a document
-        SetTags(set_tags::SetTags),
-        /// Log in via device authorization (opens a browser to approve)
-        Login(login::Login),
         /// Print version information
         Version(version::Version),
     }

@@ -11,6 +11,7 @@ use cli::Cli;
 
 fn main() {
     let cli = Cli::parse();
+    ui::set_plain(cli.plain);
 
     let ctx = match Ctx::load(&cli) {
         Ok(ctx) => ctx,

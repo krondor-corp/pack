@@ -1,4 +1,4 @@
-//! `pack set-tags <path> <tag>...` — replace a document's tag set.
+//! `pack tags set <path> <tag>...` — replace a document's tag set.
 
 use clap::Args;
 use pack_api::tags;
@@ -7,7 +7,7 @@ use crate::cli::ctx::{Ctx, RpcError};
 use crate::cli::op::{Json, Op};
 
 #[derive(Args)]
-pub struct SetTags {
+pub struct Set {
     /// Absolute pg-fs path of the document
     pub path: String,
 
@@ -15,7 +15,7 @@ pub struct SetTags {
     pub tags: Vec<String>,
 }
 
-impl Op for SetTags {
+impl Op for Set {
     type Output = Json<tags::SetTagsOutput>;
     type Error = RpcError;
 

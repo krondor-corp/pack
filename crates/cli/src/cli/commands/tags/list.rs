@@ -1,4 +1,4 @@
-//! `pack list-tags` — list tag definitions.
+//! `pack tags list` — list tag definitions.
 
 use clap::Args;
 use pack_api::tags;
@@ -7,7 +7,7 @@ use crate::cli::ctx::{Ctx, RpcError};
 use crate::cli::op::{Json, Op};
 
 #[derive(Args)]
-pub struct ListTags {
+pub struct List {
     /// Include archived tags
     #[arg(long)]
     pub include_archived: bool,
@@ -17,7 +17,7 @@ pub struct ListTags {
     pub prefix: Option<String>,
 }
 
-impl Op for ListTags {
+impl Op for List {
     type Output = Json<tags::ListTagsOutput>;
     type Error = RpcError;
 
