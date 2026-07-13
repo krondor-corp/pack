@@ -94,10 +94,18 @@ keeps serving.
 
 ## CI
 
-Deploys are **manual** (`make deploy` from a laptop). `cd.yml` is a
-placeholder — 1Password service accounts can't read Environments yet, so a
-headless deploy would need the vault-item fallback for app secrets first
-([dx/secrets](../dx/secrets.md)).
+`cd.yml` deploys from the Actions UI (**manual dispatch** with a service
+picker; flip to push-on-main once trusted). It calls the reusable
+`deploy.yml`, which installs kamal + confit + `op` + terraform and
+authenticates 1Password with the **`OP_SERVICE_ACCOUNT_TOKEN`** repo secret —
+`tf://`, `op://`, and `openv://` reads all work headlessly from there. CI does
+exactly what you'd do locally — same wrapper, same config — with a service
+account instead of the desktop app.
+
+The one sharp edge: `op environment` (the `openv://` source) is **beta-only**
+in the 1Password CLI, so `deploy.yml` pins a beta version — see the comment
+there before touching it. First-time server setup (`make deploy-setup`) stays
+manual; CI only runs `deploy`.
 
 ## Troubleshooting
 

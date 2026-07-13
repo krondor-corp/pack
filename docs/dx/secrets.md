@@ -65,6 +65,7 @@ Needs 1Password CLI ≥ `2.33` (`op environment` is beta).
 
 `.kamal/secrets` resolves `credentials.app.*` (which point at `openv://`) with
 `--set stage=production` — so deploys read the **production** Environment, on
-the operator's machine, at deploy time. The known caveat: 1Password **service
-accounts** can't read Environments yet, so CI-driven deploys would need the
-vault-item fallback; laptop deploys are fine.
+the machine running kamal, at deploy time. That machine can be headless: a
+1Password **service account** (`OP_SERVICE_ACCOUNT_TOKEN`) can read
+Environments too, provided the CLI is a beta that ships `op environment`
+(≥ 2.35.0-beta.01 — CI pins one; see `.github/workflows/deploy.yml`).
