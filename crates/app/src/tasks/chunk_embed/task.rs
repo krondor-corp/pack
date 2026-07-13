@@ -53,7 +53,7 @@ impl Task for ChunkAndEmbedTask {
         let db = ctx.db.clone();
         monitor.register(move |_| {
             let storage: PostgresStorage<ChunkAndEmbedTask> = PostgresStorage::new(&pool);
-            WorkerBuilder::new(Self::WORKER_NAME)
+            WorkerBuilder::new(Self::worker_id())
                 .backend(storage)
                 .data(ai.clone())
                 .data(db.clone())

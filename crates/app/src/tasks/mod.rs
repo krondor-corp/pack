@@ -46,6 +46,20 @@ pub trait Task: Serialize + DeserializeOwned + Send + Sync + 'static {
     /// Register this task's worker with the monitor.
     fn register(monitor: Monitor, ctx: &TaskContext) -> Monitor;
 
+    /// The id this process registers its worker under.
+    ///
+    /// Must be unique per process, not just per task type: apalis registers
+    /// workers by id in `apalis.workers` and guards the row with a
+    /// session-level advisory lock, so two live instances sharing an id — the
+    /// overlapping old+new containers of every rolling deploy — collide with
+    /// `WORKER_ALREADY_EXISTS` and the newcomer's worker dies at boot.
+    fn worker_id() -> String {
+        use std::sync::OnceLock;
+        static SUFFIX: OnceLock<String> = OnceLock::new();
+        let suffix = SUFFIX.get_or_init(|| Uuid::new_v4().simple().to_string()[..8].to_string());
+        format!("{}-{}", Self::WORKER_NAME, suffix)
+    }
+
     /// Push this task onto the queue.
     fn push(
         self,
