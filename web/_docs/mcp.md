@@ -47,23 +47,8 @@ key — no bridge needed.
 
 ## The CLI
 
-The CLI ships as a prebuilt `pack` binary per platform, attached to each
-[release](https://github.com/krondor-corp/pack/releases). The repository is
-private for now, so downloading needs the [GitHub CLI](https://cli.github.com)
-signed in to an account with access (`gh auth login`):
-
-```
-gh release download -R krondor-corp/pack --pattern '*aarch64-darwin*'
-tar -xzf pack-*.tar.gz
-install pack-*/pack ~/.local/bin/pack
-```
-
-Pick the pattern for your platform: `aarch64-darwin` (Apple Silicon),
-`x86_64-darwin` (Intel Mac), `x86_64-linux`, or `aarch64-linux`. Check what
-you got with `pack version`, and upgrade the same way — each release supersedes
-the last.
-
-Then:
+The CLI ships as a prebuilt `pack` binary per platform. Public downloads are
+**coming soon**. Once installed:
 
 ```
 pack auth login          # device flow, saves an API key
