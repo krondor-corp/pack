@@ -9,7 +9,7 @@ cargo build                    # Build (native crates; wasm excluded)
 cargo test                     # Test
 cargo clippy -- -D warnings    # Lint (warnings are errors)
 cargo fmt -- --check           # Format check
-make dev                       # DB + app + wiki (ports from bin/config; see docs/dx/dev-ports.md)
+make dev                       # DB + app + site (ports from bin/config; see docs/dx/dev-ports.md)
 make wasm                      # Build browser islands → crates/app/static/wasm/
 make db-setup                  # Create branch DB, migrate, seed
 make db-reset                  # Drop and recreate

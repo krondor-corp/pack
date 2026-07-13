@@ -43,7 +43,7 @@ POSTGRES_PORT=$(( PORT_BASE + 0 ))        # 43000
 
 # HTTP servers — one lane each; the last digit is the worktree slot.
 APP_PORT=$(( PORT_BASE + 50 + PORT_SLOT ))    # 4305x  the app (axum)
-WIKI_PORT=$(( PORT_BASE + 70 + PORT_SLOT ))   # 4307x  Jekyll wiki
+WEB_PORT=$(( PORT_BASE + 70 + PORT_SLOT ))    # 4307x  Jekyll site (front page + /docs)
 
 # Container runtime — configured in confit.toml [runtime].
 CONTAINER_RUNTIME="$(confit resolve runtime.container 2>/dev/null || echo docker)"

@@ -26,23 +26,23 @@ help: ## Show this help message
 	@echo '  db-migrate: Create a new migration (e.g. make db-migrate NAME=add_foo)'
 	@echo '  clean:      Clean build artifacts'
 
-.PHONY: dev wiki env
+.PHONY: dev web env
 
-wiki: ## Serve the Jekyll wiki locally with live reload (per-worktree port)
-	@WIKI_PORT=$$(bash -c 'source bin/config && echo $$WIKI_PORT'); \
-	 $(MAKE) -C wiki serve PORT=$$WIKI_PORT
+web: ## Serve the Jekyll site (front page + docs) locally with live reload
+	@WEB_PORT=$$(bash -c 'source bin/config && echo $$WEB_PORT'); \
+	 $(MAKE) -C web serve PORT=$$WEB_PORT
 
 env: ## Materialize the dev env profile to .env.dev (one 1Password prompt)
 	@confit export env.dev --reveal --format dotenv -o .env.dev
 	@confit log --ok "wrote .env.dev"
 
-dev: db-setup db-reset-workers env ## Run the app (hot reload) + wiki, ports from bin/config
+dev: db-setup db-reset-workers env ## Run the app (hot reload) + site, ports from bin/config
 	@APP_PORT=$$(bash -c 'source bin/config && echo $$APP_PORT'); \
-	 WIKI_PORT=$$(bash -c 'source bin/config && echo $$WIKI_PORT'); \
+	 WEB_PORT=$$(bash -c 'source bin/config && echo $$WEB_PORT'); \
 	 confit log "app:  http://localhost:$$APP_PORT"; \
-	 confit log "wiki: http://localhost:$$WIKI_PORT"; \
+	 confit log "site: http://localhost:$$WEB_PORT (docs at /docs)"; \
 	 trap 'kill 0' EXIT INT TERM; \
-	 $(MAKE) -C wiki serve PORT=$$WIKI_PORT & \
+	 $(MAKE) -C web serve PORT=$$WEB_PORT & \
 	 bash -c 'set -a; source .env.dev; set +a; \
 	   exec cargo watch -w crates -w crates/app/static -w crates/app/templates -x "run --bin pack-app"' & \
 	 wait

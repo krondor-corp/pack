@@ -75,7 +75,7 @@ branch_slug = "$(source bin/config && echo $BRANCH_SLUG)"
 port_slot = "$(source bin/config && echo $PORT_SLOT)"
 db_name = "$(source bin/config && echo $DB_NAME)"
 app_port = "$(source bin/config && echo $APP_PORT)"
-wiki_port = "$(source bin/config && echo $WIKI_PORT)"
+web_port = "$(source bin/config && echo $WEB_PORT)"
 
 # Dev env profile — everything the app needs, in one place. `make dev`
 # materializes it once (`confit export env.dev -o .env.dev`), so 1Password's
@@ -86,7 +86,7 @@ vars.stage = "development"
 DATABASE_URL = "{accessories.postgres.url}"
 LISTEN_ADDRESS = "127.0.0.1:{worktree.app_port}"
 HOST_NAME = "http://localhost:{worktree.app_port}"
-WIKI_URL = "http://localhost:{worktree.wiki_port}"
+DOCS_URL = "http://localhost:{worktree.web_port}/docs"
 SERVICE_SECRET = "dev-secret-change-in-prod"
 LOG_LEVEL = "info"
 VOYAGE_API_KEY = "openv://VOYAGE_API_KEY"
@@ -104,12 +104,12 @@ url = "$(bin/postgres endpoint)"
 # records from these (domain per service), and each maps to a Kamal config at
 # config/deploy/<name>.yml. See docs/devops.
 
-# The app — axum API + web UI (pack.krondor.org).
-[services.app]
+# The public site — front page + /docs, static Jekyll (pack.krondor.org).
+[services.web]
 domain = "{project.dns_root_zone}"
-port = 3000
-
-# The end-user wiki, a static Jekyll site (wiki.pack.krondor.org).
-[services.wiki]
-domain = "wiki.{project.dns_root_zone}"
 port = 8080
+
+# The app — axum API + web UI (app.pack.krondor.org).
+[services.app]
+domain = "app.{project.dns_root_zone}"
+port = 3000

@@ -18,7 +18,7 @@ From the repo root:
 ```bash
 make db-setup    # boots Postgres (podman, :43000), creates a per-branch database, migrates, seeds
 make wasm        # builds the WASM islands into crates/app/static/wasm/ (once, and after island changes)
-make dev         # app + wiki with cargo-watch; ports printed on start (43050/43070 on main)
+make dev         # app + web with cargo-watch; ports printed on start (43050/43070 on main)
 ```
 
 `make db-setup` derives the database name from your current git branch (via `bin/db.sh`), so multiple worktrees don't collide — branches share one Postgres container and isolate by database name. `make db-info` prints the name it picked. `make db-reset` nukes and recreates.

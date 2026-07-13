@@ -49,7 +49,7 @@ Overview of the codebase structure.
 │   └── stages/                  # production/, container-registry/
 │
 ├── docs/                        # Documentation
-├── wiki/                        # Jekyll wiki site
+├── web /                        # Jekyll site site
 ├── fixtures/                    # Test fixtures
 │
 ├── confit.toml                  # Project config + secret references (op://, tf://)

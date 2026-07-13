@@ -5,7 +5,7 @@ Day-to-day commands, how branch databases work, and how to do without 1Password.
 ## Daily loop
 
 ```bash
-make dev       # db-setup + .env.dev + app (:4305x) + wiki (:4307x) — ports per worktree
+make dev       # db-setup + .env.dev + app (:4305x) + site (:4307x) — ports per worktree
 make test      # all tests, single-threaded (DB state shared)
 make lint      # clippy -D warnings
 make fmt       # cargo fmt --all

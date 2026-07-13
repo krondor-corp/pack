@@ -1,6 +1,6 @@
-service: <%= `confit resolve project.name`.strip %>-wiki
+service: <%= `confit resolve project.name`.strip %>-web
 deploy_timeout: 120
-image: <%= `confit resolve credentials.cloud.docker_hub_username`.strip %>/<%= `confit resolve project.name`.strip %>-wiki
+image: <%= `confit resolve credentials.cloud.docker_hub_username`.strip %>/<%= `confit resolve project.name`.strip %>-web
 
 servers:
   web:
@@ -16,15 +16,15 @@ registry:
 
 builder:
   # dockerfile is repo-root-relative (kamal's working dir), not context-relative.
-  dockerfile: wiki/Dockerfile
-  context: wiki
+  dockerfile: web/Dockerfile
+  context: web
   arch: amd64
   cache:
     type: registry
 
 proxy:
   ssl: true
-  host: <%= `confit resolve services.wiki.domain`.strip %>
-  app_port: <%= `confit resolve services.wiki.port`.strip %>
+  host: <%= `confit resolve services.web.domain`.strip %>
+  app_port: <%= `confit resolve services.web.port`.strip %>
   healthcheck:
     path: /

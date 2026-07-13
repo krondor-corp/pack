@@ -11,9 +11,9 @@ pub struct Config {
     pub service_secret: String,
     pub voyage_api_key: String,
     pub voyage_embedding_model: String,
-    /// Public URL of the wiki (its own service) — the home page links it
-    /// when set. Dev: the worktree's Jekyll port; prod: wiki.<domain>.
-    pub wiki_url: Option<String>,
+    /// Public URL of the docs (served by the web service under /docs) —
+    /// linked from the login page when set.
+    pub docs_url: Option<String>,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -53,7 +53,7 @@ impl Config {
         let voyage_embedding_model = std::env::var("VOYAGE_EMBEDDING_MODEL")
             .unwrap_or_else(|_| "voyage-context-3".to_string());
 
-        let wiki_url = std::env::var("WIKI_URL").ok().filter(|s| !s.is_empty());
+        let docs_url = std::env::var("DOCS_URL").ok().filter(|s| !s.is_empty());
 
         let service_secret = std::env::var("SERVICE_SECRET").unwrap_or_else(|_| {
             use rand::Rng;
@@ -76,7 +76,7 @@ impl Config {
             service_secret,
             voyage_api_key,
             voyage_embedding_model,
-            wiki_url,
+            docs_url,
         })
     }
 }

@@ -26,9 +26,9 @@ The source of truth is [`bin/config`](../../bin/config); `confit.toml`
 |---|---|---|
 | Postgres (pgvector) | `43000` | no — shared, isolated by DB name |
 | App (axum) | `4305x` | **yes** — `x` = slot |
-| Wiki (Jekyll) | `4307x` | **yes** — `x` = slot |
+| Web site (Jekyll, front page + /docs) | `4307x` | **yes** — `x` = slot |
 
-On `main`, slot `0`: app on `43050`, wiki on `43070`. A feature branch hashing
+On `main`, slot `0`: app on `43050`, site on `43070`. A feature branch hashing
 to slot 7 serves the app on `43057` against the same `43000` Postgres but its
 own `pack_<branch>` database.
 
