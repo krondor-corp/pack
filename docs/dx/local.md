@@ -15,17 +15,17 @@ make wasm      # rebuild the WASM islands (tag UI) — needs wasm-pack
 
 `make dev` wraps `cargo watch -w crates -w crates/app/static -w crates/app/templates -x 'run --bin pack-app'`. Template and static file changes restart the server; client-side JS/CSS you'll need to reload the browser for.
 
-Run `make wasm` once before your first `make dev` (and again after changing anything under `crates/app/wasm/`) — the tag picker and other islands are Rust compiled to WASM, served from `crates/app/static/wasm/`. See [FRONTEND.md](FRONTEND.md).
+Run `make wasm` once before your first `make dev` (and again after changing anything under `crates/app/wasm/`) — the tag picker and other islands are Rust compiled to WASM, served from `crates/app/static/wasm/`. See [ui](../ui/index.md).
 
-## Secrets — confit + 1Password Environments (see [dx/secrets.md](../dx/secrets.md))
+## Secrets — confit + 1Password Environments (see [secrets.md](./secrets.md))
 
-All config lives in `confit.toml` at the repo root. `make dev` runs the server under
+All config lives in `confit.toml` at the repo root. `make dev` materializes the dev env profile once:
 
 ```bash
-confit export env.dev -o .env.dev   # then cargo-watch runs with it sourced
+confit export env.dev --reveal --format dotenv -o .env.dev   # also: make env
 ```
 
-which resolves every entry in `[credentials.app]` (op:// URIs into 1Password, masked as secret://) and injects them as upper-cased env vars (`ANTHROPIC_API_KEY`, `GOOGLE_O_AUTH_CLIENT_ID`, …). Non-secret vars (`DATABASE_URL`, `LISTEN_ADDRESS`, `HOST_NAME`, `SERVICE_SECRET`) are set directly by the Makefile. `confit validate` (or `make validate`) checks that everything resolves.
+then cargo-watch runs with that file sourced. The `[env.dev]` profile holds everything the app needs — the secrets (`openv://` reads against the `pack-development` 1Password Environment: `VOYAGE_API_KEY`, `GOOGLE_O_AUTH_CLIENT_ID/SECRET`) and the non-secret vars (`DATABASE_URL`, `LISTEN_ADDRESS`, `HOST_NAME`, `DOCS_URL`, `SERVICE_SECRET`) in one place. `confit validate` (or `make validate`) checks that everything resolves.
 
 ## Branch databases
 
@@ -54,7 +54,7 @@ Migrations live in the repo (tracked). `make db-setup` applies any new ones. The
 
 ## Without 1Password
 
-`make dev` resolves `[credentials.app]` through confit, whose op:// provider expects the 1Password CLI (`op`). If you don't have 1Password, skip confit and export the vars yourself:
+`make dev` resolves the `[env.dev]` secrets through confit's `openv://` source, which needs the 1Password CLI (`op`). If you don't have 1Password, skip confit and export the vars yourself:
 
 ```bash
 export DATABASE_URL=$(./bin/db.sh endpoint)
@@ -63,7 +63,6 @@ export HOST_NAME=http://localhost:43050
 export SERVICE_SECRET=dev-secret-change-in-prod
 export GOOGLE_O_AUTH_CLIENT_ID=...       # or skip if you're bypassing OAuth
 export GOOGLE_O_AUTH_CLIENT_SECRET=...
-export ANTHROPIC_API_KEY=...
 export VOYAGE_API_KEY=...
 cargo watch -w crates -w crates/app/static -w crates/app/templates \
   -x 'run --bin pack-app'
@@ -79,7 +78,7 @@ For end-to-end tests that don't want to go through OAuth, forge a JWT against `S
 - A few sample documents under `/docs/`, `/notes/`.
 - A handful of tags.
 
-Edit `crates/app/bin/seed.rs` to adjust — the corpus markdown lives in `fixtures/seed/`; see [SEEDING.md](SEEDING.md) for how the two fit together.
+Edit `crates/app/bin/seed.rs` to adjust — the corpus markdown lives in `fixtures/seed/`; see [seeding.md](seeding.md) for how the two fit together.
 
 ## Running one test
 

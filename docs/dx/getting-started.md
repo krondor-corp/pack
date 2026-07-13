@@ -8,8 +8,8 @@ A first pass end-to-end: install prerequisites, create a branch database, start 
 - **podman** (or Docker) — Postgres runs in a local pgvector container on port 43000, managed by `bin/postgres`. `make db-setup` boots it for you.
 - **confit** — resolves config + secrets from `confit.toml`; every `make` target and `bin/` script reads through it.
 - **`cargo-watch`** — hot reload in dev. `cargo install cargo-watch`.
-- **`wasm-pack`** — builds the WASM islands (`make wasm`). See [development/FRONTEND.md](development/FRONTEND.md).
-- **1Password CLI (`op`)** — confit's `op://` provider uses it to resolve `[credentials.app]` for `make dev`. See [development/LOCAL.md](development/LOCAL.md) for the bypass.
+- **`wasm-pack`** — builds the WASM islands (`make wasm`). See [ui](../ui/index.md).
+- **1Password CLI (`op`)** — confit's `openv://` source uses it to read the `pack-development` Environment for `make dev`. See [local.md](local.md) for the bypass.
 
 ## First run
 
@@ -56,10 +56,10 @@ The **Chunks** tab on the document shows what the retriever will see. The **Hist
 
 ## Point an agent at it
 
-There's no in-app chat — agents connect from outside. Mint an API key at `/settings/api-keys` and point an MCP client (Claude Desktop, Claude Code, Cursor) at `/mcp` with `Authorization: Bearer <key>`; it gets the same read/search/tag/write tools the web UI uses. See [agents and MCP](concepts/chat-and-mcp.md).
+There's no in-app chat — agents connect from outside. Mint an API key at `/settings/api-keys` and point an MCP client (Claude Desktop, Claude Code, Cursor) at `/mcp` with `Authorization: Bearer <key>`; it gets the same read/search/tag/write tools the web UI uses. See [agents and MCP](../product/agents-and-mcp.md).
 
 ## Next
 
-- [pg-fs](concepts/pg-fs.md) — why there's no filesystem.
-- [Chunking and embeddings](concepts/chunking-and-embeddings.md) — the save → chunk → embed → search loop in detail.
-- [Agents and MCP](concepts/chat-and-mcp.md) — how external MCP clients and the CLI use the same procedure surface.
+- [pg-fs](../product/pg-fs.md) — why there's no filesystem.
+- [Chunking and embeddings](../product/chunking-and-embeddings.md) — the save → chunk → embed → search loop in detail.
+- [Agents and MCP](../product/agents-and-mcp.md) — how external MCP clients and the CLI use the same procedure surface.

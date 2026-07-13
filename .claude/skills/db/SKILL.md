@@ -174,4 +174,4 @@ Never modify already-pushed migrations. Create a new migration to fix issues.
 ## References
 
 - Full database guide: `py/docs/DATABASE.md`
-- Model patterns: `py/docs/PYTHON_LIBRARY_PATTERNS.md`
+- Model patterns: `docs/patterns/conventions.md`

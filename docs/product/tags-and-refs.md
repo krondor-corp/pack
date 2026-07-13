@@ -60,7 +60,7 @@ stamped. See `Ctx::stamp_tags`.
 ### The UI
 
 One shared WASM picker everywhere (see
-[FRONTEND.md](../development/FRONTEND.md)):
+[ui](../ui/index.md)):
 
 - **Editor / folder view** — chip editor for own tags; inherited tags shown
   muted; typing an unknown name offers "Create …" with a color swatch modal.
@@ -93,23 +93,21 @@ whatever the author typed (free text) — only the target is stable.
 
 ### How they're created
 
-- **Editor** — slash-menu for "link to document", picks by title, inserts the
-  `ref:doc:` link.
+- **Editor** — the `@` picker: typing `@query` searches documents
+  (`GET /refs/search`) and inserts `[display](ref:doc:<uuid>)` on selection.
 - **Agents** — `search_documents` returns `fs_node_id`s an agent can cite.
 - **Hand-written** — allowed; the UUID is visible in the document URL.
 
 ### How they're resolved
 
-At render time. No migration, no persistent edge table (yet — see below). The
-render pipeline:
-
-1. Parses the Markdown link.
-2. Extracts the UUID from `ref:doc:<uuid>`.
-3. Looks up `fs_node` by id.
-4. Emits an `<a>` with the current path and the current title, plus the
-   author's label.
-
-If the target is archived, the link renders muted with a "deleted" badge.
+On navigation, not on render — there is no server-side render pipeline.
+The editor renders the `ref:` link as-is (marked non-editable so the caret
+can't land inside it); clicking one navigates to
+`GET /refs/resolve/:entity/:id`, which looks up the target through the
+`RefRegistry` (`crates/app/src/fs/refs/`) and redirects to its **current**
+path — or 404s if the target is gone. Malformed refs just render as
+broken-looking links; the user sees their typo, which is the intended
+failure mode.
 
 ### Backlinks
 
@@ -117,9 +115,9 @@ The inverse view. On any document, a **Backlinks** tab shows "what links
 here" — every document with a `ref:doc:<this-id>` in its content.
 
 The current implementation is an `ILIKE` scan of `fs_node.content`. Simple,
-correct, O(n). A persistent `document_ref(src_node_id, dst_node_id UNIQUE)`
-edge table is the next step — it's been specced; the UI will swap its data
-source with zero template change.
+correct, O(n). If it ever gets slow, a persistent edge table can replace the
+scan without the UI noticing — the Backlinks tab doesn't care where its rows
+come from.
 
 ## When to tag vs. when to ref
 

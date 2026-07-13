@@ -31,7 +31,7 @@ Folders are rows with `type = 'folder'` and `content = null`. They exist so the 
 
 ## The API
 
-`FsNode` (`crates/app/src/fs_node.rs`) exposes POSIX-like operations against `Database`:
+`FsNode` (`crates/app/src/fs/node.rs`) exposes POSIX-like operations against `Database`:
 
 | Method | What it does |
 |---|---|
@@ -56,4 +56,4 @@ See [tags-and-refs.md](tags-and-refs.md) for the model and how the tag API layer
 
 - **Chunks and versions.** Those are separate tables (`document_chunk`, `document_version`) keyed by `fs_node.id`. They're derived state, updated by background tasks or flush boundaries.
 - **Embeddings.** Also separate — see [chunking-and-embeddings.md](chunking-and-embeddings.md).
-- **Refs (backlinks).** Parsed out of document content on render; currently via an `ILIKE` scan, migrating to a persistent edge table. See [tags-and-refs.md](tags-and-refs.md).
+- **Refs (backlinks).** Refs live inline in document content as `ref:doc:<uuid>` links; backlinks are derived by scanning content (`ILIKE`), not stored as edges. See [tags-and-refs.md](tags-and-refs.md).

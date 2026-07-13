@@ -4,7 +4,7 @@
 //!   editor's `@` trigger.
 //! - `GET /refs/resolve/:entity/:id` — 302 to the resolved href, 404 if missing.
 //!
-//! Library lives in `crate::fs::refs`; see `docs/REFS.md` for the contract.
+//! Library lives in `crate::fs::refs`; see `docs/product/tags-and-refs.md`.
 
 mod resolve;
 mod search;

@@ -2,49 +2,38 @@
 
 A personal knowledge base that reads, writes, and retrieves itself for agents.
 
-Pack stores Markdown documents in PostgreSQL, chunks and embeds them for retrieval, and exposes a chat UI plus an MCP tool surface so language models can read from — and write to — a user's notes with the same primitives used in the editor.
+Pack stores Markdown documents in PostgreSQL, chunks and embeds them for
+retrieval, and exposes an MCP tool surface (plus an RPC API and a CLI) so
+language models can read from — and write to — a user's notes with the same
+primitives used in the editor.
 
-Each user gets their own pack: files, tags, chunks, and chat threads are all scoped to the owner. Signup is Google OAuth; new accounts are gated behind admin approval before they can access the app.
+Each user gets their own pack: files, tags, chunks, and background jobs are
+all scoped to the owner. Signup is Google OAuth; new accounts are gated behind
+admin approval before they can access the app.
 
 ## Quick start
 
 ```bash
 make db-setup           # create branch DB, run migrations, seed
-make dev                # run the server at http://localhost:9000
+make wasm               # build the browser islands (once, needs wasm-pack)
+make dev                # app + site; ports printed on start
 ```
 
-See `docs/getting-started.md` for prerequisites (Rust, Postgres, pgvector) and first-run walkthrough.
+See [docs/dx/getting-started.md](docs/dx/getting-started.md) for
+prerequisites and the first-run walkthrough.
 
 ## Stack
 
-Rust / Axum / Tokio · PostgreSQL + pgvector (via sqlx) · Apalis for background jobs · Askama server-rendered templates · HTMX on the client · Milkdown editor (Yjs CRDT) · rig-core for LLM + embeddings.
-
-## Layout
-
-```
-crates/
-├── core/    # Domain: database, pg-fs, tags, embeddings, models. No HTTP.
-├── crdt/    # CRDT state for the collaborative editor.
-└── app/     # Axum server, HTMX handlers, Apalis worker, MCP endpoint.
-```
-
-## Commands
-
-```bash
-cargo build                      # build
-cargo test                       # test (requires DB)
-cargo clippy -- -D warnings      # lint
-cargo fmt -- --check             # format
-make db-setup                    # create branch DB + migrate + seed
-make db-reset                    # drop & recreate
-make deploy                      # Kamal production deploy
-```
+Rust / Axum / Tokio · PostgreSQL + pgvector (via sqlx) · Apalis for background
+jobs · Askama server-rendered templates · HTMX + Rust/WASM islands (Yew) on
+the client · Milkdown editor (yrs CRDT) · Voyage embeddings.
 
 ## Docs
 
-- [Getting started](docs/getting-started.md)
-- [Concepts](docs/concepts/) — pg-fs, chunking, tags/refs, chat+MCP, auth & ownership
-- [Architecture](docs/architecture/) — runtime, services, events
-- [Reference](docs/reference/) — HTTP routes, MCP tools, database models
-- [Patterns](docs/PATTERNS.md) — code conventions
-- [Deployment](docs/deployment/KAMAL.md) — production via Kamal
+- [Docs index](docs/index.md) — the full map
+- [Product](docs/product/index.md) — pg-fs, chunking, tags/refs, agents & MCP, auth & ownership
+- [Patterns](docs/patterns/index.md) — architecture + conventions
+- [DX](docs/dx/index.md) — getting started, local dev, secrets, ports, seeding
+- [DevOps](docs/devops/index.md) — infrastructure, provisioning, deploys
+
+End-user docs live on the public site: [pack.krondor.org/docs](https://pack.krondor.org/docs) (source in [`web/`](web)).

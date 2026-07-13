@@ -1,13 +1,26 @@
 # Developer experience (dx)
 
-How to work *on* pack locally — the dev loop and the tooling.
+How to work *on* pack locally — the dev loop, the tooling, and the
+step-by-step for common dev tasks, as opposed to how the product itself is
+built (that's [product/](../product/index.md) and
+[patterns/](../patterns/index.md)).
 
+- **[getting-started.md](./getting-started.md)** — first pass end-to-end:
+  install, seed, first document, first search, first agent.
+- **[local.md](./local.md)** — the daily loop: commands, branch databases,
+  migrations, running one test, troubleshooting.
 - **[secrets.md](./secrets.md)** — how secrets reach the app: 1Password
   Environments (`openv://`) for per-stage app secrets, the vault (`op://`) for
   cloud/infra, all through confit.
 - **[dev-ports.md](./dev-ports.md)** — how local dev ports are chosen (the
   per-project + per-worktree scheme) so many projects and worktrees coexist on
   one machine.
+- **[seeding.md](./seeding.md)** — how `fixtures/seed/` and the seed binary
+  populate a branch database.
 
-Related: [development/LOCAL.md](../development/LOCAL.md) for the day-to-day
-commands, `docs/deployment/` for the deploy side.
+Not to be confused with:
+
+- **[patterns/](../patterns/index.md)** — code/architecture patterns.
+- **[product/](../product/index.md)** — what the product is and does.
+- **[devops/](../devops/index.md)** — shipping and operating it.
+- **`web/`** — end-user product help.

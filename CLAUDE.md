@@ -67,10 +67,12 @@ crates/cli/src/       # pack CLI (JSON-RPC client over /rpc)
 
 ## Documentation
 
-- `docs/PATTERNS.md` — Coding conventions and architectural patterns
-- `docs/development/FRONTEND.md` — Web-app posture: askama/htmx shell + WASM islands, `make wasm`
-- `docs/SUCCESS_CRITERIA.md` — CI checks and quality gates
-- `docs/CONTRIBUTING.md` — Contribution guide
+- `docs/index.md` — docs map; `docs/_guidelines/` — what goes where (internal docs vs the `web/` site)
+- `docs/patterns/conventions.md` — the rules changes must follow (models, handlers, procedures, tasks, CI gate)
+- `docs/patterns/architecture.md` — runtime model: services, AppState, tasks, events
+- `docs/ui/index.md` — web-app posture: askama/htmx shell + WASM islands, `make wasm`
+- `docs/dx/` — local dev: getting started, secrets, dev ports, seeding
+- `docs/devops/` — infrastructure, provisioning, deploys
 
 ## Key Patterns
 
