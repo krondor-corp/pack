@@ -36,7 +36,6 @@ public_key = "tf://ssh_public_key"
 # App secrets come from the stage's 1Password Environment (openv source);
 # stage picks the Environment via [op.environments] below.
 [credentials.app]
-service_secret = "secret://openv://SERVICE_SECRET"
 voyage_api_key = "secret://openv://VOYAGE_API_KEY"
 google_o_auth_client_id = "openv://GOOGLE_O_AUTH_CLIENT_ID"
 google_o_auth_client_secret = "secret://openv://GOOGLE_O_AUTH_CLIENT_SECRET"

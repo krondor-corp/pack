@@ -38,7 +38,6 @@ env:
     LOG_LEVEL: info
     DATABASE_URL: postgres://postgres:password@<%= `confit resolve project.name`.strip %>-app-postgres:5432/db
   secret:
-    - SERVICE_SECRET
     - VOYAGE_API_KEY
     - GOOGLE_O_AUTH_CLIENT_ID
     - GOOGLE_O_AUTH_CLIENT_SECRET
