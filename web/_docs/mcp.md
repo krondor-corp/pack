@@ -47,6 +47,16 @@ key — no bridge needed.
 
 ## The CLI
 
+Grab the `pack` binary for your platform from the
+[latest release](https://github.com/krondor-corp/pack/releases/latest) and put
+it on your `PATH`:
+
+```
+tar -xzf pack-*.tar.gz && mv pack-*/pack ~/.local/bin/
+```
+
+Then:
+
 ```
 pack auth login          # device flow, saves an API key
 pack auth whoami
