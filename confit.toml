@@ -1,10 +1,6 @@
 # Pack — central configuration. Everything flows through here.
 # Providers resolve scheme:// URIs to real values; {ref} interpolates
 # between config values; secret:// masks values in output.
-#
-# Migrated from the old .env.project / .env.vault + bin/vault setup.
-# Values marked REVIEW were not recoverable from git (the old env files
-# were gitignored) — confirm them before deploying.
 
 [providers.op]
 cmd = "op read {uri}"
@@ -14,49 +10,87 @@ cmd = "TF_TOKEN_app_terraform_io=$(confit resolve --reveal credentials.cloud.tfc
 
 [project]
 name = "pack"
-dns_zone = "krondor.org"            # REVIEW — parent Cloudflare zone
-dns_root_zone = "pack.krondor.org"  # REVIEW — production hostname
-tfc_org = "pack-org"                # REVIEW — Terraform Cloud org
-admin_email = "al@krondor.org"      # REVIEW
-use_private_repos = false
+users = ["admin", "kamal"]
+admin_user = "admin"
+admin_email = "al@krondor.org"
+# Shared TFC org — the free tier caps orgs-created-per-user, so projects
+# share one org and namespace by workspace ({name}-{stage}).
+tfc_org = "krondor-corp"
+dns_zone = "krondor.org"
+dns_root_zone = "pack.krondor.org"
 
 [vars]
-stage = "production"
+# local dev runs the development stage; deploys override to production
+stage = "development"
 
 [vaults]
-cloud = "cloud-providers"           # REVIEW — 1Password vault holding cloud creds
-app = "pack-{vars.stage}"
-
-# Local container runtime (podman or docker). Used by bin/postgres and
-# the bin/config runtime check.
-[runtime]
-container = "podman"
-
-[services.app]
-domain = "{project.dns_root_zone}"
-port = 3000
+cloud = "cloud-providers"
 
 [credentials.server]
 ip = "tf://server_ip"
 
 [credentials.ssh]
 private_key = "secret://tf://ssh_private_key"
+public_key = "tf://ssh_public_key"
+
+# App secrets come from the stage's 1Password Environment (openv source);
+# stage picks the Environment via [op.environments] below.
+[credentials.app]
+voyage_api_key = "secret://openv://VOYAGE_API_KEY"
+google_o_auth_client_id = "openv://GOOGLE_O_AUTH_CLIENT_ID"
+google_o_auth_client_secret = "secret://openv://GOOGLE_O_AUTH_CLIENT_SECRET"
 
 [credentials.cloud]
-docker_hub_username = "amiller68"   # REVIEW
+docker_hub_username = "amiller68"
 docker_hub_token = "secret://op://{vaults.cloud}/DOCKER_HUB_TOKEN/credential"
 cloudflare_api_token = "secret://op://{vaults.cloud}/CLOUDFLARE_API_TOKEN/credential"
 cloudflare_account_id = "op://{vaults.cloud}/CLOUDFLARE_API_TOKEN/username"
 digitalocean_token = "secret://op://{vaults.cloud}/DO_API_TOKEN/credential"
 tfc_token = "secret://op://{vaults.cloud}/TERRAFORM_CLOUD_API_TOKEN/credential"
 
-[credentials.app]
-# Unused by the app since chat removal — kept only because .kamal/secrets
-# still resolves it at deploy time. Delete both lines together.
-anthropic_api_key = "secret://op://{vaults.app}/ANTHROPIC/credential"
-voyage_api_key = "secret://op://{vaults.app}/VOYAGE_AI/credential"
-google_o_auth_client_id = "secret://op://{vaults.app}/GOOGLE_O_AUTH_CLIENT/username"
-google_o_auth_client_secret = "secret://op://{vaults.app}/GOOGLE_O_AUTH_CLIENT/credential"
+# The app's per-stage secrets live in a 1Password **Environment** (vs. the
+# cloud/infra secrets above, which stay in a vault since they don't vary by
+# stage). Map each stage → its environment id: in the 1Password app, Developer →
+# View Environments → <env> → Manage environment → Copy environment ID.
+[op.environments]
+development = "REVIEW_pack_development_environment_id"
+production  = "REVIEW_pack_production_environment_id"
+
+# `op environment read <id>` dumps the whole environment as dotenv; a source runs
+# it once and caches it (one call for all keys), secret-masked in display output.
+# Reference variables as `openv://VAR_NAME` (names match the env vars 1:1).
+# The load shells out to map the active stage → its Environment id (load
+# commands interpolate plain vars like {vars.stage}; nested {a.{b}} paths and
+# derived vars do NOT work here — learned twice).
+[sources.openv]
+load   = "op environment read $(confit resolve op.environments.{vars.stage})"
+secret = true
+
+[runtime]
+container = "podman"
+
+[worktree]
+branch = "$(source bin/config && echo $BRANCH)"
+branch_slug = "$(source bin/config && echo $BRANCH_SLUG)"
+port_slot = "$(source bin/config && echo $PORT_SLOT)"
+db_name = "$(source bin/config && echo $DB_NAME)"
+app_port = "$(source bin/config && echo $APP_PORT)"
+wiki_port = "$(source bin/config && echo $WIKI_PORT)"
+
+# Dev env profile — everything the app needs, in one place. `make dev`
+# materializes it once (`confit export env.dev -o .env.dev`), so 1Password's
+# biometric prompt fires once per `make dev`, not per cargo-watch restart.
+# The pinned vars.stage means callers don't pass `--set stage=development`.
+[env.dev]
+vars.stage = "development"
+DATABASE_URL = "{accessories.postgres.url}"
+LISTEN_ADDRESS = "127.0.0.1:{worktree.app_port}"
+HOST_NAME = "http://localhost:{worktree.app_port}"
+SERVICE_SECRET = "dev-secret-change-in-prod"
+LOG_LEVEL = "info"
+VOYAGE_API_KEY = "openv://VOYAGE_API_KEY"
+GOOGLE_O_AUTH_CLIENT_ID = "openv://GOOGLE_O_AUTH_CLIENT_ID"
+GOOGLE_O_AUTH_CLIENT_SECRET = "openv://GOOGLE_O_AUTH_CLIENT_SECRET"
 
 # Co-located Postgres with pgvector. Pack's startup migrations run
 # `CREATE EXTENSION IF NOT EXISTS vector;`, so the image must ship pgvector.
@@ -65,9 +99,16 @@ image = "pgvector/pgvector:pg17"
 port = "$(source bin/config && echo $POSTGRES_PORT)"
 url = "$(bin/postgres endpoint)"
 
-# Branch-aware values (db name) for multi-worktree dev. Branches share one
-# Postgres container and isolate by database name, not by port.
-[worktree]
-branch = "$(source bin/config && echo $BRANCH)"
-branch_slug = "$(source bin/config && echo $BRANCH_SLUG)"
-db_name = "$(source bin/config && echo $DB_NAME)"
+# Deployed services — one per public surface. `bin/iac` derives the DNS A
+# records from these (domain per service), and each maps to a Kamal config at
+# config/deploy/<name>.yml. See docs/devops.
+
+# The app — axum API + web UI (pack.krondor.org).
+[services.app]
+domain = "{project.dns_root_zone}"
+port = 3000
+
+# The end-user wiki, a static Jekyll site (wiki.pack.krondor.org).
+[services.wiki]
+domain = "wiki.{project.dns_root_zone}"
+port = 8080

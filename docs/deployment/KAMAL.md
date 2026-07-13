@@ -1,6 +1,6 @@
 # Kamal deployment
 
-Pack deploys as a single container to a single server via [Kamal](https://kamal-deploy.org). Zero-downtime rolling restart, Let's Encrypt SSL via Kamal's proxy, Postgres co-located as a Kamal accessory, secrets resolved from `confit.toml` (1Password `op://` + terraform `tf://` references) via `.kamal/secrets` at deploy time.
+Pack deploys as **two Kamal services on one server** — `app` (the axum binary) and `wiki` (the static Jekyll site, nginx) — one Kamal config each under `config/deploy/<service>.yml`, driven by `confit keys services`. Zero-downtime rolling restart, Let's Encrypt SSL via Kamal's proxy, Postgres co-located as a Kamal accessory, secrets resolved from `confit.toml` (1Password `op://` + terraform `tf://` references) via `.kamal/secrets` at deploy time.
 
 ## Quick reference
 
@@ -24,7 +24,7 @@ All three `make` targets are thin wrappers over `./bin/kamal app <cmd>`. There i
 
 ## Config file
 
-`config/deploy/app.yml` — ERB-templated. Each templated value shells out to `confit resolve` inline (`project.name`, `credentials.cloud.docker_hub_username`, `credentials.server.ip`, `services.app.domain`, …), so you never edit them by hand — change `confit.toml` instead.
+`config/deploy/app.yml` (and `wiki.yml`) — ERB-templated. Each templated value shells out to `confit resolve` inline (`project.name`, `credentials.cloud.docker_hub_username`, `credentials.server.ip`, `services.app.domain`, …), so you never edit them by hand — change `confit.toml` instead.
 
 ### Required 1Password secrets (vault `pack-production`)
 
@@ -58,7 +58,7 @@ confit validate    # sanity-check: every value in confit.toml resolves
 #    Boots the Postgres accessory. Only run once per server.
 make deploy-setup
 
-# 3. First app deploy. Image build, push, run migrations-on-start, rolling switch.
+# 3. First deploy — every service (`make deploy`), or one: make deploy SERVICE=app
 make deploy
 ```
 

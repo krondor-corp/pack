@@ -1,15 +1,15 @@
-service: <%= `confit resolve project.name`.strip %>-rust
+service: <%= `confit resolve project.name`.strip %>-app
 
 deploy_timeout: 180
 
-image: <%= `confit resolve credentials.cloud.docker_hub_username`.strip %>/<%= `confit resolve project.name`.strip %>-rust
+image: <%= `confit resolve credentials.cloud.docker_hub_username`.strip %>/<%= `confit resolve project.name`.strip %>-app
 
 servers:
   web:
     - <%= `confit --set stage=production resolve credentials.server.ip`.strip %>
 
 ssh:
-  user: root
+  user: kamal
 
 registry:
   username: <%= `confit resolve credentials.cloud.docker_hub_username`.strip %>
@@ -35,8 +35,9 @@ env:
     LISTEN_ADDRESS: 0.0.0.0:3000
     HOST_NAME: https://<%= `confit resolve services.app.domain`.strip %>
     LOG_LEVEL: info
-    DATABASE_URL: postgres://postgres:password@pack-rust-postgres:5432/db
+    DATABASE_URL: postgres://postgres:password@<%= `confit resolve project.name`.strip %>-app-postgres:5432/db
   secret:
+    - SERVICE_SECRET
     - VOYAGE_API_KEY
     - GOOGLE_O_AUTH_CLIENT_ID
     - GOOGLE_O_AUTH_CLIENT_SECRET

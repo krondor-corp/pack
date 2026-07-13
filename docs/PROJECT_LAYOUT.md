@@ -35,7 +35,7 @@ Overview of the codebase structure.
 │   ├── deploy                   # Deploy helper
 │   ├── iac                      # Terraform wrapper
 │   ├── kamal                    # Kamal wrapper (SSH key via `confit ssh`)
-│   ├── postgres                 # Local Postgres container (podman, port 5434)
+│   ├── postgres                 # Local Postgres container (podman, port 43000)
 │   ├── ssh                      # SSH into the production server
 │   └── tfc                      # Terraform Cloud management
 │
@@ -71,7 +71,7 @@ Overview of the codebase structure.
 
 | Binary | Entry Point | Notes |
 |---------|-------------|-------|
-| `pack-app` | `crates/app/src/main.rs` | The only production binary; serves HTTP on `LISTEN_ADDRESS` (dev: 9090, prod: 3000) |
+| `pack-app` | `crates/app/src/main.rs` | The only production binary; serves HTTP on `LISTEN_ADDRESS` (dev: 4305x per worktree, prod: 3000) |
 | `seed` | `crates/app/bin/seed.rs` | Dev tool, idempotent |
 | `pack` (CLI) | `crates/cli/src/main.rs` | Talks to the server over `/rpc` with an API key |
 

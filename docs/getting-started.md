@@ -5,7 +5,7 @@ A first pass end-to-end: install prerequisites, create a branch database, start 
 ## Prerequisites
 
 - **Rust** — 1.79+ (edition 2021). `rustup` is fine.
-- **podman** (or Docker) — Postgres runs in a local pgvector container on port 5434, managed by `bin/postgres`. `make db-setup` boots it for you.
+- **podman** (or Docker) — Postgres runs in a local pgvector container on port 43000, managed by `bin/postgres`. `make db-setup` boots it for you.
 - **confit** — resolves config + secrets from `confit.toml`; every `make` target and `bin/` script reads through it.
 - **`cargo-watch`** — hot reload in dev. `cargo install cargo-watch`.
 - **`wasm-pack`** — builds the WASM islands (`make wasm`). See [development/FRONTEND.md](development/FRONTEND.md).
@@ -16,9 +16,9 @@ A first pass end-to-end: install prerequisites, create a branch database, start 
 From the repo root:
 
 ```bash
-make db-setup    # boots Postgres (podman, :5434), creates a per-branch database, migrates, seeds
+make db-setup    # boots Postgres (podman, :43000), creates a per-branch database, migrates, seeds
 make wasm        # builds the WASM islands into crates/app/static/wasm/ (once, and after island changes)
-make dev         # starts the server at http://localhost:9090 with cargo-watch
+make dev         # app + wiki with cargo-watch; ports printed on start (43050/43070 on main)
 ```
 
 `make db-setup` derives the database name from your current git branch (via `bin/db.sh`), so multiple worktrees don't collide — branches share one Postgres container and isolate by database name. `make db-info` prints the name it picked. `make db-reset` nukes and recreates.
@@ -27,8 +27,9 @@ If you don't have 1Password set up, export the vars the `dev` target would other
 
 ```bash
 export DATABASE_URL=$(./bin/db.sh endpoint)
-export LISTEN_ADDRESS=127.0.0.1:9090
-export HOST_NAME=http://localhost:9090
+# or just: make env   (materializes all of this to .env.dev via confit)
+export LISTEN_ADDRESS=127.0.0.1:43050
+export HOST_NAME=http://localhost:43050
 export SERVICE_SECRET=dev-secret-change-in-prod
 cargo watch -w crates -w crates/app/static -w crates/app/templates -x 'run --bin pack-app'
 ```
@@ -39,7 +40,7 @@ Pack uses Google OAuth. In dev, the seeded admin (`al@krondor.org`) maps to a st
 
 ## Write your first document
 
-`http://localhost:9090/files` is the file browser. Click **New file**, enter a path like `/notes/hello.md`, type something in the Milkdown editor, wait two seconds. The byline shows "Saved".
+`http://localhost:43050/files` (on `main`; `make dev` prints your worktree's port) is the file browser. Click **New file**, enter a path like `/notes/hello.md`, type something in the Milkdown editor, wait two seconds. The byline shows "Saved".
 
 What just happened:
 

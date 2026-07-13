@@ -1,9 +1,5 @@
 #!/bin/bash
-# Terraform wrapper. Injects project config + cloud credentials from confit
-# as TF_VAR_* / provider env vars, then runs terraform in the stage dir.
 set -euo pipefail
-
-PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 usage() {
     confit log "Terraform Wrapper"
@@ -11,11 +7,9 @@ usage() {
     echo "Usage: $0 <stage> <terraform command> [args...]"
     echo ""
     echo "Stages:"
-    for d in "$PROJECT_ROOT"/iac/stages/*/; do
+    for d in iac/stages/*/; do
         [ -d "$d" ] && echo "  $(basename "$d")"
     done
-    echo ""
-    echo "  $0 <stage> clean   Remove terraform caches/state backups"
     echo ""
     echo "Examples:"
     echo "  $0 production plan"
@@ -31,51 +25,25 @@ fi
 STAGE="$1"
 shift
 
-STAGE_DIR="$PROJECT_ROOT/iac/stages/$STAGE"
+STAGE_DIR="iac/stages/$STAGE"
 if [ ! -d "$STAGE_DIR" ]; then
     confit log --err "Unknown stage: $STAGE"
     exit 1
 fi
 
-# 'clean' subcommand — purge terraform caches without invoking terraform
-if [[ "${1:-}" == "clean" ]]; then
-    confit log "Cleaning Terraform artifacts in $STAGE_DIR"
-    find "$STAGE_DIR" -type d -name '.terraform' -prune -exec rm -rf {} +
-    find "$STAGE_DIR" -type f -name '*.tfstate.backup' -delete
-    find "$STAGE_DIR" -type f -name 'crash.log' -delete
-    find "$STAGE_DIR" -type f -name 'crash.*.log' -delete
-    confit log --ok "Cleaned $STAGE"
-    exit 0
-fi
-
-DNS_ZONE=$(confit resolve project.dns_zone)
-
-# Project + DNS vars
 export TF_VAR_project_name=$(confit resolve project.name)
-export TF_VAR_dns_root_zone=$(confit resolve project.dns_root_zone)
-export TF_VAR_use_private_repos=$(confit resolve project.use_private_repos)
-
-# Services (format: "service:subdomain,...") and subdomains list, derived
-# from confit's services table.
-SERVICES=""
-SUBDOMAINS=""
-while read -r svc; do
-    [ -z "$svc" ] && continue
+DNS_ZONE=$(confit resolve project.dns_zone)
+export TF_VAR_dns_root_zone="$DNS_ZONE"
+SUBDOMAINS=$(confit keys services | tr ' ' '\n' | while read svc; do
     domain=$(confit resolve "services.${svc}.domain")
     subdomain="${domain%.${DNS_ZONE}}"
-    [ "$subdomain" = "$domain" ] && subdomain=""   # domain == zone -> root
-    SERVICES+="${svc}:${subdomain},"
-    SUBDOMAINS+="\"${subdomain}\","
-done < <(confit keys services | tr ' ' '\n')
-export TF_VAR_services="${SERVICES%,}"
-export TF_VAR_subdomains="[${SUBDOMAINS%,}]"
-
-# Cloud credentials / provider tokens
-export TF_VAR_docker_hub_username=$(confit resolve credentials.cloud.docker_hub_username)
-export TF_VAR_docker_hub_password=$(confit resolve --reveal credentials.cloud.docker_hub_token)
+    printf '"%s",' "$subdomain"
+done | sed 's/,$//')
+export TF_VAR_subdomains="[${SUBDOMAINS}]"
 export DIGITALOCEAN_TOKEN=$(confit resolve --reveal credentials.cloud.digitalocean_token)
 export CLOUDFLARE_API_TOKEN=$(confit resolve --reveal credentials.cloud.cloudflare_api_token)
 export TF_TOKEN_app_terraform_io=$(confit resolve --reveal credentials.cloud.tfc_token)
 
 confit log "Running terraform $1 in $STAGE"
+
 terraform -chdir="$STAGE_DIR" "$@"

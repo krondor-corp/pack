@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Shared config primitives — sourceable by any script, derives everything
-# from confit.toml. No .env.project / .env.vault anymore.
+# from confit.toml.
 
 if [ -n "${_CONFIG_LOADED:-}" ]; then return 0 2>/dev/null || true; fi
 _CONFIG_LOADED=1
@@ -16,22 +16,46 @@ PROJECT_NAME="$(confit resolve project.name 2>/dev/null)" || {
 BRANCH="$(git -C "$PROJECT_ROOT" rev-parse --abbrev-ref HEAD 2>/dev/null || echo main)"
 BRANCH_SLUG="$(echo "$BRANCH" | sed 's/[^a-zA-Z0-9]/_/g;s/__*/_/g;s/^_//;s/_$//' | cut -c1-40)"
 
-# Branch-aware database name (matches the old bin/db.sh scheme)
+# Branch-aware database name
 case "$BRANCH" in
     main|master) DB_NAME="$PROJECT_NAME" ;;
     *)           DB_NAME="${PROJECT_NAME}_${BRANCH_SLUG}" ;;
 esac
 
-# Local Postgres port. Fixed (5432/5433 are commonly taken by other local
-# stacks, so 5434). One shared container per project; branches are isolated by
-# database name (DB_NAME above), not by port — matching the single-container
-# model, so the port must NOT vary by branch.
-POSTGRES_PORT=5434
+# --- Port allocation (scheme: docs/dx/dev-ports.md) ------------------
+# pack owns the 43000 band on this machine (muze owns 42000). Infra is shared
+# across worktrees (fixed ports; isolation is by the branch-derived DB name
+# above); HTTP servers get a per-worktree slot so parallel worktrees never
+# clash.
+PORT_BASE=43000
+
+# Per-worktree slot: 0 on main, otherwise a stable 1..9 from the branch name.
+# printf, not `echo -n`: this file is sourced by bash (bin scripts) AND by
+# confit's `$(...)` values via sh, where `echo -n` literally prints "-n " and
+# cksum hashes a different string — the two paths then disagree on the slot.
+case "$BRANCH" in
+    main|master) PORT_SLOT=0 ;;
+    *)           PORT_SLOT=$(( $(printf '%s' "$BRANCH" | cksum | awk '{print $1}') % 9 + 1 )) ;;
+esac
+
+# Shared infrastructure — one instance per project, fixed ports (4300x).
+POSTGRES_PORT=$(( PORT_BASE + 0 ))        # 43000
+
+# HTTP servers — one lane each; the last digit is the worktree slot.
+APP_PORT=$(( PORT_BASE + 50 + PORT_SLOT ))    # 4305x  the app (axum)
+WIKI_PORT=$(( PORT_BASE + 70 + PORT_SLOT ))   # 4307x  Jekyll wiki
 
 # Container runtime — configured in confit.toml [runtime].
 CONTAINER_RUNTIME="$(confit resolve runtime.container 2>/dev/null || echo docker)"
 
-# Colors / print helpers (formerly bin/utils)
+check_runtime() {
+    if ! $CONTAINER_RUNTIME ps &>/dev/null; then
+        confit log --err "$CONTAINER_RUNTIME is not running. Please start it first."
+        exit 1
+    fi
+}
+
+# Colors / print helpers
 RED='\033[0;31m'
 GREEN='\033[0;32m'
 YELLOW='\033[1;33m'

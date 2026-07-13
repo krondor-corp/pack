@@ -1,7 +1,4 @@
 #!/bin/bash
-# Kamal deploy wrapper. Loads the deploy SSH key into a temporary agent via
-# confit, then runs Kamal against config/deploy/<service>.yml. Secrets are
-# resolved by .kamal/secrets at deploy time.
 set -euo pipefail
 
 PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -9,6 +6,7 @@ PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 usage() {
     local services
     services=$(confit keys services 2>/dev/null | tr '\n' ' ')
+
     confit log "Kamal Deployment Tool"
     echo ""
     echo "Usage: $0 <service> <command> [options]"
@@ -16,8 +14,8 @@ usage() {
     echo "Services: ${services:-none}"
     echo ""
     echo "Examples:"
-    echo "  $0 app deploy"
-    echo "  $0 app setup"
+    echo "  $0 my-app deploy"
+    echo "  $0 my-app setup"
     exit 1
 }
 
@@ -25,19 +23,20 @@ if [[ $# -lt 2 ]]; then
     usage
 fi
 
-# Re-exec inside a confit SSH agent so the deploy key is available to Kamal.
 if [ -z "${CONFIT_SSH:-}" ]; then
-    exec confit ssh --key credentials.ssh.private_key -- "$0" "$@"
+    exec confit --set stage=production ssh --key credentials.ssh.private_key -- "$0" "$@"
 fi
 
 SERVICE="$1"
 shift
 
 CONFIG_FILE="$PROJECT_ROOT/config/deploy/${SERVICE}.yml"
+
 if [ ! -f "$CONFIG_FILE" ]; then
     confit log --err "No Kamal config found at $CONFIG_FILE"
     exit 1
 fi
 
 confit log "Running Kamal for $SERVICE"
+
 kamal "$@" -c "$CONFIG_FILE"

@@ -1,11 +1,12 @@
-output "ssh_private_key" {
-  description = "Private SSH key for accessing the droplet"
-  value       = module.common.digitalocean_ssh_private_key
-  sensitive   = true
-}
-
 output "server_ip" {
-  description = "The IP address of the droplet"
-  value       = module.common.digitalocean_droplet_ip
+  value = module.droplet.ipv4_address
 }
 
+output "ssh_private_key" {
+  value     = module.ssh_key.private_key_openssh
+  sensitive = true
+}
+
+output "ssh_public_key" {
+  value = module.ssh_key.public_key_openssh
+}

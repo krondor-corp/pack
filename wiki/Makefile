@@ -4,9 +4,14 @@
 install:
 	bundle install
 
-# Preview locally at http://localhost:4000
+# Port is passed in by the root Makefile (from bin/config); 4000 is the
+# stand-alone default. The livereload socket rides in a separate band so
+# parallel worktrees don't clash on it.
+PORT ?= 4000
+
+# Preview locally with live reload (override with PORT=)
 serve:
-	bundle exec jekyll serve --livereload
+	bundle exec jekyll serve --livereload --port $(PORT) --livereload-port $$(( 35000 + $(PORT) % 1000 ))
 
 # Build without serving
 build:

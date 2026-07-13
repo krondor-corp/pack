@@ -1,0 +1,30 @@
+service: <%= `confit resolve project.name`.strip %>-wiki
+deploy_timeout: 120
+image: <%= `confit resolve credentials.cloud.docker_hub_username`.strip %>/<%= `confit resolve project.name`.strip %>-wiki
+
+servers:
+  web:
+    - <%= `confit --set stage=production resolve credentials.server.ip`.strip %>
+
+ssh:
+  user: kamal
+
+registry:
+  username: <%= `confit resolve credentials.cloud.docker_hub_username`.strip %>
+  password:
+    - DOCKER_HUB_TOKEN
+
+builder:
+  # dockerfile is repo-root-relative (kamal's working dir), not context-relative.
+  dockerfile: wiki/Dockerfile
+  context: wiki
+  arch: amd64
+  cache:
+    type: registry
+
+proxy:
+  ssl: true
+  host: <%= `confit resolve services.wiki.domain`.strip %>
+  app_port: <%= `confit resolve services.wiki.port`.strip %>
+  healthcheck:
+    path: /

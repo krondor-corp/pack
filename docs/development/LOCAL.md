@@ -5,7 +5,7 @@ Day-to-day commands, how branch databases work, and how to do without 1Password.
 ## Daily loop
 
 ```bash
-make dev       # db-setup + cargo-watch + server on :9090
+make dev       # db-setup + .env.dev + app (:4305x) + wiki (:4307x) — ports per worktree
 make test      # all tests, single-threaded (DB state shared)
 make lint      # clippy -D warnings
 make fmt       # cargo fmt --all
@@ -17,19 +17,19 @@ make wasm      # rebuild the WASM islands (tag UI) — needs wasm-pack
 
 Run `make wasm` once before your first `make dev` (and again after changing anything under `crates/app/wasm/`) — the tag picker and other islands are Rust compiled to WASM, served from `crates/app/static/wasm/`. See [FRONTEND.md](FRONTEND.md).
 
-## Secrets — confit
+## Secrets — confit + 1Password Environments (see [dx/secrets.md](../dx/secrets.md))
 
 All config lives in `confit.toml` at the repo root. `make dev` runs the server under
 
 ```bash
-confit --set stage=development run --upper credentials.app -- cargo watch ...
+confit export env.dev -o .env.dev   # then cargo-watch runs with it sourced
 ```
 
 which resolves every entry in `[credentials.app]` (op:// URIs into 1Password, masked as secret://) and injects them as upper-cased env vars (`ANTHROPIC_API_KEY`, `GOOGLE_O_AUTH_CLIENT_ID`, …). Non-secret vars (`DATABASE_URL`, `LISTEN_ADDRESS`, `HOST_NAME`, `SERVICE_SECRET`) are set directly by the Makefile. `confit validate` (or `make validate`) checks that everything resolves.
 
 ## Branch databases
 
-Postgres runs in one shared podman container (`pack-postgres`, pgvector image, port 5434) managed by `bin/postgres` (`up` / `down` / `endpoint` / `connect` / `status`). The image, port, and runtime come from `confit.toml` (`[accessories.postgres]`, `[runtime]`).
+Postgres runs in one shared podman container (`pack-postgres`, pgvector image, port 43000) managed by `bin/postgres` (`up` / `down` / `endpoint` / `connect` / `status`). The image, port, and runtime come from `confit.toml` (`[accessories.postgres]`, `[runtime]`).
 
 `bin/db.sh` derives the Postgres database name from your current git branch. Worktrees get isolated databases automatically — isolation is by database *name*, not by port; every branch shares the one container.
 
@@ -58,8 +58,8 @@ Migrations live in the repo (tracked). `make db-setup` applies any new ones. The
 
 ```bash
 export DATABASE_URL=$(./bin/db.sh endpoint)
-export LISTEN_ADDRESS=127.0.0.1:9090
-export HOST_NAME=http://localhost:9090
+export LISTEN_ADDRESS=127.0.0.1:43050
+export HOST_NAME=http://localhost:43050
 export SERVICE_SECRET=dev-secret-change-in-prod
 export GOOGLE_O_AUTH_CLIENT_ID=...       # or skip if you're bypassing OAuth
 export GOOGLE_O_AUTH_CLIENT_SECRET=...
@@ -103,8 +103,8 @@ psql "$(./bin/db.sh endpoint)"
 
 ## Troubleshooting
 
-- **`failed to bind :9090 — another process is holding the port`** → `lsof -ti :9090 | xargs kill`. `cargo watch` racing itself on restart is the usual cause.
-- **Postgres connection refused** → `./bin/postgres status`, then `./bin/postgres up` (podman container on :5434).
+- **`failed to bind — another process is holding the port`** → `lsof -ti :$(bash -c 'source bin/config && echo $APP_PORT') | xargs kill`. `cargo watch` racing itself on restart is the usual cause.
+- **Postgres connection refused** → `./bin/postgres status`, then `./bin/postgres up` (podman container on :43000).
 - **Tag picker renders as an empty box** → stale or missing WASM bundle; run `make wasm`.
 - **Migration error on `make db-setup`** → `make db-reset` if you're happy losing the branch's data, otherwise inspect the migration file.
 - **`cargo watch` not restarting on template changes** → make sure you're running via `make dev`, which includes `-w crates/app/templates`.

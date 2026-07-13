@@ -1,4 +1,4 @@
-resource "digitalocean_project" "project" {
+resource "digitalocean_project" "main" {
   name        = var.name
   description = var.description
   purpose     = "Web Application"

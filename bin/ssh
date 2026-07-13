@@ -1,6 +1,4 @@
 #!/bin/bash
-# SSH into the production server. Server IP comes from terraform output via
-# confit; the deploy key is loaded into a temporary agent by `confit ssh`.
 set -euo pipefail
 
 USER="${1:-admin}"
@@ -8,7 +6,7 @@ SERVER_IP=$(confit --set stage=production resolve credentials.server.ip)
 
 confit log "Connecting to $USER@$SERVER_IP"
 
-exec confit ssh --key credentials.ssh.private_key -- \
+exec confit --set stage=production ssh --key credentials.ssh.private_key -- \
     ssh -o StrictHostKeyChecking=no \
         -o UserKnownHostsFile=/dev/null \
         -o LogLevel=ERROR \

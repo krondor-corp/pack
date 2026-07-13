@@ -26,20 +26,26 @@ help: ## Show this help message
 	@echo '  db-migrate: Create a new migration (e.g. make db-migrate NAME=add_foo)'
 	@echo '  clean:      Clean build artifacts'
 
-.PHONY: dev wiki
-DEV_PORT ?= 9090
+.PHONY: dev wiki env
 
-wiki: ## Serve the Jekyll wiki at http://localhost:4000
-	@$(MAKE) -C wiki serve
+wiki: ## Serve the Jekyll wiki locally with live reload (per-worktree port)
+	@WIKI_PORT=$$(bash -c 'source bin/config && echo $$WIKI_PORT'); \
+	 $(MAKE) -C wiki serve PORT=$$WIKI_PORT
 
-dev: db-setup db-reset-workers ## Run the dev server with hot reload (confit secrets)
-	@confit log "Starting on http://localhost:$(DEV_PORT) ..."
-	@env DATABASE_URL=$$(./bin/db.sh endpoint) \
-	     LISTEN_ADDRESS=127.0.0.1:$(DEV_PORT) \
-	     HOST_NAME=http://localhost:$(DEV_PORT) \
-	     SERVICE_SECRET=dev-secret-change-in-prod \
-	     confit --set stage=development run --upper credentials.app -- \
-	     cargo watch -w crates -w crates/app/static -w crates/app/templates -x "run --bin pack-app"
+env: ## Materialize the dev env profile to .env.dev (one 1Password prompt)
+	@confit export env.dev -o .env.dev
+	@confit log --ok "wrote .env.dev"
+
+dev: db-setup db-reset-workers env ## Run the app (hot reload) + wiki, ports from bin/config
+	@APP_PORT=$$(bash -c 'source bin/config && echo $$APP_PORT'); \
+	 WIKI_PORT=$$(bash -c 'source bin/config && echo $$WIKI_PORT'); \
+	 confit log "app:  http://localhost:$$APP_PORT"; \
+	 confit log "wiki: http://localhost:$$WIKI_PORT"; \
+	 trap 'kill 0' EXIT INT TERM; \
+	 $(MAKE) -C wiki serve PORT=$$WIKI_PORT & \
+	 bash -c 'set -a; source .env.dev; set +a; \
+	   exec cargo watch -w crates -w crates/app/static -w crates/app/templates -x "run --bin pack-app"' & \
+	 wait
 
 .PHONY: db-reset-workers
 db-reset-workers: ## Clear stale apalis worker state (pre-boot safety sweep)
@@ -48,11 +54,22 @@ db-reset-workers: ## Clear stale apalis worker state (pre-boot safety sweep)
 # -- Deploy targets --
 
 .PHONY: deploy
-deploy: ## Deploy the web app to production via Kamal
-	@./bin/kamal app deploy
+deploy: ## Deploy every service (or one: make deploy SERVICE=app)
+	@if [ -n "$(SERVICE)" ]; then \
+		./bin/kamal $(SERVICE) deploy; \
+	else \
+		for svc in $$(confit keys services); do \
+			echo "→ deploying $$svc"; \
+			./bin/kamal $$svc deploy; \
+		done; \
+	fi
+
+.PHONY: bootstrap
+bootstrap: ## Provision the server (packages, Docker, users, SSH, firewall)
+	@./bin/playbook bootstrap $(ARGS)
 
 .PHONY: deploy-setup
-deploy-setup: ## First-time bootstrap: install Docker + boot the Postgres accessory
+deploy-setup: ## Kamal-side setup: server bootstrap + boot the Postgres accessory
 	@./bin/bootstrap
 
 .PHONY: deploy-logs
@@ -104,8 +121,16 @@ install: ## Install dependencies
 	cargo fetch
 
 .PHONY: validate
-validate: ## Validate that all confit config values resolve
-	@confit validate
+validate: ## Validate all config values resolve (production stage — tf:// and deploy creds are per-stage)
+	@confit --set stage=production validate
+
+.PHONY: infra
+infra: ## Run terraform (usage: make infra ARGS="plan" or ARGS="apply")
+	@./bin/iac production $(ARGS)
+
+.PHONY: tfc
+tfc: ## Setup Terraform Cloud org and workspaces
+	@./bin/tfc setup
 
 .PHONY: services
 services: ## List configured services

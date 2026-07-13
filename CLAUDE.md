@@ -9,7 +9,7 @@ cargo build                    # Build (native crates; wasm excluded)
 cargo test                     # Test
 cargo clippy -- -D warnings    # Lint (warnings are errors)
 cargo fmt -- --check           # Format check
-make dev                       # Creates DB (podman/pgvector :5434) and starts server
+make dev                       # DB + app + wiki (ports from bin/config; see docs/dx/dev-ports.md)
 make wasm                      # Build browser islands → crates/app/static/wasm/
 make db-setup                  # Create branch DB, migrate, seed
 make db-reset                  # Drop and recreate
@@ -82,7 +82,7 @@ crates/cli/src/       # pack CLI (JSON-RPC client over /rpc)
 - **Events** — scoped (`User(Uuid)` or `Broadcast`), two-level serde tagging. SSE filters by scope.
 - **Tasks** — `TaskProducer` (client in AppState) + `TaskWorker` (Service impl). Domain-scoped under `tasks/`.
 - **pg-fs** — `FsNode` in `fs/node.rs` provides write/ls/mkdir/rm/mv/stat/resolve/set_tags, all scoped by `user_id`. `Document` (fs/document/) is the typestate for reads/locking: `Document::read/by_id/lock/unlock` — locked docs refuse writes, edits, CRDT updates, restore, and rm.
-- **Branch DBs** — `bin/db.sh` derives the PostgreSQL database name from the git branch; one shared podman container on :5434.
+- **Branch DBs** — `bin/db.sh` derives the PostgreSQL database name from the git branch; one shared podman container on :43000 (pack owns the 43000 port band — docs/dx/dev-ports.md).
 
 ## Constraints
 

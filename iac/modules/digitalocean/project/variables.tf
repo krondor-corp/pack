@@ -1,25 +1,18 @@
 variable "name" {
-  description = "The name of the droplet"
-  type        = string
+  type = string
 }
 
 variable "description" {
-  description = "The description of the project"
-  type        = string
+  type    = string
+  default = ""
 }
 
 variable "environment" {
-  description = "Environment name (staging, production, etc.)"
-  type        = string
-  validation {
-    # supported environments
-    # TODO: support more environments
-    condition     = contains(["production"], var.environment)
-    error_message = "Environment must be one of: production"
-  }
+  type    = string
+  default = "Production"
 }
 
 variable "resources" {
-  description = "Resources of the project"
-  type        = list(string)
+  type    = list(string)
+  default = []
 }
