@@ -33,8 +33,8 @@ Not really. The layout responds at smaller widths, but the editor isn't tuned fo
 
 ## How do I report a bug?
 
-Open an issue at [github.com/krondor-corp/pack/issues](https://github.com/krondor-corp/pack/issues).
+Tell the person who runs your pack. For the hosted instance, that’s [al@krondor.org](mailto:al@krondor.org).
 
 ## Is it open source?
 
-Yes — [github.com/krondor-corp/pack](https://github.com/krondor-corp/pack).
+Not yet — the source is private while pack is early. That may change.

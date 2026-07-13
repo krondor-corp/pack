@@ -47,9 +47,8 @@ key — no bridge needed.
 
 ## The CLI
 
-Grab the `pack` binary for your platform from the
-[latest release](https://github.com/krondor-corp/pack/releases/latest) and put
-it on your `PATH`:
+The CLI ships as a prebuilt `pack` binary per platform. Grab the tarball for
+yours from a release and put the binary on your `PATH`:
 
 ```
 tar -xzf pack-*.tar.gz && mv pack-*/pack ~/.local/bin/
