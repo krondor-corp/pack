@@ -12,7 +12,9 @@ Search runs over the chunks Pack builds in the background — semantic, not just
 
 ## Tag filters
 
-Add one or more tags to narrow results to documents carrying all of them. Useful when a query is too broad.
+Add one or more tags to narrow results to documents carrying any of them —
+including tags inherited from a tagged folder. (Agents can choose all-of via
+`match: "all"`.) Useful when a query is too broad.
 
 ## Command palette
 

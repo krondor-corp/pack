@@ -6,19 +6,26 @@ date: 2026-04-14
 
 ## Is Pack multi-user?
 
-No — Pack is single-user today. Each instance is yours.
+Yes, with fully private per-user packs — every document, tag, and search is
+scoped to its owner; nothing is shared between users. New accounts sign in
+with Google and wait for an admin to approve them.
 
 ## Does it work offline?
 
-The editor, file tree, and search over already-indexed documents keep working without a network. Embedding new documents and chat both require their respective APIs to be reachable.
+The editor, file tree, and search over already-indexed documents keep working
+without a network. Embedding new documents requires the embeddings API to be
+reachable.
 
 ## What models does it use?
 
-Embeddings come from any endpoint that speaks the OpenAI `/v1/embeddings` shape. Chat runs on Anthropic's Claude.
+Embeddings come from Voyage AI's contextualized-embeddings API
+(`voyage-context-3`). Pack doesn't call a chat model itself — your agents
+bring their own and read Pack through MCP.
 
 ## Can I export my documents?
 
-Not through the UI yet. Everything is in Postgres, so a short SQL dump can extract the lot.
+Not through the UI, but the CLI reads everything: `pack fs ls` + `pack fs cat`
+script a full export. Everything is also plain rows in Postgres.
 
 ## Is there a mobile UI?
 

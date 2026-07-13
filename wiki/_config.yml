@@ -1,8 +1,8 @@
 title: Pack
 tagline: A personal knowledge base your agents can read and write.
-description: A Rust/Postgres knowledge base for documents, chunks, tags, and refs — with chat and MCP built in.
+description: A Rust/Postgres knowledge base for documents, chunks, tags, and refs — agent-ready via MCP and a CLI.
 baseurl: ""
-url: https://pack.krondor.org
+url: https://wiki.pack.krondor.org
 
 markdown: kramdown
 highlighter: rouge

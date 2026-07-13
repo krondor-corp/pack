@@ -16,13 +16,19 @@ Pack flushes on debounce. The byline shows "Saved" when the flush lands. No save
 
 ## Concurrent editing
 
-If the same document is open in another tab (yours or a collaborator's), edits merge in real time via a CRDT sync loop. You don't have to pick a winner.
+If the same document is open in another tab — or an agent edits it over MCP while you type — edits merge in real time via a CRDT sync loop. You don't have to pick a winner.
 
 ## Chunks and search
 
 About thirty seconds after your last edit, Pack re-chunks and re-embeds the document in the background. The **Chunks** tab shows the result — live chunks plus any archived ones from earlier versions. Once chunks appear, the document is searchable.
 
-Archived chunks stay around so citations in older chats don't dangle.
+Archived chunks stay around so anything that cited an older passage — an agent's notes, a search hit you bookmarked — stays traceable.
+
+## Locking
+
+Finished with a document? Lock it (agents: `fs_lock`) and Pack refuses every
+mutation — writes, edits, live sync, restores, deletion — until it's unlocked.
+Good for docs an agent should read but never touch.
 
 ## Versions
 

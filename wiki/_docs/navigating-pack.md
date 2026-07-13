@@ -4,7 +4,7 @@ slug: navigating-pack
 date: 2026-04-14
 ---
 
-Pack has three surfaces — **Files**, **Search**, and **Chat** — plus a command palette that jumps between them.
+Pack has two main surfaces — **Files** and **Search** — plus **Settings** (tags, profiles, API keys) and a command palette that jumps between them.
 
 ## Files
 
@@ -13,10 +13,12 @@ Pack has three surfaces — **Files**, **Search**, and **Chat** — plus a comma
 - `+` in the tree header — new document.
 - Folder icon in the tree header — new folder.
 - Drag a file or folder onto another folder — move. Drop on empty space — move to root.
+- The tag picker above the tree filters it (folder-inherited tags count), and the filter follows you as you navigate.
+- Clicking a folder opens the folder view — its tags (inherited by everything inside) and the tree.
 
 ## Command palette
 
-`Cmd/Ctrl + K` anywhere. Searches documents, tags, and chats in one list. Arrow keys navigate, `Enter` opens, `Esc` closes.
+`Cmd/Ctrl + K` anywhere. Searches documents and tags in one list (`#` prefixes a tag search). Arrow keys navigate, `Enter` opens, `Esc` closes.
 
 ## Document tabs
 

@@ -18,6 +18,7 @@ Under the hood, a ref is `ref:doc:<uuid>`. You rarely need to see this — the e
 
 Every document has a **Backlinks** tab showing every other document that refs it. Use it to trace what cites a given idea.
 
-## In chat and agents
+## For agents
 
-Citations from chat answers are real refs — clicking one opens the source document. Agents can resolve refs via MCP when reading documents.
+Refs travel as plain markdown, so agents reading a document over MCP see them
+and can follow them — `search_documents` returns the node ids refs point at.

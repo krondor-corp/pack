@@ -4,26 +4,52 @@ slug: tags
 date: 2026-04-14
 ---
 
-Tags in Pack are **flat, user-defined, and per-document**. No hierarchies, no required taxonomy.
+Tags are **registered, per-user labels** — each has a name, a color, and an
+optional description, defined once and shared across every document that
+carries it. They attach to documents *and folders*.
 
 ## Adding a tag
 
-Open a document. The chip input above the byline accepts tag names — type, pick a color on first use, submit. The tag is applied to just that document.
+Open a document (or a folder). The tag picker in the metadata panel browses
+your registered tags on focus and narrows as you type. Typing a name that
+doesn't exist yet offers **"Create …"** — pick a color in the modal and it's
+registered and applied in one step.
 
-## Removing a tag
+## Folder tags — inheritance
 
-Click the `x` on the chip.
+Tag a folder and everything inside it (recursively) carries that tag for
+search and filtering. Documents keep their own tags on top. Move a document
+into or out of a tagged folder and its effective tags follow — no rewrites.
 
-## Tag definitions
+## Namespaces
 
-Tags have metadata — a name, a color, an optional description — stored once and shared across documents. Editing the color in one place updates it everywhere.
+A name like `project:pack` files the tag under the `project` namespace —
+namespaces are just name prefixes, so you create one by typing it. The
+settings page groups tags by namespace and can rename or archive a whole
+namespace at once.
+
+## Managing the registry
+
+**Settings → Tags** lists every tag: recolor, edit descriptions, rename
+(renames propagate everywhere instantly), archive, unarchive.
 
 ## Archiving a tag
 
-Archived tags stop showing up in pickers and autocomplete, but documents that already carry the tag keep it. Useful when you want to retire a tag without losing the documents.
+Archiving hides a tag everywhere — pickers, documents, search — but keeps its
+assignments, so unarchiving restores it to every document that carried it.
 
 ## Filtering
 
-- **Search page** — add tag filters to narrow results.
+- **File tree** — the tag filter above the tree prunes it to matching
+  documents (folder-inherited tags count), and the filter survives navigation.
+- **Search page** — add tags to narrow semantic results.
 - **Command palette** — type `#tag` to jump to tag-filtered results.
-- **Agents** — `search_documents({ tags: [...] })` via MCP.
+- **Agents** — `search_documents({ tags: [...] })` or `fs_find_by_tags` via
+  MCP; both match effective (inherited-included) tags.
+
+## API keys and profiles
+
+An agent's API key can carry a **profile** — a named bundle of tags that gets
+stamped onto every document the key writes. Configure profiles in
+**Settings → Profiles** and attach one when minting a key, so an agent can't
+forget to label its project.
