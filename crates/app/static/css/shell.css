@@ -99,18 +99,3 @@
 
 .sidebar--collapsed ~ .main-content { margin-left: var(--sidebar-icon-col); }
 .sidebar--collapsed:hover ~ .main-content { margin-left: var(--sidebar-w); }
-
-/* When the chat drawer is open, reserve its width on the right so content
-   is pushed rather than overlaid. Contract: #chat-drawer carries
-   data-state="drawer" when open; --chat-drawer-w holds its current width
-   (resizable in follow-up; integration's rules auto-track). */
-body:has(#chat-drawer[data-state="drawer"]:not([hidden])) .main-content {
-    margin-right: var(--chat-drawer-w);
-}
-
-/* When the sidebar is hover-expanded and the drawer is open, grow the right
-   reserve by the same delta so main-content doesn't slip under the drawer's
-   shifted-left edge. Paired rule lives in chat.css. */
-body:has(.sidebar--collapsed:hover):has(#chat-drawer[data-state="drawer"]:not([hidden])) .main-content {
-    margin-right: calc(var(--chat-drawer-w) + var(--sidebar-w) - var(--sidebar-icon-col));
-}

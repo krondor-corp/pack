@@ -1,22 +1,36 @@
 name: CD
 
-# Deploys are manual for now — this workflow only runs when triggered from the
-# GitHub Actions UI (workflow_dispatch). It does NOT auto-run on push. When
-# we're ready to automate, change the trigger to `on: push: branches: [main]`
-# and re-verify the steps below against the current `bin/kamal` wrapper.
+# Manual trigger only for now — run it from the Actions UI with a service
+# picker. To automate, add a push-on-main trigger with a paths filter mapping
+# changed files to services (see muze's cd.yml for the shape) once a manual
+# run has proven the pipeline end to end.
 
 on:
   workflow_dispatch:
+    inputs:
+      service:
+        description: 'Service to deploy'
+        required: true
+        default: 'all'
+        type: choice
+        options:
+          - all
+          - app
+          - web
 
 jobs:
-  noop:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Deploys are manual
-        run: |
-          echo "Production deploys are currently run manually via:"
-          echo "  make deploy"
-          echo ""
-          echo "This workflow exists as a placeholder. To enable CD, swap the"
-          echo "trigger to push-on-main and wire the Kamal/Terraform/1Password"
-          echo "steps. Until then, nothing happens here."
+  deploy-app:
+    if: inputs.service == 'all' || inputs.service == 'app'
+    uses: ./.github/workflows/deploy.yml
+    with:
+      service: app
+    secrets:
+      OP_SERVICE_ACCOUNT_TOKEN: ${{ secrets.OP_SERVICE_ACCOUNT_TOKEN }}
+
+  deploy-web:
+    if: inputs.service == 'all' || inputs.service == 'web'
+    uses: ./.github/workflows/deploy.yml
+    with:
+      service: web
+    secrets:
+      OP_SERVICE_ACCOUNT_TOKEN: ${{ secrets.OP_SERVICE_ACCOUNT_TOKEN }}

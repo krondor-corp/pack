@@ -1,0 +1,57 @@
+//! pg-fs traversal and authoring procedures.
+
+use async_trait::async_trait;
+use serde_json::{json, Value};
+
+use crate::fs::{FsNode, RmOptions};
+use pack_api::fs::*;
+
+use crate::server::procedures::parse_path;
+use crate::server::procedures::{Ctx, Procedure, ProcedureError};
+
+// ---------- fs_rm ----------
+
+pub use pack_api::fs::rm::FsRm;
+
+#[async_trait]
+impl Procedure for FsRm {
+    fn description() -> &'static str {
+        "Delete a document at the given pg-fs path. The fs_node row is removed, but its \
+         chunks are soft-archived so the search trail remains recoverable. \
+         Refuses to remove non-empty folders unless `recursive: true`."
+    }
+
+    fn input_schema() -> Value {
+        json!({
+            "type": "object",
+            "properties": {
+                "path": { "type": "string", "description": "Absolute pg-fs path to remove." },
+                "recursive": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "Required to remove a folder that has children."
+                }
+            },
+            "required": ["path"],
+            "additionalProperties": false,
+        })
+    }
+
+    async fn run(self, ctx: &Ctx<'_>) -> Result<FsRmOutput, ProcedureError> {
+        let path = parse_path(&self.path)?;
+        FsNode::rm(
+            &ctx.state.database,
+            &path,
+            &RmOptions {
+                recursive: self.recursive,
+            },
+            ctx.user.id(),
+        )
+        .await?;
+        Ok(FsRmOutput {
+            path: path.as_str().to_string(),
+            removed: true,
+            chunks: "archived".to_string(),
+        })
+    }
+}

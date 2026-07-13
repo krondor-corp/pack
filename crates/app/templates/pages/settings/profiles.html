@@ -1,0 +1,161 @@
+{% extends "layouts/settings.html" %}
+
+{% block subnav %}
+<div class="settings-nav__section">
+    <span class="settings-nav__heading">Settings</span>
+    <a href="/settings" hx-get="/settings" hx-target="#main-content" hx-push-url="true" class="settings-nav__link">
+        <uk-icon icon="settings" ratio="0.75"></uk-icon> General
+    </a>
+    <a href="/settings/tags" hx-get="/settings/tags" hx-target="#main-content" hx-push-url="true" class="settings-nav__link">
+        <uk-icon icon="tag" ratio="0.75"></uk-icon> Tags
+    </a>
+    <a href="/settings/profiles" hx-get="/settings/profiles" hx-target="#main-content" hx-push-url="true" class="settings-nav__link settings-nav__link--active">
+        <uk-icon icon="layers" ratio="0.75"></uk-icon> Profiles
+    </a>
+    <a href="/settings/api-keys" hx-get="/settings/api-keys" hx-target="#main-content" hx-push-url="true" class="settings-nav__link">
+        <uk-icon icon="key" ratio="0.75"></uk-icon> API keys
+    </a>
+    <a href="/settings/jobs" hx-get="/settings/jobs" hx-target="#main-content" hx-push-url="true" class="settings-nav__link">
+        <uk-icon icon="activity" ratio="0.75"></uk-icon> Jobs
+    </a>
+</div>
+{% endblock %}
+
+{% block settings_content %}
+<h1 class="text-2xl font-light mb-2">Profiles</h1>
+<p class="text-muted-foreground text-sm mb-6">
+    A profile is a reusable bundle of tags. Attach one to an API key and every document written
+    through that key is stamped with the profile's tags — so an agent can't forget to label its
+    project.
+</p>
+
+{% match error %}
+{% when Some with (msg) %}
+<div class="tags-error" role="alert">{{ msg }}</div>
+{% when None %}
+{% endmatch %}
+
+{% if tags.is_empty() %}
+<div class="tags-error" role="alert">
+    No tags yet — <a href="/settings/tags" hx-get="/settings/tags" hx-target="#main-content" hx-push-url="true">create some tags</a> first, then bundle them into a profile.
+</div>
+{% endif %}
+
+<section class="tags-card">
+    <h3 class="tags-card__title">Create profile</h3>
+    <form class="tags-form"
+          hx-post="/settings/profiles"
+          hx-target="#main-content"
+          hx-swap="innerHTML"
+          hx-on::after-request="if(event.detail.successful) this.reset()">
+        <div class="tags-form__row">
+            <label class="tags-form__field tags-form__field--grow">
+                <span class="tags-form__label">Name</span>
+                <input name="name" type="text" required maxlength="64"
+                       placeholder="e.g. pack-agent" class="tags-form__input" />
+            </label>
+            <label class="tags-form__field tags-form__field--grow">
+                <span class="tags-form__label">Description</span>
+                <input name="description" type="text" maxlength="200"
+                       placeholder="optional" class="tags-form__input" />
+            </label>
+        </div>
+        <div class="tags-form__label" style="margin:0.75rem 0 0.5rem;">Tags</div>
+        <div class="profile-picker">
+            {% for ns in namespaces %}
+            <fieldset class="profile-facet">
+                <legend class="profile-facet__legend">{{ ns }}</legend>
+                <div class="profile-facet__chips">
+                    {% for tag in tags %}{% if tag.name().in_namespace(ns) %}
+                    <label class="tagpick">
+                        <input type="checkbox" name="tag_ids" value="{{ tag.id() }}" />
+                        <span class="tagpick__chip" style="--tag-color: {{ tag.color() }}">{{ tag.name() }}</span>
+                    </label>
+                    {% endif %}{% endfor %}
+                </div>
+            </fieldset>
+            {% endfor %}
+            <fieldset class="profile-facet">
+                <legend class="profile-facet__legend">No namespace</legend>
+                <div class="profile-facet__chips">
+                    {% for tag in tags %}{% if tag.name().is_loose() %}
+                    <label class="tagpick">
+                        <input type="checkbox" name="tag_ids" value="{{ tag.id() }}" />
+                        <span class="tagpick__chip" style="--tag-color: {{ tag.color() }}">{{ tag.name() }}</span>
+                    </label>
+                    {% endif %}{% endfor %}
+                </div>
+            </fieldset>
+        </div>
+        <div class="tags-form__actions">
+            <button type="submit" class="uk-button uk-button-primary uk-button-small">Create profile</button>
+        </div>
+    </form>
+</section>
+
+<section class="tags-card">
+    <header class="tags-card__header">
+        <h3 class="tags-card__title">Profiles ({{ profiles.len() }})</h3>
+    </header>
+    {% if profiles.is_empty() %}
+    <p class="tags-empty">No profiles yet. Create one above.</p>
+    {% else %}
+    {% for p in profiles %}
+    <div class="profile-item">
+        <div class="profile-item__head">
+            <div>
+                <strong>{{ p.name() }}</strong>
+                {% match p.description() %}{% when Some with (d) %}<span class="text-muted-foreground text-xs"> — {{ d }}</span>{% when None %}{% endmatch %}
+                <div style="margin-top:0.35rem;">
+                    {% if p.tags().is_empty() %}<span class="tags-row__dash">no tags</span>{% endif %}
+                    {% for t in p.tags() %}<span class="profile-chip" style="--tag-color:{{ t.color() }}">{{ t.name() }}</span>{% endfor %}
+                </div>
+            </div>
+            <form method="post" action="/settings/profiles/{{ p.id() }}/archive"
+                  hx-post="/settings/profiles/{{ p.id() }}/archive"
+                  hx-target="#main-content" hx-swap="innerHTML"
+                  hx-confirm="Archive profile '{{ p.name() }}'? Attached keys keep working until reassigned.">
+                <button type="submit" class="tag-action" title="Archive profile">
+                    <uk-icon icon="archive" ratio="0.7"></uk-icon><span>Archive</span>
+                </button>
+            </form>
+        </div>
+        <details class="profile-edit">
+            <summary>Edit tags</summary>
+            <form hx-post="/settings/profiles/{{ p.id() }}/tags" hx-target="#main-content" hx-swap="innerHTML">
+                <div class="profile-picker">
+                    {% for ns in namespaces %}
+                    <fieldset class="profile-facet">
+                        <legend class="profile-facet__legend">{{ ns }}</legend>
+                        <div class="profile-facet__chips">
+                            {% for tag in tags %}{% if tag.name().in_namespace(ns) %}
+                            <label class="tagpick">
+                                <input type="checkbox" name="tag_ids" value="{{ tag.id() }}" {% if p.has_tag(tag.id()) %}checked{% endif %} />
+                                <span class="tagpick__chip" style="--tag-color: {{ tag.color() }}">{{ tag.name() }}</span>
+                            </label>
+                            {% endif %}{% endfor %}
+                        </div>
+                    </fieldset>
+                    {% endfor %}
+                    <fieldset class="profile-facet">
+                        <legend class="profile-facet__legend">No namespace</legend>
+                        <div class="profile-facet__chips">
+                            {% for tag in tags %}{% if tag.name().is_loose() %}
+                            <label class="tagpick">
+                                <input type="checkbox" name="tag_ids" value="{{ tag.id() }}" {% if p.has_tag(tag.id()) %}checked{% endif %} />
+                                <span class="tagpick__chip" style="--tag-color: {{ tag.color() }}">{{ tag.name() }}</span>
+                            </label>
+                            {% endif %}{% endfor %}
+                        </div>
+                    </fieldset>
+                </div>
+                <div class="tags-form__actions">
+                    <button type="submit" class="uk-button uk-button-default uk-button-small">Save tags</button>
+                </div>
+            </form>
+        </details>
+    </div>
+    {% endfor %}
+    {% endif %}
+</section>
+{% endblock %}

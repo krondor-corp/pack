@@ -1,0 +1,267 @@
+use chrono::{DateTime, Utc};
+use serde::{Deserialize, Serialize};
+use struct_patch::Patch;
+use uuid::Uuid;
+
+use crate::db::Database;
+use crate::fs::tags::Tag;
+
+/// A row in the `tag_definition` registry, owned by a user.
+///
+/// Every tag is user-defined and scoped to the owning user's pack — two
+/// users may each have an active `reading` tag without collision. There
+/// are no built-in tags. Tags are never hard-deleted: `archive`/`unarchive`
+/// toggle `archived_at`, and active queries filter archived rows by default.
+#[derive(Debug, Clone, Serialize, sqlx::FromRow, Patch)]
+#[patch(attribute(derive(Debug, Default, Deserialize)))]
+pub struct TagDefinition {
+    #[patch(skip)]
+    id: Uuid,
+    #[patch(skip)]
+    user_id: Uuid,
+    name: Tag,
+    color: String,
+    description: Option<String>,
+    #[patch(skip)]
+    archived_at: Option<DateTime<Utc>>,
+    #[patch(skip)]
+    created_at: DateTime<Utc>,
+    #[patch(skip)]
+    updated_at: DateTime<Utc>,
+}
+
+impl TagDefinition {
+    pub fn id(&self) -> Uuid {
+        self.id
+    }
+
+    pub fn user_id(&self) -> Uuid {
+        self.user_id
+    }
+
+    pub fn name(&self) -> &Tag {
+        &self.name
+    }
+
+    pub fn color(&self) -> &str {
+        &self.color
+    }
+
+    pub fn description(&self) -> Option<&str> {
+        self.description.as_deref()
+    }
+
+    pub fn archived_at(&self) -> Option<&DateTime<Utc>> {
+        self.archived_at.as_ref()
+    }
+
+    pub fn is_archived(&self) -> bool {
+        self.archived_at.is_some()
+    }
+
+    pub fn created_at(&self) -> &DateTime<Utc> {
+        &self.created_at
+    }
+
+    pub fn updated_at(&self) -> &DateTime<Utc> {
+        &self.updated_at
+    }
+
+    /// Register a new tag under `user_id`. If `name` is `namespace:value`, the
+    /// namespace is simply the prefix — there's no separate row to create.
+    pub async fn create(
+        name: &Tag,
+        color: &str,
+        description: Option<&str>,
+        user_id: Uuid,
+        db: &Database,
+    ) -> Result<Self, sqlx::Error> {
+        sqlx::query_as::<_, TagDefinition>(
+            "INSERT INTO tag_definition (user_id, name, color, description)
+             VALUES ($1, $2, $3, $4) RETURNING *",
+        )
+        .bind(user_id)
+        .bind(name)
+        .bind(color)
+        .bind(description)
+        .fetch_one(&**db)
+        .await
+    }
+
+    /// Distinct active namespace names (tag-name prefixes), ordered. Derived
+    /// from `name` — namespaces aren't stored.
+    pub async fn namespaces(user_id: Uuid, db: &Database) -> Result<Vec<String>, sqlx::Error> {
+        let rows: Vec<(String,)> = sqlx::query_as(
+            "SELECT DISTINCT split_part(name, ':', 1) AS ns FROM tag_definition \
+             WHERE user_id = $1 AND archived_at IS NULL AND position(':' IN name) > 0 \
+             ORDER BY ns",
+        )
+        .bind(user_id)
+        .fetch_all(&**db)
+        .await?;
+        Ok(rows.into_iter().map(|(n,)| n).collect())
+    }
+
+    /// Rename a namespace by rewriting the `prefix:` of every active tag in it
+    /// (`old:* → new:*`) in one statement. Tags are referenced by id through
+    /// `fs_node_tag`/`profile_tag` and the doc view joins names live, so the
+    /// rename flows to documents + search automatically. Scoped to the owner.
+    pub async fn rename_namespace(
+        user_id: Uuid,
+        old: &str,
+        new: &str,
+        db: &Database,
+    ) -> Result<(), sqlx::Error> {
+        sqlx::query(
+            "UPDATE tag_definition \
+             SET name = $1 || substring(name FROM position(':' IN name)), updated_at = NOW() \
+             WHERE user_id = $2 AND archived_at IS NULL \
+               AND split_part(name, ':', 1) = $3 AND position(':' IN name) > 0",
+        )
+        .bind(new)
+        .bind(user_id)
+        .bind(old)
+        .execute(&**db)
+        .await?;
+        Ok(())
+    }
+
+    /// Archive every active tag in a namespace (the namespace then "disappears"
+    /// since it has no active tags). Scoped to the owner.
+    pub async fn archive_namespace(
+        user_id: Uuid,
+        namespace: &str,
+        db: &Database,
+    ) -> Result<(), sqlx::Error> {
+        sqlx::query(
+            "UPDATE tag_definition SET archived_at = NOW() \
+             WHERE user_id = $1 AND archived_at IS NULL \
+               AND split_part(name, ':', 1) = $2 AND position(':' IN name) > 0",
+        )
+        .bind(user_id)
+        .bind(namespace)
+        .execute(&**db)
+        .await?;
+        Ok(())
+    }
+
+    /// Apply a partial update (struct-patch) and persist. Name changes
+    /// propagate automatically — `fs_node`/`api_key` reference the tag by id
+    /// through junction tables and resolve names live, so there is nothing to
+    /// cascade.
+    pub async fn patch(
+        mut self,
+        patch: TagDefinitionPatch,
+        db: &Database,
+    ) -> Result<Self, sqlx::Error> {
+        self.apply(patch);
+        sqlx::query_as::<_, TagDefinition>(
+            "UPDATE tag_definition
+             SET name = $1, color = $2, description = $3, updated_at = NOW()
+             WHERE id = $4 AND user_id = $5
+             RETURNING *",
+        )
+        .bind(&self.name)
+        .bind(&self.color)
+        .bind(&self.description)
+        .bind(self.id)
+        .bind(self.user_id)
+        .fetch_one(&**db)
+        .await
+    }
+
+    /// Archive a tag. Scoped to the owner.
+    pub async fn archive(
+        id: Uuid,
+        user_id: Uuid,
+        db: &Database,
+    ) -> Result<Option<Self>, sqlx::Error> {
+        sqlx::query_as::<_, TagDefinition>(
+            "UPDATE tag_definition SET archived_at = NOW()
+             WHERE id = $1 AND user_id = $2 AND archived_at IS NULL
+             RETURNING *",
+        )
+        .bind(id)
+        .bind(user_id)
+        .fetch_optional(&**db)
+        .await
+    }
+
+    /// Unarchive a tag. Scoped to the owner; fails if another active row
+    /// already holds the name in the same pack.
+    pub async fn unarchive(
+        id: Uuid,
+        user_id: Uuid,
+        db: &Database,
+    ) -> Result<Option<Self>, sqlx::Error> {
+        sqlx::query_as::<_, TagDefinition>(
+            "UPDATE tag_definition SET archived_at = NULL
+             WHERE id = $1 AND user_id = $2 AND archived_at IS NOT NULL
+             RETURNING *",
+        )
+        .bind(id)
+        .bind(user_id)
+        .fetch_optional(&**db)
+        .await
+    }
+
+    /// List the user's active tags, ordered by name.
+    pub async fn list(user_id: Uuid, db: &Database) -> Result<Vec<Self>, sqlx::Error> {
+        sqlx::query_as::<_, TagDefinition>(
+            "SELECT * FROM tag_definition \
+             WHERE user_id = $1 AND archived_at IS NULL \
+             ORDER BY name",
+        )
+        .bind(user_id)
+        .fetch_all(&**db)
+        .await
+    }
+
+    // TODO: this can prolly be an option on the above
+    /// List every tag in the user's pack — active and archived.
+    pub async fn list_including_archived(
+        user_id: Uuid,
+        db: &Database,
+    ) -> Result<Vec<Self>, sqlx::Error> {
+        sqlx::query_as::<_, TagDefinition>(
+            "SELECT * FROM tag_definition \
+             WHERE user_id = $1 \
+             ORDER BY archived_at NULLS FIRST, name",
+        )
+        .bind(user_id)
+        .fetch_all(&**db)
+        .await
+    }
+
+    /// Look up a single active tag by name in the user's pack.
+    pub async fn find(
+        name: &str,
+        user_id: Uuid,
+        db: &Database,
+    ) -> Result<Option<Self>, sqlx::Error> {
+        sqlx::query_as::<_, TagDefinition>(
+            "SELECT * FROM tag_definition \
+             WHERE user_id = $1 AND name = $2 AND archived_at IS NULL",
+        )
+        .bind(user_id)
+        .bind(name)
+        .fetch_optional(&**db)
+        .await
+    }
+
+    /// Look up a tag by id in the user's pack, including archived rows.
+    /// Cross-user id lookups return `None`.
+    pub async fn find_by_id(
+        id: Uuid,
+        user_id: Uuid,
+        db: &Database,
+    ) -> Result<Option<Self>, sqlx::Error> {
+        sqlx::query_as::<_, TagDefinition>(
+            "SELECT * FROM tag_definition WHERE id = $1 AND user_id = $2",
+        )
+        .bind(id)
+        .bind(user_id)
+        .fetch_optional(&**db)
+        .await
+    }
+}

@@ -1,7 +1,37 @@
 import { Crepe } from "/static/milkdown.bundle.js";
-import init, { CrdtDoc } from "/static/crdt/pack_crdt.js";
+import init, { CrdtDoc } from "/static/wasm/pack_wasm.js";
+
+async function rpcCall(method, params) {
+    const res = await fetch("/rpc", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
+    });
+    const body = await res.json();
+    if (body.error) throw new Error(body.error.message || "rpc error");
+    return body.result;
+}
+
+function initLockToggle() {
+    const btn = document.getElementById("lock-toggle");
+    if (!btn || btn.dataset.bound) return;
+    btn.dataset.bound = "1";
+    btn.addEventListener("click", async () => {
+        const method = btn.dataset.locked === "true" ? "fs_unlock" : "fs_lock";
+        btn.disabled = true;
+        try {
+            await rpcCall(method, { path: btn.dataset.path });
+            window.location.reload();
+        } catch (e) {
+            btn.disabled = false;
+            if (window.toast) window.toast("error", "Lock failed", String(e.message || e));
+        }
+    });
+}
 
 export async function initEditor() {
+    initLockToggle();
     const layout = document.querySelector(".editor-layout");
     if (!layout) return;
 
@@ -136,6 +166,14 @@ export async function initEditor() {
 
     await crepe.create();
     initialized = true;
+
+    // Locked documents render read-only: the server refuses sync updates
+    // (423) anyway; this keeps the UI honest instead of failing saves.
+    if (layout.dataset.locked === "true") {
+        const pm = editorRoot.querySelector(".ProseMirror");
+        if (pm) pm.setAttribute("contenteditable", "false");
+        setStatus("🔒 Locked");
+    }
 
     initRefPicker(editorRoot);
     initRefLinks(editorRoot);
@@ -310,23 +348,6 @@ export async function initEditor() {
                         );
                     }
                     return;
-                }
-                const payload = await res.json().catch(() => ({}));
-                const metadata = document.getElementById("editor-metadata");
-                const staged = metadata && metadata.dataset.stagedTags
-                    ? metadata.dataset.stagedTags.split(",").filter(Boolean)
-                    : [];
-                if (payload.node_id && staged.length) {
-                    const body = new URLSearchParams();
-                    for (const n of staged) body.append("tags", n);
-                    try {
-                        await fetch(`/tags/for/${payload.node_id}`, {
-                            method: "POST",
-                            credentials: "same-origin",
-                            headers: { "Content-Type": "application/x-www-form-urlencoded" },
-                            body: body.toString(),
-                        });
-                    } catch { /* tags are best-effort; doc still created */ }
                 }
                 window.location.href = `/files/edit/${savePath}`;
             } catch {

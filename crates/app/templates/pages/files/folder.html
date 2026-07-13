@@ -1,0 +1,29 @@
+<div class="editor-layout" data-path="{{ path }}" data-editing="false">
+    {% include "partials/tree_pane.html" %}
+
+    <div class="editor-main">
+        <div class="editor-body">
+            <div class="editor-container">
+                <div class="editor-title-row">
+                    <uk-icon icon="folder" ratio="1.1"></uk-icon>
+                    <h1 class="editor-title">{{ path }}</h1>
+                </div>
+                <div class="editor-metadata">
+                    <div class="editor-metadata__label">Folder tags</div>
+                    <p class="text-muted-foreground text-xs" style="margin:-0.2rem 0 0.6rem;">
+                        Applied to this folder and inherited by every document inside it (recursively).
+                    </p>
+                    <div data-island="tag-editor" data-path="{{ path }}"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    (async () => {
+        // Same tree behaviors as the document editor (drag-move, new file/folder).
+        const { initTree } = await import("/static/tree.js");
+        initTree();
+    })();
+</script>

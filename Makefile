@@ -1,7 +1,6 @@
 ARGS ?=
 
 PROJECT_ROOT := $(shell pwd)
-VAULT_CMD := $(PROJECT_ROOT)/bin/vault
 DB_SCRIPT := ./bin/db.sh
 
 .PHONY: help
@@ -9,7 +8,7 @@ help: ## Show this help message
 	@echo 'Usage: make [target]'
 	@echo ''
 	@echo 'Available targets:'
-	@echo '  dev:        Run the dev server with hot reload (vault secrets)'
+	@echo '  dev:        Run the dev server with hot reload (confit secrets)'
 	@echo '  check:      Check all Rust code'
 	@echo '  install:    Install dependencies'
 	@echo '  build:      Build all Rust packages'
@@ -27,26 +26,26 @@ help: ## Show this help message
 	@echo '  db-migrate: Create a new migration (e.g. make db-migrate NAME=add_foo)'
 	@echo '  clean:      Clean build artifacts'
 
-.PHONY: dev wiki
-DEV_PORT ?= 9000
+.PHONY: dev web env
 
-wiki: ## Serve the Jekyll wiki at http://localhost:4000
-	@$(MAKE) -C wiki serve
+web: ## Serve the Jekyll site (front page + docs) locally with live reload
+	@WEB_PORT=$$(bash -c 'source bin/config && echo $$WEB_PORT'); \
+	 $(MAKE) -C web serve PORT=$$WEB_PORT
 
-dev: db-setup db-reset-workers ## Run the dev server with hot reload and vault secrets
-	@bash -c '\
-		export PROJECT_ROOT="$(PROJECT_ROOT)" && \
-		source "$(PROJECT_ROOT)/bin/utils" && \
-		source "$(PROJECT_ROOT)/bin/config" && \
-		echo "Starting on http://localhost:$(DEV_PORT) ..." && \
-		source "$(PROJECT_ROOT)/bin/vault" && \
-		run_with_vault --stage development -- \
-			env DATABASE_URL=$$(./bin/db.sh endpoint) \
-			    LISTEN_ADDRESS=127.0.0.1:$(DEV_PORT) \
-			    HOST_NAME=http://localhost:$(DEV_PORT) \
-			    SERVICE_SECRET=dev-secret-change-in-prod \
-			cargo watch -w crates -w crates/app/static -w crates/app/templates -x "run --bin pack-app" \
-	'
+env: ## Materialize the dev env profile to .env.dev (one 1Password prompt)
+	@confit export env.dev --reveal --format dotenv -o .env.dev
+	@confit log --ok "wrote .env.dev"
+
+dev: db-setup db-reset-workers env ## Run the app (hot reload) + site, ports from bin/config
+	@APP_PORT=$$(bash -c 'source bin/config && echo $$APP_PORT'); \
+	 WEB_PORT=$$(bash -c 'source bin/config && echo $$WEB_PORT'); \
+	 confit log "app:  http://localhost:$$APP_PORT"; \
+	 confit log "site: http://localhost:$$WEB_PORT (docs at /docs)"; \
+	 trap 'kill 0' EXIT INT TERM; \
+	 $(MAKE) -C web serve PORT=$$WEB_PORT & \
+	 bash -c 'set -a; source .env.dev; set +a; \
+	   exec cargo watch -w crates -w crates/app/static -w crates/app/templates -x "run --bin pack-app"' & \
+	 wait
 
 .PHONY: db-reset-workers
 db-reset-workers: ## Clear stale apalis worker state (pre-boot safety sweep)
@@ -55,17 +54,27 @@ db-reset-workers: ## Clear stale apalis worker state (pre-boot safety sweep)
 # -- Deploy targets --
 
 .PHONY: deploy
-deploy: ## Deploy the web app to production via Kamal
-	@./bin/kamal app production deploy
+deploy: ## Deploy every service (or one: make deploy SERVICE=app)
+	@if [ -n "$(SERVICE)" ]; then \
+		./bin/kamal $(SERVICE) deploy; \
+	else \
+		for svc in $$(confit keys services); do \
+			echo "→ deploying $$svc"; \
+			./bin/kamal $$svc deploy; \
+		done; \
+	fi
+
+.PHONY: bootstrap
+bootstrap: ## Provision the server (packages, Docker, users, SSH, firewall)
+	@./bin/playbook bootstrap $(ARGS)
 
 .PHONY: deploy-setup
-deploy-setup: ## First-time bootstrap: install Kamal infra + boot the Postgres accessory
-	@./bin/kamal app production setup
-	@./bin/kamal app production accessory boot postgres
+deploy-setup: ## Kamal-side setup: server bootstrap + boot the Postgres accessory
+	@./bin/bootstrap
 
 .PHONY: deploy-logs
 deploy-logs: ## Tail the production app logs
-	@./bin/kamal app production app logs -f
+	@./bin/kamal app app logs -f
 
 # -- Database targets (delegate to bin/db.sh) --
 
@@ -111,9 +120,32 @@ check: ## Check all Rust code
 install: ## Install dependencies
 	cargo fetch
 
+.PHONY: validate
+validate: ## Validate all config values resolve (production stage — tf:// and deploy creds are per-stage)
+	@confit --set stage=production validate
+
+.PHONY: infra
+infra: ## Run terraform (usage: make infra ARGS="plan" or ARGS="apply")
+	@./bin/iac production $(ARGS)
+
+.PHONY: tfc
+tfc: ## Setup Terraform Cloud org and workspaces
+	@./bin/tfc setup
+
+.PHONY: services
+services: ## List configured services
+	@confit keys services
+
 .PHONY: build
 build: ## Build all Rust packages
 	cargo build --all
+
+.PHONY: wasm
+wasm: ## Build the browser bundle (islands + CRDT) into static/wasm (needs wasm-pack)
+	@wasm-pack build crates/app/wasm --target web --release \
+		--out-dir ../static/wasm --out-name pack_wasm --no-typescript \
+		-- --features islands
+	@rm -f crates/app/static/wasm/.gitignore crates/app/static/wasm/package.json
 
 .PHONY: test
 test: ## Run all tests (unit + integration)

@@ -13,6 +13,11 @@
         <uk-icon icon="tag" ratio="0.75"></uk-icon>
         Tags
     </a>
+    <a href="/settings/profiles" hx-get="/settings/profiles" hx-target="#main-content" hx-push-url="true"
+       class="settings-nav__link">
+        <uk-icon icon="layers" ratio="0.75"></uk-icon>
+        Profiles
+    </a>
     <a href="/settings/api-keys" hx-get="/settings/api-keys" hx-target="#main-content" hx-push-url="true"
        class="settings-nav__link">
         <uk-icon icon="key" ratio="0.75"></uk-icon>
@@ -29,7 +34,9 @@
 {% block settings_content %}
 <h1 class="text-2xl font-light mb-2">Tags</h1>
 <p class="text-muted-foreground text-sm mb-6">
-    You own the namespace. Tags are never hard-deleted — archive instead. Archiving frees the name for reuse.
+    Type a plain tag like <code>rust</code>, or a namespaced one like <code>project:pack</code> —
+    the <code>project</code> namespace (facet) is created automatically and the tag is filed under it.
+    Tags are never hard-deleted — archive instead.
 </p>
 
 {% match error %}
@@ -49,7 +56,7 @@
             <label class="tags-form__field tags-form__field--grow">
                 <span class="tags-form__label">Name</span>
                 <input name="name" type="text" required maxlength="64"
-                       placeholder="e.g. brand-voice"
+                       placeholder="rust  or  project:pack"
                        class="tags-form__input" />
             </label>
             <fieldset class="tags-form__field">
@@ -79,13 +86,33 @@
     </form>
 </section>
 
+{% if active.is_empty() %}
 <section class="tags-card">
-    <header class="tags-card__header">
-        <h3 class="tags-card__title">Active ({{ active.len() }})</h3>
-    </header>
-    {% if active.is_empty() %}
     <p class="tags-empty">No tags yet. Create one above.</p>
-    {% else %}
+</section>
+{% else %}
+
+{% for ns in namespaces %}
+<section class="tags-card">
+    <header class="tags-card__header ns-header">
+        <h3 class="tags-card__title">{{ ns }}</h3>
+        <form class="ns-rename" hx-post="/settings/tags/namespace/rename"
+              hx-target="#main-content" hx-swap="innerHTML">
+            <input type="hidden" name="old" value="{{ ns }}" />
+            <input name="new" value="{{ ns }}" maxlength="64" class="tags-form__input ns-rename__input" />
+            <button type="submit" class="tag-action" title="Rename namespace (rewrites all its tags)">
+                <uk-icon icon="check" ratio="0.7"></uk-icon>
+            </button>
+        </form>
+        <form hx-post="/settings/tags/namespace/archive"
+              hx-target="#main-content" hx-swap="innerHTML"
+              hx-confirm="Archive all tags in '{{ ns }}'? They can be unarchived individually.">
+            <input type="hidden" name="name" value="{{ ns }}" />
+            <button type="submit" class="tag-action" title="Archive all tags in this namespace">
+                <uk-icon icon="archive" ratio="0.7"></uk-icon>
+            </button>
+        </form>
+    </header>
     <table class="tags-table">
         <thead>
             <tr>
@@ -95,14 +122,36 @@
                 <th class="tags-table__col-actions">Actions</th>
             </tr>
         </thead>
-        <tbody id="active-tags">
-            {% for tag in active %}
+        <tbody>
+            {% for tag in active %}{% if tag.name().in_namespace(ns) %}
             {% include "partials/tag_row.html" %}
-            {% endfor %}
+            {% endif %}{% endfor %}
         </tbody>
     </table>
-    {% endif %}
 </section>
+{% endfor %}
+
+<section class="tags-card">
+    <header class="tags-card__header">
+        <h3 class="tags-card__title">No namespace</h3>
+    </header>
+    <table class="tags-table">
+        <thead>
+            <tr>
+                <th class="tags-table__col-name">Tag</th>
+                <th>Description</th>
+                <th class="tags-table__col-date">Created</th>
+                <th class="tags-table__col-actions">Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for tag in active %}{% if tag.name().is_loose() %}
+            {% include "partials/tag_row.html" %}
+            {% endif %}{% endfor %}
+        </tbody>
+    </table>
+</section>
+{% endif %}
 
 {% if !archived.is_empty() %}
 <section class="tags-card tags-card--muted">

@@ -11,10 +11,6 @@
     <div class="app-header__slot app-header__slot--left" id="header-left"></div>
 </header>
 
-<button id="chat-btn" type="button" class="chat-trigger" aria-label="Open chat">
-    <uk-icon icon="message-square" ratio="0.95"></uk-icon>
-</button>
-
 <div class="flex min-h-screen">
     <!-- Sidebar -->
     <aside id="sidebar" class="sidebar sidebar--collapsed">
@@ -46,12 +42,6 @@
                    class="sidebar__link">
                     <span class="sidebar__icon"><uk-icon icon="search" ratio="0.9"></uk-icon></span>
                     <span class="sidebar__label">Search</span>
-                </a>
-                <a id="nav-chat" href="/chat"
-                   hx-get="/chat" hx-target="#main-content" hx-push-url="true"
-                   class="sidebar__link">
-                    <span class="sidebar__icon"><uk-icon icon="message-square" ratio="0.9"></uk-icon></span>
-                    <span class="sidebar__label">Chat</span>
                 </a>
             </nav>
         </div>
@@ -109,15 +99,13 @@
         /* Active nav state */
         function setActiveNav() {
             const path = window.location.pathname;
-            ["nav-files", "nav-search", "nav-chat", "nav-admin", "nav-settings"].forEach(function(id) {
+            ["nav-files", "nav-search", "nav-admin", "nav-settings"].forEach(function(id) {
                 document.getElementById(id)?.classList.remove("text-foreground", "uk-active");
             });
             if (path.startsWith("/files")) {
                 document.getElementById("nav-files")?.classList.add("uk-active");
             } else if (path.startsWith("/search")) {
                 document.getElementById("nav-search")?.classList.add("uk-active");
-            } else if (path.startsWith("/chat")) {
-                document.getElementById("nav-chat")?.classList.add("uk-active");
             } else if (path.startsWith("/_admin")) {
                 document.getElementById("nav-admin")?.classList.add("text-foreground");
             } else if (path.startsWith("/settings")) {

@@ -3,7 +3,7 @@
 //!
 //! Flow:
 //! 1. Load the fs_node. If missing or not a document, archive any prior chunks and stop.
-//! 2. Chunk the markdown content via `pack_core::ai::chunk_markdown`.
+//! 2. Chunk the markdown content via `crate::fs::document::chunking::chunk_markdown`.
 //! 3. Hash each new chunk and look it up in the existing live chunks — matches
 //!    keep their embedding (just update `position`), misses go to Voyage.
 //! 4. In a transaction: soft-archive chunks whose hash is no longer live,
@@ -11,18 +11,16 @@
 
 use std::collections::HashMap;
 
+use crate::fs::document::DocumentChunk;
+use crate::fs::{Document, FsError};
 use apalis::prelude::*;
 use apalis_postgres::PostgresStorage;
-use chrono::{DateTime, Utc};
-use pack_core::ai::{chunk_markdown, Chunk};
-use pack_core::database::models::{FsError, FsNode, FsNodeType};
-use pgvector::Vector;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use uuid::Uuid;
 
-use crate::ai::{Ai, EmbedError};
-use crate::database::Database;
+use crate::ai_ml::{Ai, EmbedError};
+use crate::db::Database;
 use crate::tasks::{Task, TaskContext};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -90,30 +88,19 @@ pub fn chunk_content_hash(heading_path: &[String], content: &str) -> Vec<u8> {
     hasher.finalize().to_vec()
 }
 
-#[derive(sqlx::FromRow)]
-struct ExistingChunk {
-    content_hash: Vec<u8>,
-    embedding: Vector,
-    created_at: DateTime<Utc>,
-}
-
 async fn execute(fs_node_id: Uuid, ai: &Ai, db: &Database) -> Result<(), ChunkEmbedError> {
-    let node = match FsNode::cat_by_id(db, fs_node_id).await {
-        Ok(n) => n,
-        Err(FsError::NotFound(_)) => {
+    // A missing node (deleted) or a folder at this id both mean "nothing to
+    // embed" — archive any leftover chunks and succeed.
+    let doc = match Document::by_id(db, fs_node_id).await {
+        Ok(doc) => doc,
+        Err(FsError::NotFound(_) | FsError::NotADocument(_)) => {
             archive_all(db, fs_node_id).await?;
             return Ok(());
         }
         Err(e) => return Err(e.into()),
     };
 
-    if node.node_type() != FsNodeType::Document {
-        archive_all(db, fs_node_id).await?;
-        return Ok(());
-    }
-
-    let source = node.content().unwrap_or("");
-    let new_chunks = chunk_markdown(source);
+    let new_chunks = doc.chunks();
 
     if new_chunks.is_empty() {
         archive_all(db, fs_node_id).await?;
@@ -125,18 +112,11 @@ async fn execute(fs_node_id: Uuid, ai: &Ai, db: &Database) -> Result<(), ChunkEm
         .map(|c| chunk_content_hash(&c.heading_path, &c.content))
         .collect();
 
-    let existing: Vec<ExistingChunk> = sqlx::query_as(
-        "SELECT content_hash, embedding, created_at \
-         FROM document_chunk \
-         WHERE fs_node_id = $1 AND archived_at IS NULL",
-    )
-    .bind(fs_node_id)
-    .fetch_all(&**db)
-    .await?;
+    let existing = DocumentChunk::live_for_node(db, fs_node_id).await?;
 
-    let mut existing_by_hash: HashMap<Vec<u8>, ExistingChunk> = HashMap::new();
+    let mut existing_by_hash: HashMap<Vec<u8>, DocumentChunk> = HashMap::new();
     for row in existing {
-        existing_by_hash.insert(row.content_hash.clone(), row);
+        existing_by_hash.insert(row.content_hash().to_vec(), row);
     }
 
     let mut fresh_indexes: Vec<usize> = Vec::new();
@@ -155,18 +135,12 @@ async fn execute(fs_node_id: Uuid, ai: &Ai, db: &Database) -> Result<(), ChunkEm
             .collect();
         ai.embedder.embed_document(&texts).await?
     };
-    let mut fresh_iter = fresh_indexes.into_iter().zip(fresh_vectors.into_iter());
+    let mut fresh_iter = fresh_indexes.into_iter().zip(fresh_vectors);
     let mut next_fresh = fresh_iter.next();
 
     let mut tx = db.begin().await?;
 
-    sqlx::query(
-        "UPDATE document_chunk SET archived_at = NOW() \
-         WHERE fs_node_id = $1 AND archived_at IS NULL",
-    )
-    .bind(fs_node_id)
-    .execute(&mut *tx)
-    .await?;
+    DocumentChunk::archive_for_node(&mut *tx, fs_node_id).await?;
 
     let mut reused = 0usize;
     let mut fresh_count = 0usize;
@@ -178,13 +152,21 @@ async fn execute(fs_node_id: Uuid, ai: &Ai, db: &Database) -> Result<(), ChunkEm
         if is_fresh {
             let (_, vector) = next_fresh.take().expect("just checked");
             next_fresh = fresh_iter.next();
-            insert_fresh_chunk(&mut tx, fs_node_id, chunk, hash, &vector).await?;
+            DocumentChunk::insert_fresh(&mut *tx, fs_node_id, chunk, hash, &vector).await?;
             fresh_count += 1;
         } else {
             let existing = existing_by_hash
                 .get(hash)
                 .expect("existing entry for matched hash");
-            insert_reused_chunk(&mut tx, fs_node_id, chunk, hash, existing).await?;
+            DocumentChunk::insert_reused(
+                &mut *tx,
+                fs_node_id,
+                chunk,
+                hash,
+                existing.embedding(),
+                *existing.created_at(),
+            )
+            .await?;
             reused += 1;
         }
     }
@@ -202,60 +184,6 @@ async fn execute(fs_node_id: Uuid, ai: &Ai, db: &Database) -> Result<(), ChunkEm
 }
 
 async fn archive_all(db: &Database, fs_node_id: Uuid) -> Result<(), ChunkEmbedError> {
-    sqlx::query(
-        "UPDATE document_chunk SET archived_at = NOW() \
-         WHERE fs_node_id = $1 AND archived_at IS NULL",
-    )
-    .bind(fs_node_id)
-    .execute(&**db)
-    .await?;
-    Ok(())
-}
-
-async fn insert_fresh_chunk(
-    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
-    fs_node_id: Uuid,
-    chunk: &Chunk,
-    content_hash: &[u8],
-    vector: &[f32],
-) -> Result<(), ChunkEmbedError> {
-    let embedding = Vector::from(vector.to_vec());
-    sqlx::query(
-        "INSERT INTO document_chunk \
-         (fs_node_id, source_fs_node_id, position, heading_path, content, embedding, content_hash) \
-         VALUES ($1, $1, $2, $3, $4, $5, $6)",
-    )
-    .bind(fs_node_id)
-    .bind(chunk.position as i32)
-    .bind(&chunk.heading_path)
-    .bind(&chunk.content)
-    .bind(embedding)
-    .bind(content_hash)
-    .execute(&mut **tx)
-    .await?;
-    Ok(())
-}
-
-async fn insert_reused_chunk(
-    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
-    fs_node_id: Uuid,
-    chunk: &Chunk,
-    content_hash: &[u8],
-    existing: &ExistingChunk,
-) -> Result<(), ChunkEmbedError> {
-    sqlx::query(
-        "INSERT INTO document_chunk \
-         (fs_node_id, source_fs_node_id, position, heading_path, content, embedding, content_hash, created_at) \
-         VALUES ($1, $1, $2, $3, $4, $5, $6, $7)",
-    )
-    .bind(fs_node_id)
-    .bind(chunk.position as i32)
-    .bind(&chunk.heading_path)
-    .bind(&chunk.content)
-    .bind(&existing.embedding)
-    .bind(content_hash)
-    .bind(existing.created_at)
-    .execute(&mut **tx)
-    .await?;
+    DocumentChunk::archive_for_node(&**db, fs_node_id).await?;
     Ok(())
 }

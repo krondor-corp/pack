@@ -21,52 +21,12 @@
                class="search-bar__input" />
         <input type="hidden" name="tags" value="{{ tag_param }}" />
 
+        <!-- WASM island: same tag picker as the tree filter + the tag editor -->
         <div class="search-tag-picker"
-             data-role="picker"
-             data-query="{{ query }}"
-             data-selected="{{ tag_param }}">
-            <div class="search-tag-picker__chips" data-role="chips">
-                {% for t in tag_options %}
-                {% if t.selected %}
-                <a href="/search?q={{ query }}&tags={{ t.toggle_tags }}"
-                   hx-get="/search?q={{ query }}&tags={{ t.toggle_tags }}"
-                   hx-target="#main-content"
-                   hx-push-url="true"
-                   class="tag-chip tag-chip--removable tag-chip--link"
-                   title="Remove filter">
-                    <span class="tag-chip__dot" style="background: {{ t.color }}"></span>
-                    <span class="tag-chip__name">{{ t.name }}</span>
-                    <span class="tag-chip__remove" aria-label="Remove">&times;</span>
-                </a>
-                {% endif %}
-                {% endfor %}
-            </div>
-            <div class="search-tag-picker__trigger-wrap">
-                <button type="button"
-                        class="tag-chip-input__trigger"
-                        aria-haspopup="listbox"
-                        aria-expanded="false"
-                        data-role="trigger">
-                    <span class="tag-chip-input__trigger-icon" aria-hidden="true">+</span>
-                    <span class="tag-chip-input__trigger-label">Filter by tag</span>
-                </button>
-                <div class="tag-chip-input__popover search-tag-picker__popover"
-                     data-role="popover" hidden>
-                    <div class="tag-chip-input__search">
-                        <input type="text"
-                               class="tag-chip-input__text"
-                               placeholder="Filter tags…"
-                               autocomplete="off"
-                               spellcheck="false"
-                               data-role="input" />
-                    </div>
-                    <div class="tag-chip-input__options" data-role="options" role="listbox"></div>
-                    <div class="tag-chip-input__empty-hint" data-role="empty-hint" hidden>
-                        No matching tags. <a href="/settings/tags">Create one</a>.
-                    </div>
-                </div>
-            </div>
-        </div>
+             data-island="tag-filter"
+             data-base="/search"
+             data-query="q={{ query|urlencode }}"
+             data-selected="{{ tag_param }}"></div>
 
         <button type="submit" class="search-bar__submit">Search</button>
     </form>
@@ -117,101 +77,3 @@
     {% endif %}
 </div>
 
-<script>
-(function() {
-    const picker = document.querySelector('[data-role="picker"]');
-    if (!picker || picker.dataset.bound === '1') return;
-    picker.dataset.bound = '1';
-
-    const trigger = picker.querySelector('[data-role="trigger"]');
-    const popover = picker.querySelector('[data-role="popover"]');
-    const input = picker.querySelector('[data-role="input"]');
-    const options = picker.querySelector('[data-role="options"]');
-    const emptyHint = picker.querySelector('[data-role="empty-hint"]');
-
-    const query = picker.dataset.query || '';
-    const selected = new Set(
-        (picker.dataset.selected || '').split(',').map(s => s.trim()).filter(Boolean)
-    );
-    let allTags = [];
-
-    function toggleUrl(name) {
-        const next = new Set(selected);
-        next.has(name) ? next.delete(name) : next.add(name);
-        const params = new URLSearchParams();
-        if (query) params.set('q', query);
-        if (next.size) params.set('tags', [...next].join(','));
-        return '/search?' + params.toString();
-    }
-
-    function filtered() {
-        const q = input.value.trim().toLowerCase();
-        return q ? allTags.filter(t => t.name.toLowerCase().includes(q)) : allTags;
-    }
-
-    function render() {
-        options.innerHTML = '';
-        const list = filtered();
-        emptyHint.hidden = list.length > 0;
-        for (const t of list) {
-            const applied = selected.has(t.name);
-            const row = document.createElement('a');
-            row.className = 'tag-chip-input__option';
-            row.setAttribute('role', 'option');
-            row.setAttribute('aria-selected', applied ? 'true' : 'false');
-            row.href = toggleUrl(t.name);
-            row.setAttribute('hx-get', toggleUrl(t.name));
-            row.setAttribute('hx-target', '#main-content');
-            row.setAttribute('hx-push-url', 'true');
-            row.innerHTML = `
-                <span class="tag-chip__dot" style="background: ${escapeAttr(t.color || '#64748b')}"></span>
-                <span class="tag-chip-input__option-name">${escapeText(t.name)}</span>
-                ${t.description ? `<span class="tag-chip-input__option-desc">${escapeText(t.description)}</span>` : '<span></span>'}
-                <span class="tag-chip-input__check" aria-hidden="true">${applied ? '✓' : ''}</span>
-            `;
-            options.appendChild(row);
-        }
-        if (window.htmx) window.htmx.process(options);
-    }
-
-    async function loadTags() {
-        try {
-            const res = await fetch('/tags/search?q=&limit=500', { credentials: 'same-origin' });
-            if (res.ok) {
-                const json = await res.json();
-                if (Array.isArray(json)) allTags = json;
-            }
-        } catch (_) {}
-    }
-
-    function open() {
-        if (!popover.hidden) return;
-        popover.hidden = false;
-        trigger.setAttribute('aria-expanded', 'true');
-        input.value = '';
-        render();
-        setTimeout(() => input.focus({ preventScroll: true }), 0);
-        document.addEventListener('mousedown', outside, true);
-        document.addEventListener('keydown', esc, true);
-    }
-    function close() {
-        if (popover.hidden) return;
-        popover.hidden = true;
-        trigger.setAttribute('aria-expanded', 'false');
-        document.removeEventListener('mousedown', outside, true);
-        document.removeEventListener('keydown', esc, true);
-    }
-    function outside(e) { if (!picker.contains(e.target)) close(); }
-    function esc(e) { if (e.key === 'Escape') { e.stopPropagation(); close(); trigger.focus(); } }
-
-    trigger.addEventListener('click', () => popover.hidden ? open() : close());
-    input.addEventListener('input', render);
-
-    function escapeText(s) {
-        const d = document.createElement('div'); d.textContent = s || ''; return d.innerHTML;
-    }
-    function escapeAttr(s) { return escapeText(s).replace(/"/g, '&quot;'); }
-
-    loadTags();
-})();
-</script>

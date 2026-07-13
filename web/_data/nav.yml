@@ -1,0 +1,16 @@
+- title: Getting started
+  items:
+    - introduction
+    - navigating-pack
+- title: Core features
+  items:
+    - writing
+    - tags
+    - refs
+    - search
+- title: Integrations
+  items:
+    - mcp
+- title: Help
+  items:
+    - faq

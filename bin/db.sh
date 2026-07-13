@@ -3,52 +3,32 @@ set -e
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
-PROJECT_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
-MIGRATIONS_DIR="$PROJECT_DIR/crates/core/migrations"
+MIGRATIONS_DIR="$PROJECT_DIR/crates/app/migrations"
 
-# Colors
-RED='\033[0;31m'
-GREEN='\033[0;32m'
-YELLOW='\033[1;33m'
-NC='\033[0m'
+# Config + helpers (PROJECT_NAME, DB_NAME, POSTGRES_PORT, colors) from confit
+source "$SCRIPT_DIR/config"
 
-# Configuration
-PG_HOST="${PG_HOST:-localhost}"
-PG_PORT="${PG_PORT:-5433}"
-PG_USER="${PG_USER:-postgres}"
-PG_PASSWORD="${PG_PASSWORD:-postgres}"
-PROJECT_NAME="${PROJECT_NAME:-pack}"
-
-# Derive DB name from branch
-get_branch_name() {
-    git -C "$PROJECT_DIR" rev-parse --abbrev-ref HEAD 2>/dev/null || echo "main"
-}
-
-sanitize() {
-    echo "$1" | sed 's/[^a-zA-Z0-9]/_/g' | sed 's/__*/_/g' | sed 's/^_//;s/_$//'
-}
-
-get_db_name() {
-    local branch_name
-    branch_name=$(get_branch_name)
-    local db_suffix
-    db_suffix=$(sanitize "$branch_name")
-    echo "${PROJECT_NAME}_${db_suffix}"
-}
+# 127.0.0.1, not "localhost": the container binds IPv4 only, and localhost
+# resolves ::1 first — sqlx pools then hang ~30s and time out (PoolTimedOut).
+PG_HOST="127.0.0.1"
+PG_PORT="$POSTGRES_PORT"
+PG_USER="postgres"
+PG_PASSWORD="postgres"
 
 get_db_url() {
-    local db_name="$1"
-    echo "postgres://${PG_USER}:${PG_PASSWORD}@${PG_HOST}:${PG_PORT}/${db_name}"
+    echo "postgres://${PG_USER}:${PG_PASSWORD}@${PG_HOST}:${PG_PORT}/$1"
 }
 
-# Check if database exists
+# Ensure the local Postgres container is up before touching the DB
+ensure_server() {
+    "$SCRIPT_DIR/postgres" up >/dev/null
+}
+
 db_exists() {
-    local db_name="$1"
     PGPASSWORD="$PG_PASSWORD" psql -h "$PG_HOST" -p "$PG_PORT" -U "$PG_USER" -lqt 2>/dev/null | \
-        cut -d \| -f 1 | grep -qw "$db_name"
+        cut -d \| -f 1 | grep -qw "$1"
 }
 
-# Create database if it doesn't exist
 ensure_database() {
     local db_name="$1"
     if ! db_exists "$db_name"; then
@@ -63,8 +43,7 @@ ensure_database() {
 
 # Apply migrations via sqlx-cli (pure SQL, no cargo build).
 # MUST run before any `cargo run` on a fresh DB — apalis-postgres uses
-# `sqlx::query_file!` macros that hit the DB at compile time and fail
-# with "relation apalis.jobs does not exist" against an un-migrated DB.
+# `sqlx::query_file!` macros that hit the DB at compile time.
 run_migrations() {
     local db_url="$1"
     if ! command -v sqlx >/dev/null 2>&1; then
@@ -75,14 +54,8 @@ run_migrations() {
     DATABASE_URL="$db_url" sqlx migrate run --source "$MIGRATIONS_DIR"
 }
 
-# Clear stale apalis worker state left over from a crashed or force-killed
-# previous instance. Runs before `cargo run --bin pack-app` on every boot so
-# registration never collides on `WORKER_ALREADY_EXISTS`.
-#
-# The `apalis.jobs.lock_by` FK references `apalis.workers.id`, so a naive
-# DELETE on workers fails if any job was mid-flight at kill time. UPDATE the
-# lock_by/lock_at to NULL first — unlocked jobs go back to Pending and the
-# freshly-registered workers pick them up on boot.
+# Clear stale apalis worker state left over from a crashed/force-killed
+# previous instance, so registration never collides on WORKER_ALREADY_EXISTS.
 reset_workers() {
     local db_url="$1"
     echo "Resetting stale apalis workers..."
@@ -99,23 +72,14 @@ MIGRATION_NAME=""
 SQL_QUERY=""
 TAB_OUTPUT=false
 
-# Parse arguments
 while [[ $# -gt 0 ]]; do
     case $1 in
-    -t)
-        TAB_OUTPUT=true
-        shift
-        ;;
-    -n)
-        MIGRATION_NAME="$2"
-        shift 2
-        ;;
+    -t) TAB_OUTPUT=true; shift ;;
+    -n) MIGRATION_NAME="$2"; shift 2 ;;
     setup | reset | reset-workers | migrate | seed | query | info | clean | nuke | endpoint)
-        COMMAND="$1"
-        shift
+        COMMAND="$1"; shift
         if [[ "$COMMAND" == "query" && $# -gt 0 && ! "$1" =~ ^- ]]; then
-            SQL_QUERY="$1"
-            shift
+            SQL_QUERY="$1"; shift
         fi
         ;;
     *)
@@ -148,7 +112,6 @@ if [[ -z "$COMMAND" ]]; then
     exit 1
 fi
 
-DB_NAME=$(get_db_name)
 DB_URL=$(get_db_url "$DB_NAME")
 
 case "$COMMAND" in
@@ -156,7 +119,7 @@ endpoint)
     echo "$DB_URL"
     ;;
 info)
-    echo "Branch:   $(get_branch_name)"
+    echo "Branch:   $BRANCH"
     echo "Database: $DB_NAME"
     echo "URL:      $DB_URL"
     if db_exists "$DB_NAME"; then
@@ -169,6 +132,7 @@ info)
     ;;
 setup)
     echo "Setting up database..."
+    ensure_server
     ensure_database "$DB_NAME"
     run_migrations "$DB_URL"
     echo "Running seed..."
@@ -190,6 +154,7 @@ migrate)
     ;;
 seed)
     echo "Seeding database..."
+    ensure_server
     ensure_database "$DB_NAME"
     run_migrations "$DB_URL"
     DATABASE_URL="$DB_URL" \
@@ -197,6 +162,7 @@ seed)
     echo -e "${GREEN}Seeding complete${NC}"
     ;;
 reset-workers)
+    ensure_server
     if ! db_exists "$DB_NAME"; then
         echo -e "${RED}Database does not exist: $DB_NAME${NC}"
         echo "Run: $0 setup"
@@ -207,6 +173,7 @@ reset-workers)
     ;;
 reset)
     echo -e "${YELLOW}Resetting database: $DB_NAME${NC}"
+    ensure_server
     if db_exists "$DB_NAME"; then
         PGPASSWORD="$PG_PASSWORD" dropdb -h "$PG_HOST" -p "$PG_PORT" -U "$PG_USER" "$DB_NAME" 2>/dev/null || \
             PGPASSWORD="$PG_PASSWORD" psql -h "$PG_HOST" -p "$PG_PORT" -U "$PG_USER" -c "DROP DATABASE \"$DB_NAME\";" 2>/dev/null
@@ -220,6 +187,7 @@ reset)
     ;;
 clean)
     echo "Cleaning database: $DB_NAME"
+    ensure_server
     if db_exists "$DB_NAME"; then
         PGPASSWORD="$PG_PASSWORD" dropdb -h "$PG_HOST" -p "$PG_PORT" -U "$PG_USER" "$DB_NAME" 2>/dev/null || \
             PGPASSWORD="$PG_PASSWORD" psql -h "$PG_HOST" -p "$PG_PORT" -U "$PG_USER" -c "DROP DATABASE \"$DB_NAME\";" 2>/dev/null

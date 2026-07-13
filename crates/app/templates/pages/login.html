@@ -37,11 +37,13 @@
                 </a>
             </div>
 
+            {% match docs_url %}
+            {% when Some with (u) %}
             <div class="text-muted-foreground uk-text-sm text-balance text-center">
-                By clicking continue, you agree to our
-                <a class="uk-link" href="#">Terms of Service</a> and
-                <a class="uk-link" href="#">Privacy Policy</a>.
+                New here? <a class="uk-link" href="{{ u }}">Read the docs</a>.
             </div>
+            {% when None %}
+            {% endmatch %}
 
             <div class="text-center mt-4">
                 <a href="/" class="uk-link text-sm">

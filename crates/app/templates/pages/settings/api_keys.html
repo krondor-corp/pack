@@ -13,6 +13,11 @@
         <uk-icon icon="tag" ratio="0.75"></uk-icon>
         Tags
     </a>
+    <a href="/settings/profiles" hx-get="/settings/profiles" hx-target="#main-content" hx-push-url="true"
+       class="settings-nav__link">
+        <uk-icon icon="layers" ratio="0.75"></uk-icon>
+        Profiles
+    </a>
     <a href="/settings/api-keys" hx-get="/settings/api-keys" hx-target="#main-content" hx-push-url="true"
        class="settings-nav__link settings-nav__link--active">
         <uk-icon icon="key" ratio="0.75"></uk-icon>
@@ -93,7 +98,20 @@
                        placeholder="e.g. claude-desktop"
                        class="tags-form__input" />
             </label>
+            <label class="tags-form__field tags-form__field--grow">
+                <span class="tags-form__label">Profile</span>
+                <select name="profile_id" class="tags-form__input">
+                    <option value="">— none —</option>
+                    {% for p in profiles %}
+                    <option value="{{ p.id() }}">{{ p.name() }}</option>
+                    {% endfor %}
+                </select>
+            </label>
         </div>
+        <p class="text-muted-foreground text-xs" style="margin:-0.25rem 0 0.5rem;">
+            Documents written through this key are stamped with the profile's tags.
+            <a href="/settings/profiles" hx-get="/settings/profiles" hx-target="#main-content" hx-push-url="true">Manage profiles</a>.
+        </p>
         <div class="tags-form__actions">
             <button type="submit" class="uk-button uk-button-primary uk-button-small">
                 Create key

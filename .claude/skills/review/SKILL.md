@@ -18,7 +18,7 @@ Review the current branch's changes against project conventions before merge.
 
 Read project documentation to understand conventions:
 - `CLAUDE.md` — project guide
-- `docs/PATTERNS.md` — coding conventions for Python and TypeScript
+- `docs/patterns/conventions.md` — the coding conventions
 
 ### 2. Collect Changes
 
@@ -64,10 +64,9 @@ Review the diff for:
 
 Review documentation for necessary updates:
 - `CLAUDE.md` — Does quick reference or project structure need updating?
-- `docs/PATTERNS.md` — Do any documented patterns need revision?
-- `docs/SUCCESS_CRITERIA.md` — Did build/test/lint commands change?
-- `docs/PROJECT_LAYOUT.md` — Did directory structure change?
-- `docs/CONTRIBUTING.md` — Did contribution workflow change?
+- `docs/patterns/` — Do any documented patterns or conventions need revision?
+- `docs/product/` — Did domain behavior change?
+- `docs/dx/` — Did dev commands or the local loop change?
 
 ### 6. Skills Check
 

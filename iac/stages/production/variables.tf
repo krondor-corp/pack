@@ -1,20 +1,21 @@
-# Production environment variables
 variable "project_name" {
-  description = "The name of the project"
-  type        = string
-}
-
-variable "services" {
-  description = "Services configuration from .env.project (format: service:subdomain,service:subdomain)"
-  type        = string
+  type = string
 }
 
 variable "dns_root_zone" {
-  description = "Root DNS zone for the project"
-  type        = string
+  type = string
 }
 
 variable "subdomains" {
-  description = "Comma-separated list of subdomains to create DNS records for (@ for root)"
-  type        = string
+  type = list(string)
+}
+
+variable "region" {
+  type    = string
+  default = "nyc3"
+}
+
+variable "size" {
+  type    = string
+  default = "s-2vcpu-4gb"
 }

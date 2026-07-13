@@ -1,11 +1,17 @@
+//! Seed binary: populates a branch database with demo users, tags, and the
+//! markdown corpus under `fixtures/seed/`. See `docs/dx/seeding.md`
+//! for the full flow (sentinel refs, passes, idempotency).
+
 use std::collections::HashMap;
 
-use pack_app::database::models::{User, UserPatch};
-use pack_app::database::Database;
+use pack_app::auth::{User, UserPatch};
+use pack_app::db::types::Email;
+use pack_app::db::Database;
+use pack_app::fs::tags::{parse as parse_tag, TagDefinition};
+use pack_app::fs::FsNode;
+use pack_app::fs::FsPath;
 use pack_app::tasks::ChunkAndEmbedTask;
 use pack_app::tasks::Task;
-use pack_core::database::models::{FsNode, TagDefinition};
-use pack_core::database::types::FsPath;
 
 struct UserSeed {
     email: &'static str,
@@ -199,7 +205,7 @@ async fn run(db: &Database) -> anyhow::Result<()> {
         .iter()
         .find(|u| u.is_admin)
         .expect("at least one admin seed user");
-    let user_id = User::find_by_email(admin.email, db)
+    let user_id = User::find_by_email(&Email::parse(admin.email).expect("valid seed email"), db)
         .await?
         .expect("seed_users just wrote this user")
         .id();
@@ -213,10 +219,10 @@ async fn seed_users(db: &Database) -> anyhow::Result<()> {
         let patch = UserPatch {
             name: Some(seed.name.into()),
             is_admin: Some(seed.is_admin),
-            ..Default::default()
         };
 
-        match User::find_by_email(seed.email, db).await? {
+        let email = Email::parse(seed.email).expect("valid seed email");
+        match User::find_by_email(&email, db).await? {
             Some(existing) => {
                 if existing.name() != seed.name || existing.is_admin() != seed.is_admin {
                     tracing::info!(email = seed.email, "updating user");
@@ -226,7 +232,7 @@ async fn seed_users(db: &Database) -> anyhow::Result<()> {
                 }
                 if seed.is_admin {
                     User::approve(
-                        User::find_by_email(seed.email, db)
+                        User::find_by_email(&email, db)
                             .await?
                             .expect("just-updated user")
                             .id(),
@@ -237,7 +243,7 @@ async fn seed_users(db: &Database) -> anyhow::Result<()> {
             }
             None => {
                 tracing::info!(email = seed.email, "creating user");
-                let user = User::create(seed.email, seed.name, db).await?;
+                let user = User::create(&email, seed.name, db).await?;
                 let id = user.id();
                 user.patch(patch, db).await?;
                 if seed.is_admin {
@@ -263,7 +269,14 @@ async fn seed_tags(db: &Database, user_id: uuid::Uuid) -> anyhow::Result<()> {
             continue;
         }
         tracing::info!(tag = tag.name, "creating tag");
-        TagDefinition::create(tag.name, tag.color, Some(tag.description), user_id, db).await?;
+        TagDefinition::create(
+            &parse_tag(tag.name).expect("valid seed tag name"),
+            tag.color,
+            Some(tag.description),
+            user_id,
+            db,
+        )
+        .await?;
     }
 
     Ok(())
@@ -296,7 +309,11 @@ async fn seed_corpus(db: &Database, user_id: uuid::Uuid) -> anyhow::Result<()> {
     // Pass 3 — tag assignment. Requires tag_definition rows from seed_tags.
     for doc in CORPUS {
         let id = ids[doc.path];
-        let tags: Vec<String> = doc.tags.iter().map(|s| (*s).to_string()).collect();
+        let tags: Vec<_> = doc
+            .tags
+            .iter()
+            .map(|s| parse_tag(s).expect("valid seed tag name"))
+            .collect();
         FsNode::set_tags(db, id, &tags, user_id).await?;
     }
 

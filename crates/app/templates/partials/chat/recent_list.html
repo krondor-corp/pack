@@ -1,7 +1,0 @@
-{% if threads.is_empty() %}
-<div class="chat-empty"><p>No threads yet.</p></div>
-{% else %}
-{% for t in threads.iter().take(5) %}
-{% include "partials/chat/thread_row.html" %}
-{% endfor %}
-{% endif %}

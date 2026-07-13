@@ -276,194 +276,6 @@
     background: hsl(var(--border));
 }
 
-/* Chip input (document editor metadata slot) —
-   overrides only the top margin so tags sit snug under the title;
-   keeps the divider (border-bottom) from .editor-metadata intact. */
-.editor-metadata:has(.tag-chip-input) {
-    margin-top: 0.75rem;
-    margin-bottom: 1.5rem;
-    padding-bottom: 1rem;
-    max-width: 28rem;
-}
-
-.tag-chip-input {
-    display: flex;
-    flex-direction: row;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.35rem;
-    padding: 0;
-    font-size: 0.8rem;
-    color: hsl(var(--muted-foreground));
-}
-
-.tag-chip-input__label {
-    font-size: 0.7rem;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-    color: hsl(var(--muted-foreground));
-    font-weight: 500;
-}
-
-.tag-chip-input__chips {
-    display: contents;
-}
-
-.tag-chip-input__empty {
-    display: none;
-}
-
-.tag-chip-input__header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-}
-
-.tag-chip-input__trigger-wrap {
-    position: relative;
-    display: inline-block;
-    align-self: flex-start;
-}
-
-.tag-chip-input__trigger {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.35rem;
-    padding: 0.2rem 0.6rem 0.2rem 0.5rem;
-    font-size: 0.8rem;
-    color: hsl(var(--muted-foreground));
-    background: transparent;
-    border: 1px dashed hsl(var(--border));
-    border-radius: 9999px;
-    cursor: pointer;
-    transition: border-color 0.1s, color 0.1s, background-color 0.1s;
-}
-
-.tag-chip-input__trigger:hover,
-.tag-chip-input__trigger[aria-expanded="true"] {
-    color: hsl(var(--foreground));
-    border-color: hsl(var(--foreground) / 0.4);
-    background: hsl(var(--muted) / 0.3);
-}
-
-.tag-chip-input__trigger-icon {
-    font-size: 1rem;
-    line-height: 1;
-    font-weight: 400;
-}
-
-.tag-chip-input__popover {
-    position: absolute;
-    top: calc(100% + 0.35rem);
-    left: 0;
-    min-width: 18rem;
-    max-width: 22rem;
-    background: hsl(var(--background));
-    border: 1px solid hsl(var(--border));
-    border-radius: 0.5rem;
-    box-shadow: 0 8px 28px hsl(0 0% 0% / 0.18);
-    z-index: 30;
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
-}
-
-.tag-chip-input__search {
-    padding: 0.4rem;
-    border-bottom: 1px solid hsl(var(--border));
-}
-
-.tag-chip-input__text {
-    width: 100%;
-    background: hsl(var(--background));
-    border: 1px solid hsl(var(--border));
-    border-radius: 0.375rem;
-    padding: 0.4rem 0.6rem;
-    font-size: 0.875rem;
-    color: hsl(var(--foreground));
-}
-
-.tag-chip-input__text:focus {
-    outline: none;
-    border-color: hsl(var(--foreground) / 0.4);
-}
-
-.tag-chip-input__options {
-    display: flex;
-    flex-direction: column;
-    max-height: 18rem;
-    overflow-y: auto;
-    padding: 0.25rem;
-}
-
-.tag-chip-input__option {
-    display: grid;
-    grid-template-columns: auto 1fr auto auto;
-    column-gap: 0.6rem;
-    align-items: center;
-    width: 100%;
-    background: none;
-    border: 0;
-    padding: 0.45rem 0.6rem;
-    text-align: left;
-    cursor: pointer;
-    border-radius: 0.3rem;
-    font-size: 0.875rem;
-    color: hsl(var(--foreground));
-}
-
-.tag-chip-input__option--active,
-.tag-chip-input__option:hover {
-    background: hsl(var(--muted));
-}
-
-.tag-chip-input__option-name {
-    font-weight: 500;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.tag-chip-input__option-desc {
-    color: hsl(var(--muted-foreground));
-    font-size: 0.75rem;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    max-width: 10rem;
-}
-
-.tag-chip-input__check {
-    width: 1rem;
-    text-align: right;
-    color: hsl(var(--foreground));
-    font-size: 0.8rem;
-    opacity: 0.9;
-}
-
-.tag-chip-input__empty-hint {
-    padding: 0.75rem;
-    font-size: 0.8rem;
-    color: hsl(var(--muted-foreground));
-    text-align: center;
-}
-
-.tag-chip-input__empty-hint a {
-    color: hsl(var(--foreground));
-    text-decoration: underline;
-}
-
-.tag-chip-input__status {
-    margin: 0;
-    font-size: 0.7rem;
-    min-height: 1em;
-    color: hsl(var(--muted-foreground));
-}
-
-.tag-chip-input__status[data-kind="ok"] { color: hsl(142 70% 40%); }
-.tag-chip-input__status[data-kind="error"] { color: hsl(0 70% 45%); }
-.tag-chip-input__status[data-kind="pending"] { opacity: 0.7; }
-
 /* Search page bar + tag filter */
 .search-bar {
     display: flex;
@@ -504,26 +316,6 @@
     align-items: center;
     gap: 0.35rem;
     flex-wrap: wrap;
-}
-
-.search-tag-picker__chips {
-    display: flex;
-    gap: 0.35rem;
-    flex-wrap: wrap;
-}
-
-.search-tag-picker__chips:empty {
-    display: none;
-}
-
-.search-tag-picker__trigger-wrap {
-    position: relative;
-    display: inline-block;
-}
-
-.search-tag-picker__popover {
-    right: 0;
-    left: auto;
 }
 
 /* Browse by tag page (/tags/browse) */
@@ -639,4 +431,251 @@
     font-size: 0.75rem;
     color: hsl(var(--muted-foreground));
     white-space: nowrap;
+}
+
+/* --- Profiles + namespaces (settings) --- */
+
+/* Tag picker: namespaces stacked, tags as toggle chips within each. */
+.profile-picker {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    margin: 0.25rem 0 1rem;
+}
+.profile-facet {
+    border: 0;
+    padding: 0;
+    margin: 0;
+    min-width: 0;
+}
+.profile-facet__legend {
+    display: block;
+    width: 100%;
+    font-size: 0.68rem;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: hsl(var(--muted-foreground));
+    padding: 0;
+    margin-bottom: 0.5rem;
+}
+.profile-facet__chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+}
+
+/* One selectable tag chip. The checkbox is visually hidden; the chip label
+   carries the state. `--tag-color` is set inline per tag. */
+.tagpick {
+    display: inline-flex;
+    margin: 0;
+}
+.tagpick input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+    pointer-events: none;
+}
+.tagpick__chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.28rem 0.7rem;
+    border-radius: 999px;
+    border: 1px solid hsl(var(--border));
+    background: hsl(var(--muted) / 0.35);
+    font-size: 0.8rem;
+    line-height: 1;
+    color: hsl(var(--foreground));
+    cursor: pointer;
+    user-select: none;
+    transition: background 0.12s ease, border-color 0.12s ease;
+}
+.tagpick__chip::before {
+    content: "";
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 50%;
+    background: var(--tag-color, hsl(var(--muted-foreground)));
+    flex: none;
+}
+.tagpick__chip:hover {
+    border-color: var(--tag-color);
+}
+.tagpick input:checked + .tagpick__chip {
+    border-color: var(--tag-color);
+    background: color-mix(in srgb, var(--tag-color) 20%, transparent);
+    font-weight: 500;
+}
+.tagpick input:focus-visible + .tagpick__chip {
+    outline: 2px solid var(--tag-color);
+    outline-offset: 2px;
+}
+
+/* Existing profiles list */
+.profile-item {
+    border-top: 1px solid hsl(var(--border));
+    padding: 0.85rem 0;
+}
+.profile-item:first-of-type {
+    border-top: 0;
+}
+.profile-item__head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 1rem;
+}
+.profile-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    font-size: 0.72rem;
+    padding: 0.12rem 0.5rem;
+    margin: 0 0.3rem 0.3rem 0;
+    border: 1px solid hsl(var(--border));
+    border-radius: 999px;
+    background: hsl(var(--muted) / 0.3);
+}
+.profile-chip::before {
+    content: "";
+    width: 0.45rem;
+    height: 0.45rem;
+    border-radius: 50%;
+    background: var(--tag-color, hsl(var(--muted-foreground)));
+}
+.profile-edit {
+    margin-top: 0.6rem;
+}
+.profile-edit summary {
+    font-size: 0.8rem;
+    color: hsl(var(--muted-foreground));
+    cursor: pointer;
+    width: fit-content;
+}
+.profile-edit[open] summary {
+    margin-bottom: 0.75rem;
+}
+
+/* --- Namespace group headers (Tags page) --- */
+.ns-header {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+}
+.ns-rename {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+}
+.ns-rename__input {
+    width: 9rem;
+    padding: 0.2rem 0.45rem;
+    font-size: 0.85rem;
+}
+
+/* --- Rust/WASM tag-editor island --- */
+.editor-metadata__label {
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: hsl(var(--muted-foreground));
+    margin-bottom: 0.4rem;
+}
+.tag-island { font-size: 0.85rem; }
+.tag-island--loading { color: hsl(var(--muted-foreground)); }
+.tag-island__chips { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-bottom: 0.5rem; }
+.tag-chip--inherited { opacity: 0.6; font-style: italic; }
+.tag-chip--removable .tag-chip__remove {
+    background: none; border: none; cursor: pointer; padding: 0 0.15rem;
+    color: inherit; opacity: 0.6;
+}
+.tag-chip--removable .tag-chip__remove:hover { opacity: 1; }
+.tag-island__add { display: flex; gap: 0.35rem; align-items: center; }
+.tag-island__input {
+    flex: 1; min-width: 6rem; padding: 0.2rem 0.45rem; font-size: 0.85rem;
+    border: 1px solid hsl(var(--border)); border-radius: 4px; background: transparent;
+}
+.tag-island__btn {
+    border: 1px solid hsl(var(--border)); border-radius: 4px; background: transparent;
+    cursor: pointer; padding: 0.2rem 0.5rem;
+}
+.tag-island__error { color: hsl(var(--destructive, 0 70% 50%)); font-size: 0.75rem; margin-top: 0.35rem; }
+
+/* Tag-editor island: autocomplete picker */
+.tag-island__picker { position: relative; max-width: 22rem; }
+.tag-island__menu {
+    position: absolute; z-index: 20; left: 0; right: 0; margin: 0.15rem 0 0; padding: 0.25rem;
+    list-style: none; background: hsl(var(--background)); border: 1px solid hsl(var(--border));
+    border-radius: 6px; box-shadow: 0 6px 20px rgba(0,0,0,0.15); max-height: 14rem; overflow-y: auto;
+}
+.tag-island__option {
+    display: flex; align-items: center; gap: 0.45rem; padding: 0.3rem 0.45rem;
+    border-radius: 4px; cursor: pointer; font-size: 0.85rem;
+}
+.tag-island__option:hover { background: hsl(var(--muted)); }
+.tag-island__dot { width: 0.6rem; height: 0.6rem; border-radius: 50%; flex-shrink: 0; }
+
+/* Tag-editor island: create-tag option + modal */
+.tag-island__option--create { color: hsl(var(--primary)); font-weight: 500; }
+.tag-island__plus {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 0.9rem; height: 0.9rem; border-radius: 3px; background: hsl(var(--muted)); font-weight: 700;
+}
+.tag-modal-overlay {
+    position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center;
+    background: rgba(0,0,0,0.4);
+}
+.tag-modal {
+    background: hsl(var(--background)); border: 1px solid hsl(var(--border)); border-radius: 10px;
+    padding: 1.25rem; width: 22rem; max-width: 90vw; box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+}
+.tag-modal__title { font-size: 0.95rem; font-weight: 500; margin-bottom: 0.9rem; }
+.tag-modal__label {
+    font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.05em;
+    color: hsl(var(--muted-foreground)); margin-bottom: 0.4rem;
+}
+.tag-modal__colors { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 1.1rem; }
+.tag-modal__swatch {
+    width: 1.4rem; height: 1.4rem; border-radius: 50%; border: 2px solid transparent; cursor: pointer; padding: 0;
+}
+.tag-modal__swatch--sel { border-color: hsl(var(--foreground)); }
+.tag-modal__actions { display: flex; justify-content: flex-end; gap: 0.5rem; }
+.tag-modal__btn {
+    padding: 0.35rem 0.8rem; border-radius: 6px; border: 1px solid hsl(var(--border));
+    background: transparent; cursor: pointer; font-size: 0.85rem;
+}
+.tag-modal__btn--primary { background: hsl(var(--primary)); color: hsl(var(--primary-foreground)); border-color: transparent; }
+
+/* Picker menu hint row (non-interactive) */
+.tag-island__hint {
+    padding: 0.3rem 0.45rem;
+    font-size: 0.8rem;
+    color: hsl(var(--muted-foreground));
+}
+
+/* Editor lock control */
+.editor-lock {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-top: 0.75rem;
+}
+.editor-lock__badge {
+    font-size: 0.75rem;
+    color: hsl(var(--muted-foreground));
+}
+.editor-lock__btn {
+    font-size: 0.75rem;
+    padding: 0.15rem 0.6rem;
+    border-radius: 0.375rem;
+    border: 1px solid hsl(var(--border));
+    background: hsl(var(--background));
+    color: hsl(var(--foreground));
+    cursor: pointer;
+}
+.editor-lock__btn:hover {
+    background: hsl(var(--muted));
 }

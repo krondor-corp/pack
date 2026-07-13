@@ -1,0 +1,107 @@
+#!/usr/bin/env bash
+# Local Postgres (with pgvector) container manager. Backs `make dev` and
+# bin/db.sh. Port, image, db name and runtime all come from confit.toml.
+set -euo pipefail
+
+PROJECT_NAME="$(confit resolve project.name)"
+PORT="$(confit resolve accessories.postgres.port)"
+DB_NAME="$(confit resolve worktree.db_name)"
+IMAGE="$(confit resolve accessories.postgres.image)"
+RUNTIME="$(confit resolve runtime.container 2>/dev/null || echo docker)"
+
+CONTAINER_NAME="${PROJECT_NAME}-postgres"
+VOLUME_NAME="${PROJECT_NAME}-postgres-data"
+
+up() {
+    if $RUNTIME ps --format '{{.Names}}' | grep -q "^${CONTAINER_NAME}$"; then
+        confit log --ok "Postgres is already running on port $PORT"
+        return 0
+    fi
+
+    if $RUNTIME ps -a --format '{{.Names}}' | grep -q "^${CONTAINER_NAME}$"; then
+        confit log "Starting existing Postgres container..."
+        $RUNTIME start "$CONTAINER_NAME"
+    else
+        confit log "Creating Postgres container ($IMAGE) on port $PORT..."
+        $RUNTIME volume create "$VOLUME_NAME" 2>/dev/null || true
+        $RUNTIME run \
+            --name "$CONTAINER_NAME" \
+            --publish "${PORT}:5432" \
+            --volume "${VOLUME_NAME}:/var/lib/postgresql/data" \
+            --env POSTGRES_USER=postgres \
+            --env POSTGRES_PASSWORD=postgres \
+            --env POSTGRES_DB=postgres \
+            --health-cmd="pg_isready -U postgres" \
+            --health-interval=5s \
+            --health-timeout=5s \
+            --health-retries=5 \
+            --detach \
+            "$IMAGE"
+    fi
+
+    confit log "Waiting for Postgres to be ready..."
+    for _ in $(seq 1 30); do
+        if $RUNTIME exec "$CONTAINER_NAME" pg_isready -U postgres &>/dev/null; then
+            confit log --ok "Postgres is ready on port $PORT"
+            return 0
+        fi
+        sleep 1
+    done
+    confit log --err "Postgres did not become ready in time"
+    exit 1
+}
+
+down() {
+    confit log "Stopping Postgres..."
+    $RUNTIME stop "$CONTAINER_NAME" 2>/dev/null || true
+    $RUNTIME rm -f "$CONTAINER_NAME" 2>/dev/null || true
+    confit log --ok "Postgres stopped (volume $VOLUME_NAME kept; use 'wipe-volume' to delete data)"
+}
+
+wipe_volume() {
+    down
+    $RUNTIME volume rm -f "$VOLUME_NAME" 2>/dev/null || true
+    confit log --ok "Postgres data volume removed"
+}
+
+# 127.0.0.1, not "localhost": the container binds IPv4 only; localhost resolves
+# ::1 first and sqlx pools hang ~30s before timing out (PoolTimedOut).
+endpoint() {
+    echo "postgres://postgres:postgres@127.0.0.1:${PORT}/${DB_NAME}"
+}
+
+connect() {
+    PGPASSWORD=postgres psql -h 127.0.0.1 -p "$PORT" -U postgres -d "$DB_NAME"
+}
+
+status() {
+    if $RUNTIME ps --format '{{.Names}}' | grep -q "^${CONTAINER_NAME}$"; then
+        confit log --ok "Postgres is running on port $PORT"
+    else
+        confit log --err "Postgres is not running"
+    fi
+}
+
+help() {
+    echo "Usage: $0 <command>"
+    echo ""
+    echo "Commands:"
+    echo "  up           Start Postgres (pgvector) container"
+    echo "  down         Stop and remove container (keeps data volume)"
+    echo "  wipe-volume  Stop container and delete the data volume"
+    echo "  endpoint     Print DATABASE_URL for the current branch"
+    echo "  connect      Open a psql shell"
+    echo "  status       Check container status"
+}
+
+CMD="${1:-help}"
+shift || true
+case "$CMD" in
+    up)          up ;;
+    down)        down ;;
+    wipe-volume) wipe_volume ;;
+    endpoint)    endpoint ;;
+    connect)     connect ;;
+    status)      status ;;
+    *)           help ;;
+esac

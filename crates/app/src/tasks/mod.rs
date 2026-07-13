@@ -1,8 +1,6 @@
-pub mod chat_completion;
 pub mod chunk_cleanup;
 pub mod chunk_embed;
 pub mod keepalive;
-pub mod thread_title;
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -14,16 +12,14 @@ use tokio::sync::watch;
 use tokio::task::JoinHandle;
 use uuid::Uuid;
 
-use crate::ai::Ai;
-use crate::database::Database;
+use crate::ai_ml::Ai;
+use crate::db::Database;
 use crate::events::EventBus;
 use crate::runtime;
 use crate::state::AppState;
 
-pub use chat_completion::ChatCompletionTask;
 pub use chunk_embed::ChunkAndEmbedTask;
 pub use keepalive::KeepalivePingTask;
-pub use thread_title::GenerateThreadTitleTask;
 
 /// Dependencies handed to each task's registrar.
 #[derive(Clone)]
@@ -128,8 +124,6 @@ impl runtime::Service for TaskWorker {
 
         let monitor = Monitor::new();
         let monitor = ChunkAndEmbedTask::register(monitor, &ctx);
-        let monitor = ChatCompletionTask::register(monitor, &ctx);
-        let monitor = GenerateThreadTitleTask::register(monitor, &ctx);
         let monitor = KeepalivePingTask::register(monitor, &ctx);
         let monitor = monitor.on_event(|wctx, event| {
             use apalis::prelude::Event;
@@ -149,9 +143,7 @@ impl runtime::Service for TaskWorker {
             }
         });
 
-        tracing::info!(
-            "task workers registered: chunk_embed, chat_completion, thread_title, keepalive_ping"
-        );
+        tracing::info!("task workers registered: chunk_embed, keepalive_ping");
 
         // Keepalive pusher — push a no-op ping every 60s so the Postgres
         // poll-fetcher's exponential backoff (capped at 5min in rc.6) never

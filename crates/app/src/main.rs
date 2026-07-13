@@ -3,8 +3,8 @@ use tracing_subscriber::util::SubscriberInitExt;
 use tracing_subscriber::{EnvFilter, Layer};
 
 use pack_app::config::Config;
-use pack_app::http::HttpServer;
 use pack_app::runtime::{Service, ShutdownHandle};
+use pack_app::server::HttpServer;
 use pack_app::state::AppState;
 use pack_app::tasks::chunk_cleanup::ChunkCleanupService;
 use pack_app::tasks::TaskWorker;
@@ -30,7 +30,7 @@ fn init_logging(log_level: tracing::Level) -> Vec<tracing_appender::non_blocking
 
     // Build filter: default dep quieting + user-level for pack crates, overridden
     // by RUST_LOG if set.
-    let base = format!("{DEFAULT_FILTER},pack_app={log_level},pack_core={log_level}");
+    let base = format!("{DEFAULT_FILTER},pack_app={log_level}");
     let stdout_filter = EnvFilter::builder().parse_lossy(
         std::env::var("RUST_LOG")
             .ok()
@@ -86,7 +86,7 @@ fn banner(config: &Config) {
     tracing::info!("  listen   {}", config.listen_address);
     tracing::info!("  host     {}", config.host_name);
     tracing::info!("  database {}", mask_db_url(&config.database_url));
-    tracing::info!("  services http, tasks (chunk_embed, chat_completion, thread_title), chunk_cleanup, crdt_sync");
+    tracing::info!("  services http, tasks (chunk_embed), chunk_cleanup, crdt_sync");
     tracing::info!("─────────────────────────────────────────");
 }
 

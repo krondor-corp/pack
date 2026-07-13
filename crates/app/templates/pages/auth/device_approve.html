@@ -1,0 +1,35 @@
+{% extends "layouts/base.html" %}
+
+{% block title %}Authorize pack CLI - Pack{% endblock %}
+
+{% block body %}
+<div class="flex min-h-screen items-center justify-center p-4 md:p-10">
+    <div class="w-full max-w-sm space-y-6 text-center">
+        <div class="flex justify-center">
+            <a href="/" class="flex items-center gap-2 hover:opacity-80 transition-opacity">
+                <img src="/static/icon.svg" alt="Pack" class="h-12" />
+                <span class="text-2xl font-bold">pack</span>
+            </a>
+        </div>
+
+        <div class="space-y-1.5">
+            <h1 class="uk-h4">Authorize the pack CLI</h1>
+            <p class="text-muted-foreground text-sm">
+                A command-line client is requesting access to your Pack
+                account. Confirm the code shown in your terminal:
+            </p>
+        </div>
+
+        <p class="inline-block rounded-lg bg-muted px-4 py-2 font-mono text-2xl tracking-widest">{{ code }}</p>
+
+        <form method="post" action="/auth/device/approve">
+            <input type="hidden" name="user_code" value="{{ code }}" />
+            <button type="submit" class="uk-btn uk-btn-primary w-full">Approve</button>
+        </form>
+
+        <p class="text-muted-foreground text-xs">
+            Only approve if you started this from your own terminal.
+        </p>
+    </div>
+</div>
+{% endblock %}

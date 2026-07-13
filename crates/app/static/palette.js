@@ -9,7 +9,7 @@
     let list = null;
     let empty = null;
     let hint = null;
-    let results = { documents: [], tags: [], chats: [] };
+    let results = { documents: [], tags: [] };
     let flat = []; // flattened rows for keyboard nav
     let selectedIndex = 0;
     let debounceTimer = null;
@@ -29,7 +29,7 @@
                 <div class="palette__input-row">
                     <span class="palette__prompt">⌘K</span>
                     <input type="text" class="palette__input"
-                           placeholder="Search docs, #tags, @chats…"
+                           placeholder="Search docs, #tags…"
                            autocomplete="off" spellcheck="false" />
                 </div>
                 <div class="palette__results" role="listbox"></div>
@@ -58,7 +58,7 @@
         overlay.classList.remove("palette--hidden");
         input.value = "";
         lastQuery = "";
-        results = { documents: [], tags: [], chats: [] };
+        results = { documents: [], tags: [] };
         flat = [];
         selectedIndex = 0;
         render();
@@ -81,7 +81,7 @@
         const q = input.value;
         if (debounceTimer) clearTimeout(debounceTimer);
         if (!q.trim()) {
-            results = { documents: [], tags: [], chats: [] };
+            results = { documents: [], tags: [] };
             flat = [];
             selectedIndex = 0;
             render();
@@ -113,7 +113,6 @@
         flat = [];
         (results.documents || []).forEach((d) => flat.push({ kind: "document", item: d }));
         (results.tags || []).forEach((t) => flat.push({ kind: "tag", item: t }));
-        (results.chats || []).forEach((c) => flat.push({ kind: "chat", item: c }));
     }
 
     function render() {
@@ -127,7 +126,6 @@
         const sections = [
             { key: "document", label: "Documents", items: results.documents || [] },
             { key: "tag", label: "Tags", items: results.tags || [] },
-            { key: "chat", label: "Chats", items: results.chats || [] },
         ];
 
         for (const section of sections) {
@@ -187,7 +185,6 @@
             const color = (item.color || "#888").replace(/"/g, "");
             return `<span class="palette__tag-dot" style="background:${color}"></span>`;
         }
-        if (kind === "chat") return `<uk-icon icon="message-square" ratio="0.8"></uk-icon>`;
         return "";
     }
 
@@ -197,7 +194,6 @@
             return segs[segs.length - 1] || item.path;
         }
         if (kind === "tag") return "#" + item.name;
-        if (kind === "chat") return item.title || "Untitled";
         return "";
     }
 

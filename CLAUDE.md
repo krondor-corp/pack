@@ -1,15 +1,16 @@
 # Project Guide
 
-Pack — Rust/Axum web server with PostgreSQL, pg-fs, HTMX, struct-patch models, and Apalis background tasks.
+Pack — Rust/Axum web server with PostgreSQL (pgvector), pg-fs, HTMX + WASM islands, struct-patch models, and Apalis background tasks. Config/secrets flow through `confit.toml` (confit CLI).
 
 ## Quick Reference
 
 ```bash
-cargo build                    # Build
+cargo build                    # Build (native crates; wasm excluded)
 cargo test                     # Test
 cargo clippy -- -D warnings    # Lint (warnings are errors)
 cargo fmt -- --check           # Format check
-make dev                       # Creates DB and starts server
+make dev                       # DB + app + site (ports from bin/config; see docs/dx/dev-ports.md)
+make wasm                      # Build browser islands → crates/app/static/wasm/
 make db-setup                  # Create branch DB, migrate, seed
 make db-reset                  # Drop and recreate
 make db-info                   # Show current DB info
@@ -18,55 +19,72 @@ cargo run --bin seed           # Seed the database
 
 ## Project Structure
 
-```
-crates/core/src/
-├── lib.rs            # Core library exports
-├── database/         # PostgreSQL pool + migrations
-│   └── mod.rs        # Database connect, migrate
-└── fs/               # pg-fs: PostgreSQL virtual filesystem
-    ├── mod.rs         # Public exports
-    ├── pgfs.rs        # PgFs struct (holds DB, exposes POSIX-like API)
-    ├── ops.rs         # Filesystem operations (write, cat, ls, mkdir, rm, mv, stat, resolve, dump)
-    ├── node.rs        # FsNode, FsStat, ResolveResult types
-    ├── path.rs        # Path normalization + utilities
-    └── error.rs       # FsError with typed error codes
+Subject-organized single app crate: each subject module owns its models,
+queries live with their model files, and domain logic. Subject modules must not
+import `server/` — delivery depends on subjects, never the reverse.
 
-crates/app/src/
-├── main.rs           # Entry point: config, tracing, service spawning
-├── config.rs         # Environment-based configuration (DATABASE_URL)
-├── state.rs          # AppState: shared state (Database, PgFs, EventBus, TaskProducer)
-├── runtime/          # Service trait + ShutdownHandle
-├── http/             # HttpServer (Service impl)
-│   ├── auth/         # OAuth (Google) + session extractors
-│   │   └── google/   # login.rs, callback.rs
-│   ├── html/         # HTMX page handlers
-│   │   ├── files/    # views/ + actions/ — pg-fs file browser
-│   │   ├── widgets/  # views/ + actions/ — widget CRUD
-│   │   └── admin/    # views/ + actions/ — admin dashboard
-│   ├── sse/          # Server-sent events
-│   └── health/       # Liveness, readiness, version
-├── database/         # Re-exports pack-core Database, app models
-│   └── models/       # User, Widget (struct-patch for partial updates)
-├── tasks/            # TaskProducer + TaskWorker (Service impl)
-│   └── widget/       # ProcessWidgetTask
-└── events/           # EventBus (broadcast channel for SSE)
+```
+confit.toml           # Central config: project, vaults, credentials, runtime
+bin/                  # confit-based wrappers: config, db.sh, postgres, kamal, iac, ssh, tfc, bootstrap, deploy
+
+crates/api/src/       # pack-api — shared JSON wire shapes (server + CLI + wasm)
+
+crates/app/           # pack-app — the whole application
+├── migrations/       # SQL migrations (forward-only, globally ordered)
+├── src/
+│   ├── fs/           # THE knowledge-base subject
+│   │   ├── node.rs   #   FsNode + ops (write/cat/ls/rm/mv/stat/resolve/set_tags)
+│   │   ├── path.rs   #   FsPath
+│   │   ├── tags/     #   Tag parse/validate + TagDefinition (definition.rs)
+│   │   ├── document/ #   Document typestate + chunk.rs + chunking.rs + version.rs
+│   │   ├── search.rs #   Semantic search over chunks (consumes ai_ml)
+│   │   ├── refs/     #   ref:doc:<uuid> resolution + search registries
+│   │   └── sync/     #   CRDT rooms + persist loop
+│   ├── profiles/     # Tag bundles attached to API keys (write-stamp)
+│   ├── auth/         # User + ApiKey models (boundary wiring lives in server/auth)
+│   ├── ai_ml/        # AI/ML infra: Ai handle + embeddings/providers/voyage
+│   ├── db/           # Postgres pool + migrate
+│   ├── server/       # Delivery layer
+│   │   ├── http/     #   HTTP entrypoints
+│   │   │   ├── auth/   #   Extractors (RequireUser, Caller), Google OAuth, device flow
+│   │   │   ├── html/   #   HTMX page handlers (files/, search/, settings/, tags/, admin/, palette/, …)
+│   │   │   ├── mcp/    #   MCP server (opt-in catalogue over procedures)
+│   │   │   ├── rpc.rs  #   Raw JSON-RPC transport over all procedures
+│   │   │   └── health/ #   Liveness, readiness, version
+│   │   ├── sse/      #   SSE route (streams crate::events)
+│   │   └── procedures/ # Transport-neutral ops (fs_*, search, tags) — served via /rpc and /mcp
+│   ├── events/       # EventBus + event types (subjects publish; server/sse delivers)
+│   ├── tasks/        # Apalis: chunk_embed, chunk_cleanup, keepalive
+│   ├── runtime/      # Service trait + ShutdownHandle
+│   ├── state.rs      # AppState (Database, EventBus, TaskProducer, McpServer, ProcedureRegistry)
+│   └── main.rs       # Entry point: config, tracing, service spawning
+├── templates/        # askama templates (layouts/, pages/, partials/)
+├── static/           # JS/CSS + wasm/ bundle (make wasm)
+└── wasm/             # pack-wasm — Yew islands (`islands` feature) + shared yrs CRDT wrapper (server links it natively)
+
+crates/cli/src/       # pack CLI (JSON-RPC client over /rpc)
 ```
 
 ## Documentation
 
-- `docs/PATTERNS.md` — Coding conventions and architectural patterns
-- `docs/SUCCESS_CRITERIA.md` — CI checks and quality gates
-- `docs/CONTRIBUTING.md` — Contribution guide
+- `docs/index.md` — docs map; `docs/_guidelines/` — what goes where (internal docs vs the `web/` site)
+- `docs/patterns/conventions.md` — the rules changes must follow (models, handlers, procedures, tasks, CI gate)
+- `docs/patterns/architecture.md` — runtime model: services, AppState, tasks, events
+- `docs/ui/index.md` — web-app posture: askama/htmx shell + WASM islands, `make wasm`
+- `docs/dx/` — local dev: getting started, secrets, dev ports, seeding
+- `docs/devops/` — infrastructure, provisioning, deploys
 
 ## Key Patterns
 
 - **`runtime::Service`** — implement `run(state, shutdown_rx)`, get `spawn()` for free.
-- **Models** — private fields with getters. `struct-patch` generates Patch types for partial updates.
+- **Models** — live inside their subject module (`fs/`, `auth/`, `profiles/`), private fields with getters. `struct-patch` generates Patch types for partial updates. Soft-delete via `archived_at` — never hard-delete.
+- **Procedures** — one typed `params -> result` op per struct in `http/procedures/`; wire shapes in `pack-api`; served over `/rpc` (all) and `/mcp` (catalogue). New agent/browser capability = new procedure, not a bespoke endpoint.
 - **Handlers** — one file per handler, each exports `pub async fn handler(...)`. Organized under `views/` and `actions/`.
+- **Tags** — junction-normalized (`fs_node_tag`), read through the `fs_node_with_tags` view (`tags` = own, `effective_tags` = own + inherited from ancestor folders). Namespaces are `name:` prefixes, derived not stored.
 - **Events** — scoped (`User(Uuid)` or `Broadcast`), two-level serde tagging. SSE filters by scope.
 - **Tasks** — `TaskProducer` (client in AppState) + `TaskWorker` (Service impl). Domain-scoped under `tasks/`.
-- **pg-fs** — `PgFs` struct in `pack-core` wraps Database and provides write/cat/ls/mkdir/rm/mv/stat/resolve/dump.
-- **Branch DBs** — `bin/db.sh` derives PostgreSQL database name from git branch for multi-worktree development.
+- **pg-fs** — `FsNode` in `fs/node.rs` provides write/ls/mkdir/rm/mv/stat/resolve/set_tags, all scoped by `user_id`. `Document` (fs/document/) is the typestate for reads/locking: `Document::read/by_id/lock/unlock` — locked docs refuse writes, edits, CRDT updates, restore, and rm.
+- **Branch DBs** — `bin/db.sh` derives the PostgreSQL database name from the git branch; one shared podman container on :43000 (pack owns the 43000 port band — docs/dx/dev-ports.md).
 
 ## Constraints
 
