@@ -33,7 +33,7 @@ wiki: ## Serve the Jekyll wiki locally with live reload (per-worktree port)
 	 $(MAKE) -C wiki serve PORT=$$WIKI_PORT
 
 env: ## Materialize the dev env profile to .env.dev (one 1Password prompt)
-	@confit export env.dev -o .env.dev
+	@confit export env.dev --reveal --format dotenv -o .env.dev
 	@confit log --ok "wrote .env.dev"
 
 dev: db-setup db-reset-workers env ## Run the app (hot reload) + wiki, ports from bin/config

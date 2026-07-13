@@ -53,7 +53,7 @@ tfc_token = "secret://op://{vaults.cloud}/TERRAFORM_CLOUD_API_TOKEN/credential"
 # stage). Map each stage → its environment id: in the 1Password app, Developer →
 # View Environments → <env> → Manage environment → Copy environment ID.
 [op.environments]
-development = "REVIEW_pack_development_environment_id"
+development = "hpt2hevtlripg3k54m42c3kg7y"
 production  = "REVIEW_pack_production_environment_id"
 
 # `op environment read <id>` dumps the whole environment as dotenv; a source runs
