@@ -20,7 +20,7 @@ Mint an API key at **Settings → API keys** and send it as
 device-authorization flow in the browser and saves a key for you.
 
 Keys can carry a **profile** — a tag bundle stamped onto everything the key
-writes (see [Tags](/tags/)).
+writes (see [Tags](/docs/tags/)).
 
 ## Tools
 

@@ -2,6 +2,7 @@
 title: Introduction
 slug: introduction
 date: 2026-04-14
+permalink: /docs/
 ---
 
 Pack is a personal knowledge base for you and your agents. You write Markdown documents; Pack indexes them for semantic search, and exposes the same corpus through an MCP server so external agents read and write alongside you.
@@ -15,6 +16,6 @@ Pack is a personal knowledge base for you and your agents. You write Markdown do
 
 ## Where to go next
 
-New here? Start with **[Navigating Pack](/navigating-pack/)** to get oriented, then **[Writing](/writing/)** for the editor.
+New here? Start with **[Navigating Pack](/docs/navigating-pack/)** to get oriented, then **[Writing](/docs/writing/)** for the editor.
 
-Want an agent to read your notes? See **[MCP](/mcp/)**.
+Want an agent to read your notes? See **[MCP](/docs/mcp/)**.
