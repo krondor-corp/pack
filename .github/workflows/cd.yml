@@ -1,11 +1,9 @@
 name: CD
 
-# Manual trigger only for now — run it from the Actions UI with a service
-# picker. To automate, add a push-on-main trigger with a paths filter mapping
-# changed files to services (see muze's cd.yml for the shape) once a manual
-# run has proven the pipeline end to end.
-
 on:
+  push:
+    branches:
+      - main
   workflow_dispatch:
     inputs:
       service:
@@ -19,8 +17,46 @@ on:
           - web
 
 jobs:
+  detect-changes:
+    runs-on: ubuntu-latest
+    if: github.event_name == 'push'
+    outputs:
+      deploy-app: ${{ steps.filter.outputs.app }}
+      deploy-web: ${{ steps.filter.outputs.web }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          # Kamal configs resolve domains/ports/images from confit.toml at
+          # deploy time — config or wrapper changes must redeploy everything.
+          filters: |
+            shared: &shared
+              - 'bin/kamal'
+              - '.kamal/secrets'
+              - 'confit.toml'
+              - '.github/workflows/cd.yml'
+              - '.github/workflows/deploy.yml'
+            app:
+              - *shared
+              - 'crates/**'
+              - 'Cargo.toml'
+              - 'Cargo.lock'
+              - 'Dockerfile'
+              - 'config/deploy/app.yml'
+            web:
+              - *shared
+              - 'web/**'
+              - 'config/deploy/web.yml'
+
   deploy-app:
-    if: inputs.service == 'all' || inputs.service == 'app'
+    needs: detect-changes
+    if: |
+      always() && (
+        (github.event_name == 'push' && needs.detect-changes.outputs.deploy-app == 'true') ||
+        (github.event_name == 'workflow_dispatch' && (inputs.service == 'all' || inputs.service == 'app'))
+      )
     uses: ./.github/workflows/deploy.yml
     with:
       service: app
@@ -28,7 +64,12 @@ jobs:
       OP_SERVICE_ACCOUNT_TOKEN: ${{ secrets.OP_SERVICE_ACCOUNT_TOKEN }}
 
   deploy-web:
-    if: inputs.service == 'all' || inputs.service == 'web'
+    needs: detect-changes
+    if: |
+      always() && (
+        (github.event_name == 'push' && needs.detect-changes.outputs.deploy-web == 'true') ||
+        (github.event_name == 'workflow_dispatch' && (inputs.service == 'all' || inputs.service == 'web'))
+      )
     uses: ./.github/workflows/deploy.yml
     with:
       service: web
