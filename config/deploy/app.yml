@@ -34,6 +34,7 @@ env:
   clear:
     LISTEN_ADDRESS: 0.0.0.0:3000
     HOST_NAME: https://<%= `confit resolve services.app.domain`.strip %>
+    WIKI_URL: https://<%= `confit resolve services.wiki.domain`.strip %>
     LOG_LEVEL: info
     DATABASE_URL: postgres://postgres:password@<%= `confit resolve project.name`.strip %>-app-postgres:5432/db
   secret:

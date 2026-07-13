@@ -36,6 +36,14 @@
                     <uk-icon icon="arrow-right" ratio="0.85"></uk-icon>
                 </a>
                 {% endmatch %}
+                {% match wiki_url %}
+                {% when Some with (url) %}
+                <a href="{{ url }}" class="home-hero__cta home-hero__cta--secondary">
+                    <uk-icon icon="book-open" ratio="0.85"></uk-icon>
+                    Docs
+                </a>
+                {% when None %}
+                {% endmatch %}
                 <a href="https://github.com/krondor-corp/pack" class="home-hero__cta home-hero__cta--secondary">
                     <uk-icon icon="github" ratio="0.85"></uk-icon>
                     View on GitHub
@@ -84,6 +92,14 @@
 <footer class="home-footer">
     <div class="uk-container">
         <div class="home-footer__inner">
+            {% match wiki_url %}
+            {% when Some with (url) %}
+            <a href="{{ url }}" class="home-footer__link" aria-label="Docs">
+                <uk-icon icon="book-open" ratio="0.8"></uk-icon>
+                <span>docs</span>
+            </a>
+            {% when None %}
+            {% endmatch %}
             <a href="https://github.com/krondor-corp/pack"
                class="home-footer__link"
                aria-label="GitHub">
