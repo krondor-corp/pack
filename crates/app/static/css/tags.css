@@ -541,8 +541,18 @@
 }
 
 /* --- Rust/WASM tag-editor island --- */
-.tag-island { font-size: 0.85rem; }
-.tag-island__chips { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-bottom: 0.5rem; }
+/* One inline row: chips flow with a ghost "add a tag…" affordance — no
+   boxy input on its own line. `display: contents` lets the chips wrapper
+   participate in the island's flex row without breaking the DOM contract
+   with the WASM picker (and its server-rendered skeleton). */
+.tag-island {
+    font-size: 0.85rem;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem;
+}
+.tag-island__chips { display: contents; }
 .tag-chip--inherited { opacity: 0.6; font-style: italic; }
 .tag-chip--removable .tag-chip__remove {
     background: none; border: none; cursor: pointer; padding: 0 0.15rem;
@@ -551,9 +561,19 @@
 .tag-chip--removable .tag-chip__remove:hover { opacity: 1; }
 .tag-island__add { display: flex; gap: 0.35rem; align-items: center; }
 .tag-island__input {
-    flex: 1; min-width: 6rem; padding: 0.2rem 0.45rem; font-size: 0.85rem;
-    border: 1px solid hsl(var(--border)); border-radius: 4px; background: transparent;
+    width: 7.5rem;
+    padding: 0.15rem 0.2rem;
+    font-size: 0.8rem;
+    border: none;
+    outline: none;
+    border-radius: 4px;
+    background: transparent;
+    color: hsl(var(--foreground));
+    transition: background-color 0.15s;
 }
+.tag-island__input::placeholder { color: hsl(var(--muted-foreground) / 0.7); }
+.tag-island__input:hover { background: hsl(var(--muted) / 0.5); }
+.tag-island__input:focus { background: hsl(var(--muted) / 0.8); }
 .tag-island__btn {
     border: 1px solid hsl(var(--border)); border-radius: 4px; background: transparent;
     cursor: pointer; padding: 0.2rem 0.5rem;
@@ -561,9 +581,9 @@
 .tag-island__error { color: hsl(var(--destructive, 0 70% 50%)); font-size: 0.75rem; margin-top: 0.35rem; }
 
 /* Tag-editor island: autocomplete picker */
-.tag-island__picker { position: relative; max-width: 22rem; }
+.tag-island__picker { position: relative; }
 .tag-island__menu {
-    position: absolute; z-index: 20; left: 0; right: 0; margin: 0.15rem 0 0; padding: 0.25rem;
+    position: absolute; z-index: 20; left: 0; min-width: 16rem; margin: 0.15rem 0 0; padding: 0.25rem;
     list-style: none; background: hsl(var(--background)); border: 1px solid hsl(var(--border));
     border-radius: 6px; box-shadow: 0 6px 20px rgba(0,0,0,0.15); max-height: 14rem; overflow-y: auto;
 }
