@@ -10,11 +10,6 @@
   navigation so filtering survives folder clicks.
 #}
 <aside id="tree-pane" class="tree-pane">
-    <div class="tree-pane__header">
-        <button id="new-file-btn" type="button" class="tree-pane__action" data-action="new-file" aria-label="New document" title="New document">
-            <uk-icon icon="plus" ratio="0.8"></uk-icon>
-        </button>
-    </div>
     {% if !filter_tags.is_empty() || !filter_q.is_empty() %}
     <!-- Active view filter (composed in the ⌘K palette, held here). -->
     <div class="tree-filter">
@@ -75,6 +70,11 @@
         {% endif %}
         {% endfor %}
     </nav>
+    <button id="new-file-btn" type="button" class="tree-pane__new" data-action="new-file"
+            aria-label="New document" title="New document — folders in the path are created automatically">
+        <uk-icon icon="plus" ratio="0.75"></uk-icon>
+        <span>New document</span>
+    </button>
     <script>
         /* Apply collapsed-folder state SYNCHRONOUSLY, before first paint —
            tree.js loads via async import(), which is too late and blipped.

@@ -21,38 +21,34 @@
     overflow: hidden;
 }
 
-.tree-pane__header {
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    gap: 0.5rem;
-    padding: 0.5rem 0.5rem 0.25rem;
-    flex-shrink: 0;
-}
-
-.tree-pane__action {
-    background: none;
-    border: none;
-    color: hsl(var(--muted-foreground));
-    cursor: pointer;
-    padding: 0.25rem;
-    border-radius: 0.25rem;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    transition: color 0.15s, background-color 0.15s;
-}
-
-.tree-pane__action:hover {
-    color: hsl(var(--foreground));
-    background: hsl(var(--muted));
-}
-
 .tree-pane__list {
     flex: 1;
     overflow-y: auto;
-    padding: 0.25rem 0 1rem;
+    padding: 0.5rem 0 1rem;
     scrollbar-width: thin;
+}
+
+/* Docked creation affordance — the pane's one button. */
+.tree-pane__new {
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    margin: 0.5rem;
+    padding: 0.45rem 0;
+    border: 1px dashed hsl(var(--border));
+    border-radius: 0.35rem;
+    background: none;
+    font-size: 0.8rem;
+    color: hsl(var(--muted-foreground));
+    cursor: pointer;
+    transition: color 0.15s, border-color 0.15s, background-color 0.15s;
+}
+.tree-pane__new:hover {
+    color: hsl(var(--foreground));
+    border-color: hsl(var(--muted-foreground) / 0.6);
+    background: hsl(var(--muted) / 0.5);
 }
 
 .tree-item {
