@@ -26,6 +26,7 @@ pub async fn handler(
         tree: tree::load(&state.database, &state.ai, user.id(), &tags, filter.q()).await,
         filter_q: filter.q().to_string(),
         filter_qs: tree::filter_query_string(filter.tags.as_deref().unwrap_or(""), filter.q()),
+        filter_chips: tree::filter_chips(&state.database, user.id(), &tags).await,
         filter_tags: filter.tags.unwrap_or_default(),
         chunks: None,
         versions: None,

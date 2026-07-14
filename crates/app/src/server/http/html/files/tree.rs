@@ -3,6 +3,7 @@ use std::collections::{BTreeMap, HashSet};
 use crate::ai_ml::Ai;
 use crate::db::Database;
 use crate::fs::search::search_documents;
+use crate::fs::tags::TagDefinition;
 use crate::fs::FsNode;
 use crate::fs::FsPath;
 use serde::Deserialize;
@@ -143,4 +144,31 @@ pub fn filter_query_string(tags_csv: &str, q: &str) -> String {
     } else {
         format!("?{}", parts.join("&"))
     }
+}
+
+/// A resolved filter-strip chip: tag name + its registry color.
+pub struct FilterChip {
+    pub name: String,
+    pub color: String,
+}
+
+/// Resolve the active tag filter into chips carrying registry colors.
+pub async fn filter_chips(db: &Database, user_id: Uuid, tags: &[String]) -> Vec<FilterChip> {
+    if tags.is_empty() {
+        return Vec::new();
+    }
+    let registry = TagDefinition::list(user_id, db).await.unwrap_or_default();
+    tags.iter()
+        .map(|t| {
+            let color = registry
+                .iter()
+                .find(|d| d.name().as_str().eq_ignore_ascii_case(t))
+                .map(|d| d.color().to_string())
+                .unwrap_or_else(|| "hsl(30 5% 50%)".to_string());
+            FilterChip {
+                name: t.clone(),
+                color,
+            }
+        })
+        .collect()
 }

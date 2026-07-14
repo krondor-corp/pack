@@ -28,14 +28,12 @@
             <span class="filter-chip__label">{{ filter_q }}</span>
         </span>
         {% endif %}
-        {% if !filter_tags.is_empty() %}
-        {% for t in filter_tags.split(',') %}
+        {% for chip in filter_chips %}
         <span class="filter-chip" title="Carrying this tag">
-            <span class="tag-chip__dot"></span>
-            <span class="filter-chip__label">{{ t }}</span>
+            <span class="tag-chip__dot" style="background: {{ chip.color }}"></span>
+            <span class="filter-chip__label">{{ chip.name }}</span>
         </span>
         {% endfor %}
-        {% endif %}
         <a href="/files" hx-get="/files" hx-target="#main-content" hx-push-url="true"
            class="tree-filter__clear" aria-label="Clear filter" title="Clear filter">&times;</a>
     </div>

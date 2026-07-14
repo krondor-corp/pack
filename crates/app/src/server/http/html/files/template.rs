@@ -2,7 +2,7 @@ use crate::fs::FsPath;
 use askama::Template;
 use uuid::Uuid;
 
-use crate::server::http::html::files::tree::TreeEntry;
+use crate::server::http::html::files::tree::{FilterChip, TreeEntry};
 
 #[derive(Template)]
 #[template(path = "pages/files/form.html")]
@@ -13,6 +13,8 @@ pub struct FileFormTemplate {
     pub tree: Vec<TreeEntry>,
     /// Active tag filter for the tree (comma-separated). Empty = unfiltered.
     pub filter_tags: String,
+    /// The same filter tags resolved to chips (name + registry color).
+    pub filter_chips: Vec<FilterChip>,
     /// Active free-text filter (the palette's committed search). Empty = none.
     pub filter_q: String,
     /// Prebuilt `?tags=…&q=…` suffix tree links carry (empty when unfiltered).

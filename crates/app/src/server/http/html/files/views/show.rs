@@ -27,6 +27,8 @@ struct FolderViewTemplate {
     filter_q: String,
     /// Prebuilt `?tags=…&q=…` suffix tree links carry.
     filter_qs: String,
+    /// Filter tags resolved to chips (name + registry color).
+    filter_chips: Vec<tree::FilterChip>,
     /// The folder's own tags (CSV) — feeds the tag-editor skeleton/island.
     own_tags: String,
     /// Tags inherited from ancestor folders (CSV). Empty for virtual folders.
@@ -67,6 +69,7 @@ pub async fn handler(
                     filter.tags.as_deref().unwrap_or(""),
                     filter.q(),
                 ),
+                filter_chips: tree::filter_chips(&state.database, user.id(), &tags).await,
                 filter_tags: filter.tags.unwrap_or_default(),
                 chunks: None,
                 versions: None,
@@ -97,6 +100,7 @@ pub async fn handler(
                     filter.tags.as_deref().unwrap_or(""),
                     filter.q(),
                 ),
+                filter_chips: tree::filter_chips(&state.database, user.id(), &tags).await,
                 filter_tags: filter.tags.unwrap_or_default(),
                 file_path: None,
                 own_tags,

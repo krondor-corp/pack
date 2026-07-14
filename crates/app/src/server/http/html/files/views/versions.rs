@@ -75,6 +75,7 @@ pub async fn handler(
         inherited_tags: tag_csvs(node.tags(), node.effective_tags()).1,
         tree: tree::load(&state.database, &state.ai, user.id(), &[], "").await,
         filter_tags: String::new(),
+        filter_chips: Vec::new(),
         filter_q: String::new(),
         filter_qs: String::new(),
         chunks: None,
