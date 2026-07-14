@@ -19,6 +19,14 @@
                            id="file-name"
                            class="editor-title editor-title--input"
                            value="{{ path.name() }}" />
+                    <button type="button" id="lock-toggle"
+                            class="editor-tab editor-tab--btn{% if locked %} editor-tab--locked{% endif %}"
+                            data-locked="{{ locked }}"
+                            data-path="{% match file_path %}{% when Some with (p) %}{{ p }}{% when None %}{% endmatch %}"
+                            aria-label="{% if locked %}Unlock{% else %}Lock{% endif %}"
+                            title="{% if locked %}Locked — edits and deletion are refused; click to unlock{% else %}Lock — freeze this document against edits{% endif %}">
+                        <uk-icon icon="{% if locked %}lock{% else %}lock-open{% endif %}" ratio="0.95"></uk-icon>
+                    </button>
                     <nav class="editor-tabs" aria-label="Document views">
                         <a href="/files/edit{{ path }}"
                            hx-get="/files/edit{{ path }}"
@@ -56,14 +64,6 @@
                            title="Version history">
                             <uk-icon icon="history" ratio="0.95"></uk-icon>
                         </a>
-                        <button type="button" id="lock-toggle"
-                                class="editor-tab editor-tab--btn{% if locked %} editor-tab--locked{% endif %}"
-                                data-locked="{{ locked }}"
-                                data-path="{% match file_path %}{% when Some with (p) %}{{ p }}{% when None %}{% endmatch %}"
-                                aria-label="{% if locked %}Unlock{% else %}Lock{% endif %}"
-                                title="{% if locked %}Locked — edits and deletion are refused; click to unlock{% else %}Lock — freeze this document against edits{% endif %}">
-                            <uk-icon icon="{% if locked %}lock{% else %}lock-open{% endif %}" ratio="0.95"></uk-icon>
-                        </button>
                     </nav>
                 </div>
                 {% if chunks.is_none() && versions.is_none() && backlinks.is_none() %}
