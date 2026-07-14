@@ -7,7 +7,9 @@ use serde_json::{json, Value};
 use crate::cli::config;
 use crate::cli::Cli;
 
-const DEFAULT_ENDPOINT: &str = "http://localhost:9090";
+// The production app. Dev overrides via --endpoint / PACK_ENDPOINT / the
+// config file (precedence in that order, resolved in `Ctx::load`).
+const DEFAULT_ENDPOINT: &str = "https://app.pack.krondor.org";
 
 pub struct Ctx {
     pub endpoint: String,
