@@ -1,7 +1,11 @@
-//! Pure-vector search over live `document_chunk` rows.
+//! Hybrid search over live `document_chunk` rows: a BM25 lexical arm
+//! (pg_search) and a vector arm (pgvector), fused with reciprocal rank
+//! fusion.
 //!
-//! Hybrid retrieval (BM25 + RRF fusion, tag filters, per-user ACLs) is
-//! deliberately out of scope here — this is the first pass.
+//! The lexical CTE is the only pg_search-specific SQL in the codebase — if
+//! pg_search ever becomes untenable (it's AGPL and young), swap that one CTE
+//! for `ts_rank`/`websearch_to_tsquery` and drop the bm25 index migration;
+//! nothing outside this file changes.
 
 use pgvector::Vector;
 use serde::Serialize;
@@ -15,6 +19,11 @@ const DEFAULT_LIMIT: i64 = 20;
 // (the search procedure caps user input at 50 but over-fetches 200 when
 // post-filtering by tags; a cap of 50 here silently neutered that).
 const MAX_LIMIT: i64 = 500;
+
+// Reciprocal rank fusion: each arm contributes 1/(K + rank). K=60 is the
+// canonical constant — small enough that rank 1 clearly beats rank 10, large
+// enough that a single arm can't drown out the other.
+const RRF_K: f64 = 60.0;
 
 #[derive(Debug, thiserror::Error)]
 pub enum SearchError {
@@ -30,15 +39,20 @@ pub struct SearchHit {
     pub path: String,
     pub heading_path: Vec<String>,
     pub content: String,
-    /// Cosine similarity in `[-1, 1]`; 1.0 = identical direction.
+    /// Normalized RRF score in `(0, 1]`; 1.0 = ranked first by BOTH the
+    /// lexical and the vector arm.
     pub score: f32,
 }
 
-/// Run a vector-similarity search against live chunks in the user's pack.
+/// Run a hybrid (BM25 + vector, RRF-fused) search against live chunks in the
+/// user's pack.
 ///
-/// Returns up to `limit` hits (capped at `MAX_LIMIT`) ordered by cosine
-/// similarity. An empty query string returns `Ok(vec![])` without touching
-/// the DB or the embedder. Results are scoped by `fs_node.user_id`.
+/// Returns up to `limit` hits (capped at `MAX_LIMIT`) ordered by fused score.
+/// An empty query string returns `Ok(vec![])` without touching the DB or the
+/// embedder. Results are scoped by `fs_node.user_id`.
+///
+/// The `|||` operator is pg_search's match-disjunction: the bound string is
+/// tokenized, never parsed as query syntax, so raw user input is safe.
 pub async fn search_documents(
     db: &Database,
     ai: &Ai,
@@ -58,22 +72,46 @@ pub async fn search_documents(
     let embedding = Vector::from(ai.embedder.embed_query(trimmed).await?);
 
     let rows: Vec<SearchRow> = sqlx::query_as(
-        "SELECT \
+        "WITH lexical AS ( \
+             SELECT dc.id, ROW_NUMBER() OVER (ORDER BY pdb.score(dc.id) DESC) AS r \
+             FROM document_chunk dc \
+             JOIN fs_node fs ON fs.id = dc.fs_node_id \
+             WHERE dc.archived_at IS NULL \
+               AND fs.user_id = $3 \
+               AND dc.content ||| $4 \
+             LIMIT $2 \
+         ), \
+         semantic AS ( \
+             SELECT dc.id, ROW_NUMBER() OVER (ORDER BY dc.embedding <=> $1) AS r \
+             FROM document_chunk dc \
+             JOIN fs_node fs ON fs.id = dc.fs_node_id \
+             WHERE dc.archived_at IS NULL \
+               AND fs.user_id = $3 \
+             LIMIT $2 \
+         ), \
+         rrf AS ( \
+             SELECT id, 1.0 / ($5 + r) AS s FROM lexical \
+             UNION ALL \
+             SELECT id, 1.0 / ($5 + r) AS s FROM semantic \
+         ) \
+         SELECT \
              dc.fs_node_id AS fs_node_id, \
              fs.path AS path, \
              dc.heading_path AS heading_path, \
              dc.content AS content, \
-             1 - (dc.embedding <=> $1) AS score \
-         FROM document_chunk dc \
+             (SUM(rrf.s) * ($5 + 1.0) / 2.0)::float8 AS score \
+         FROM rrf \
+         JOIN document_chunk dc ON dc.id = rrf.id \
          JOIN fs_node fs ON fs.id = dc.fs_node_id \
-         WHERE dc.archived_at IS NULL \
-           AND fs.user_id = $3 \
-         ORDER BY dc.embedding <=> $1 \
+         GROUP BY dc.id, dc.fs_node_id, fs.path, dc.heading_path, dc.content \
+         ORDER BY score DESC \
          LIMIT $2",
     )
     .bind(embedding)
     .bind(limit)
     .bind(user_id)
+    .bind(trimmed)
+    .bind(RRF_K)
     .fetch_all(&**db)
     .await?;
 

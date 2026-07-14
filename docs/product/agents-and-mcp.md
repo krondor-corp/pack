@@ -40,7 +40,7 @@ create modal; agents use registered tags.
 | `fs_edit` | Targeted unique-substring replacement; records a version; re-embeds. |
 | `fs_rm` | Delete a document/folder (chunks soft-archive). `recursive: true` for non-empty folders. Refused for locked documents. |
 | `fs_lock` / `fs_unlock` | Freeze/unfreeze a document — locked docs refuse writes, edits, restores, CRDT updates, and deletion. Idempotent. |
-| `search_documents` | Semantic search over chunks; optional `tags` filter (`match: all\|any`) against effective tags. |
+| `search_documents` | Hybrid search (BM25 + vector, RRF-fused) over chunks; optional `tags` filter (`match: all\|any`) against effective tags. |
 | `list_tags` | The tag registry: name, color, description. `include_archived`, `prefix` filters. |
 | `get_tags` | A node's `tags` (own) and `effective_tags` by path. |
 | `set_tags` | **Replace** a node's own tag set — read with `get_tags` first to merge rather than clobber. |

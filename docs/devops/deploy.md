@@ -23,13 +23,16 @@ surfaces, each its own service, domain, and container** behind the one proxy:
 | `app` | `app.pack.krondor.org` | 3000 | multi-stage Rust build (repo-root `Dockerfile`) |
 
 `app` is the only stateful one — its Postgres accessory
-(`pgvector/pgvector:pg17`, bound to `127.0.0.1:5432` on the host, reachable
+(`paradedb/paradedb:0.24.1-pg17` = stock PG17 + pgvector + pg_search, bound to
+`127.0.0.1:5432` on the host, reachable
 from the app container as `pack-app-postgres:5432`). `web` is static: build
 in-image, serve with nginx, no accessories, no secrets.
 
-On boot the app runs its migrations before serving traffic; the embeddings
-migration issues `CREATE EXTENSION IF NOT EXISTS vector;`, which is why the
-accessory image must ship pgvector.
+On boot the app runs its migrations before serving traffic; migrations
+`CREATE EXTENSION` both `vector` and `pg_search`, which is why the accessory
+image must ship both — and why the accessory `cmd` pins
+`shared_preload_libraries=pg_search` (a reused data volume keeps its
+pre-ParadeDB `postgresql.conf`, which doesn't preload it).
 
 ## Adding a service (surface)
 
@@ -94,9 +97,9 @@ keeps serving.
 
 ## CI
 
-`cd.yml` deploys from the Actions UI (**manual dispatch** with a service
-picker; flip to push-on-main once trusted). It calls the reusable
-`deploy.yml`, which installs kamal + confit + `op` + terraform and
+`cd.yml` deploys on **push to main** — a paths filter maps changed files to
+services (manual dispatch with a service picker stays available). It calls
+the reusable `deploy.yml`, which installs kamal + confit + `op` + terraform and
 authenticates 1Password with the **`OP_SERVICE_ACCOUNT_TOKEN`** repo secret —
 `tf://`, `op://`, and `openv://` reads all work headlessly from there. CI does
 exactly what you'd do locally — same wrapper, same config — with a service
@@ -115,8 +118,10 @@ manual; CI only runs `deploy`.
 - **Healthcheck fails** — `/_status/livez` must return 200. Check
   `make deploy-logs`; usual culprits are an unreachable `DATABASE_URL` (is the
   accessory booted?) or a failed migration (the process exits before serving).
-- **"Extension 'vector' is not available"** — wrong accessory image; confirm
-  `pgvector/pgvector:pg17` in `app.yml` and reboot the accessory.
+- **"Extension 'vector'/'pg_search' is not available"** — wrong accessory
+  image; confirm `paradedb/paradedb:*-pg17` in `app.yml` and reboot the
+  accessory. "must be loaded via shared_preload_libraries" means the `cmd`
+  flag is missing.
 - **Cert issuance hangs** — the domain must resolve to the droplet and 80/443
   must be reachable from outside; `dig` + `curl http://…` from off the box.
 - **Sessions invalidate on every deploy** — expected; see `SERVICE_SECRET`

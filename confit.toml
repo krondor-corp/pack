@@ -93,10 +93,11 @@ VOYAGE_API_KEY = "openv://VOYAGE_API_KEY"
 GOOGLE_O_AUTH_CLIENT_ID = "openv://GOOGLE_O_AUTH_CLIENT_ID"
 GOOGLE_O_AUTH_CLIENT_SECRET = "openv://GOOGLE_O_AUTH_CLIENT_SECRET"
 
-# Co-located Postgres with pgvector. Pack's startup migrations run
-# `CREATE EXTENSION IF NOT EXISTS vector;`, so the image must ship pgvector.
+# Co-located Postgres. ParadeDB's image is stock PG17 + pgvector + pg_search
+# (BM25) — pack's startup migrations CREATE EXTENSION both, so the image must
+# ship both. Pinned: pg_search is AGPL and young; bump deliberately.
 [accessories.postgres]
-image = "pgvector/pgvector:pg17"
+image = "paradedb/paradedb:0.24.1-pg17"
 port = "$(source bin/config && echo $POSTGRES_PORT)"
 url = "$(bin/postgres endpoint)"
 

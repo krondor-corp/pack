@@ -44,7 +44,7 @@ Orphaned archives (`fs_node_id IS NULL`, source doc deleted) exist for a grace p
 
 ## Retrieval
 
-`/search` and the `search` MCP tool both hit the same query: embed the question, `ORDER BY embedding <=> :q LIMIT k`, with a filter on `archived_at IS NULL`. The results are `document_chunk` rows; both surfaces render them with their heading path for context.
+`/search` and the `search_documents` procedure hit the same **hybrid** query (`fs/search.rs`): a BM25 lexical arm (pg_search's `|||` match over `content`) and a vector arm (embed the question, `ORDER BY embedding <=>`), fused with reciprocal rank fusion and normalized so 1.0 = top-ranked by both arms. Both arms filter `archived_at IS NULL` and scope by owner. The lexical CTE is the only pg_search-specific SQL — swappable for `ts_rank` if pg_search ever becomes untenable.
 
 ## What you see
 

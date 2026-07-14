@@ -35,7 +35,7 @@ writes (see [Tags](/docs/tags/)).
 | `fs_edit` | Replace a unique substring in a document. |
 | `fs_rm` | Delete a document or folder. |
 | `fs_lock` / `fs_unlock` | Freeze a document against writes, edits, and deletion. |
-| `search_documents` | Semantic search, optionally tag-filtered (`all`/`any`). |
+| `search_documents` | Search (keyword + meaning), optionally tag-filtered (`all`/`any`). |
 | `list_tags` | List tag definitions. |
 | `get_tags` | A node's own + inherited tags. |
 | `set_tags` | **Replace** a document or folder's tag set (read with `get_tags` first to merge). |

@@ -66,9 +66,11 @@ jobs:
 
     services:
       postgres:
-        # pgvector, matching local dev and the production accessory — the
-        # embeddings migration runs CREATE EXTENSION vector.
-        image: pgvector/pgvector:pg17
+        # ParadeDB (stock PG17 + pgvector + pg_search), matching local dev and
+        # the production accessory — migrations CREATE EXTENSION both vector
+        # and pg_search. Fresh CI volumes use the image's own config, which
+        # preloads pg_search (service containers can't take command args).
+        image: paradedb/paradedb:0.24.1-pg17
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres

@@ -11,7 +11,7 @@ Pack is a personal knowledge base for you and your agents. You write Markdown do
 
 - A **Markdown editor** with autosave, versioning, and typed `@` refs between documents.
 - **Tags** with colors, namespaces, and folder inheritance — tag a folder, everything inside carries it.
-- **Semantic search** over everything you've written, with tag filters.
+- **Search that gets both kinds of query** — exact words and fuzzy meaning — over everything you've written, with tag filters.
 - An **MCP server + CLI** so Claude Desktop, Cursor, any MCP client, or your terminal can read and write your corpus.
 
 ## Where to go next

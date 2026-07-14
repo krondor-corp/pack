@@ -49,7 +49,12 @@ env:
 # no secret management needed.
 accessories:
   postgres:
-    image: pgvector/pgvector:pg17
+    # ParadeDB = stock PG17 + pgvector + pg_search (BM25). Pinned deliberately.
+    image: paradedb/paradedb:0.24.1-pg17
+    # The reused data volume keeps its pre-ParadeDB postgresql.conf, which
+    # doesn't preload pg_search — pass it explicitly (fresh volumes wouldn't
+    # need this; it's harmless there).
+    cmd: postgres -c shared_preload_libraries=pg_search
     host: <%= `confit --set stage=production resolve credentials.server.ip`.strip %>
     port: "127.0.0.1:5432:5432"
     env:

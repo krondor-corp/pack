@@ -36,7 +36,8 @@ up() {
             --health-timeout=5s \
             --health-retries=5 \
             --detach \
-            "$IMAGE"
+            "$IMAGE" \
+            -c shared_preload_libraries=pg_search
     fi
 
     confit log "Waiting for Postgres to be ready..."

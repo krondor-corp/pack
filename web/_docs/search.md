@@ -4,7 +4,7 @@ slug: search
 date: 2026-04-14
 ---
 
-Search runs over the chunks Pack builds in the background — semantic, not just keyword.
+Search runs over the chunks Pack builds in the background, and it matches both ways at once: exact words (a function name, a phrase you remember) and meaning (concepts described differently than you're asking). The best of both is what ranks first.
 
 ## The search page
 

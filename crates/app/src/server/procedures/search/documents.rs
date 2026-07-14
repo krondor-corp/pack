@@ -1,4 +1,4 @@
-//! Semantic search over document chunks, with optional tag filtering.
+//! Hybrid (lexical + semantic) search over document chunks, with optional tag filtering.
 //!
 //! Tag-filtering note: `crates/app/src/ai/search.rs` is chunker-owned scope,
 //! so we don't push the filter into its SQL. Instead we over-fetch with a
@@ -22,7 +22,7 @@ pub use pack_api::search::documents::SearchDocuments;
 #[async_trait]
 impl Procedure for SearchDocuments {
     fn description() -> &'static str {
-        "Semantic search over indexed document chunks. Returns up to `limit` hits ordered by \
+        "Hybrid search (BM25 + semantic, rank-fused) over indexed document chunks. Returns up to `limit` hits ordered by \
          cosine similarity. Each hit carries the fs_node path, the heading-path breadcrumb, the \
          chunk content, and a score in [-1, 1]. Pass `tags` (case-insensitive, friendly names \
          accepted) to restrict to documents carrying those tags; pair with `match=\"all\"` for \
