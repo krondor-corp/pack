@@ -819,6 +819,16 @@
 .tree-item--folder:hover { color: hsl(var(--foreground)); background: hsl(var(--muted)); }
 
 /* Focused folder view */
+.folder-view__section-title {
+    font-size: 0.7rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: hsl(var(--muted-foreground));
+    margin: 1.5rem 0 0.5rem;
+}
+.editor-metadata .folder-view__section-title { margin-top: 0; }
+
 .folder-view { max-width: 44rem; margin: 0 auto; padding: 2.5rem 2rem 4rem; }
 .folder-view__head { display: flex; align-items: baseline; gap: 0.75rem; margin-bottom: 1.25rem; }
 .folder-view__back { font-size: 0.8rem; color: hsl(var(--muted-foreground)); text-decoration: none; }

@@ -29,6 +29,8 @@ struct FolderViewTemplate {
     filter_qs: String,
     /// Filter tags resolved to chips (name + registry color).
     filter_chips: Vec<tree::FilterChip>,
+    /// The folder's immediate children, for the contents listing.
+    children: Vec<tree::TreeEntry>,
     /// The folder's own tags (CSV) — feeds the tag-editor skeleton/island.
     own_tags: String,
     /// Tags inherited from ancestor folders (CSV). Empty for virtual folders.
@@ -92,9 +94,26 @@ pub async fn handler(
                 .as_ref()
                 .map(|n| tag_csvs(n.tags(), n.effective_tags()))
                 .unwrap_or_default();
+            let loaded = tree::load(&state.database, &state.ai, user.id(), &tags, filter.q()).await;
+            let children: Vec<tree::TreeEntry> = loaded
+                .iter()
+                .filter(|e| {
+                    e.path
+                        .as_str()
+                        .strip_prefix(&format!("{}/", fs_path.as_str()))
+                        .is_some_and(|rest| !rest.contains('/'))
+                })
+                .map(|e| tree::TreeEntry {
+                    path: e.path.clone(),
+                    name: e.name.clone(),
+                    depth: e.depth,
+                    is_folder: e.is_folder,
+                })
+                .collect();
             let tmpl = FolderViewTemplate {
                 path: fs_path.as_str().to_string(),
-                tree: tree::load(&state.database, &state.ai, user.id(), &tags, filter.q()).await,
+                tree: loaded,
+                children,
                 filter_q: filter.q().to_string(),
                 filter_qs: tree::filter_query_string(
                     filter.tags.as_deref().unwrap_or(""),

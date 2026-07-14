@@ -10,8 +10,9 @@
                     <h1 class="editor-title">{{ path }}</h1>
                 </div>
                 <div class="editor-metadata">
+                    <div class="folder-view__section-title">Folder tags</div>
                     <p class="text-muted-foreground text-xs" style="margin:0 0 0.6rem;">
-                        Applied to this folder and inherited by every document inside it (recursively).
+                        Tags set here are inherited by every document inside this folder (recursively).
                     </p>
                     <div data-island="tag-editor" data-path="{{ path }}"
                          data-tags="{{ own_tags }}"
@@ -19,6 +20,30 @@
                         {% call tag_filter::skeleton(own_tags, inherited_tags, "add a tag…") %}
                     </div>
                 </div>
+
+                <div class="folder-view__section-title">Contents</div>
+                {% if children.is_empty() %}
+                <p class="text-muted-foreground text-xs">Nothing in this folder yet.</p>
+                {% else %}
+                <ul class="folder-view__list">
+                    {% for child in children %}
+                    <li class="folder-view__item">
+                        <a href="/files{{ child.path }}{{ filter_qs }}"
+                           hx-get="/files{{ child.path }}{{ filter_qs }}"
+                           hx-target="#main-content"
+                           hx-push-url="true"
+                           class="folder-view__link">
+                            {% if child.is_folder %}
+                            <uk-icon icon="folder" ratio="0.7"></uk-icon>
+                            {% else %}
+                            <uk-icon icon="file-text" ratio="0.7"></uk-icon>
+                            {% endif %}
+                            <span>{{ child.name }}</span>
+                        </a>
+                    </li>
+                    {% endfor %}
+                </ul>
+                {% endif %}
             </div>
         </div>
     </div>
