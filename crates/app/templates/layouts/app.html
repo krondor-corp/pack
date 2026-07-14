@@ -9,6 +9,13 @@
 {% block body %}
 <header class="app-header">
     <div class="app-header__slot app-header__slot--left" id="header-left"></div>
+    <div class="app-header__slot app-header__slot--right">
+        <span id="save-status" class="app-header__status"></span>
+        <button type="button" id="palette-open" class="app-header__btn" title="Command palette">
+            <uk-icon icon="search" ratio="0.7"></uk-icon>
+            <kbd class="app-header__kbd">&#8984;K</kbd>
+        </button>
+    </div>
 </header>
 
 <div class="flex min-h-screen">
@@ -113,8 +120,49 @@
             }
         }
 
-        document.addEventListener("DOMContentLoaded", setActiveNav);
-        document.body.addEventListener("htmx:afterSettle", setActiveNav);
+        /* Header breadcrumb — derived from the URL so it survives htmx swaps. */
+        function escapeHtml(t) {
+            const d = document.createElement("span");
+            d.textContent = t;
+            return d.innerHTML;
+        }
+        function crumbLink(href, label, current) {
+            if (current) return '<span class="app-header__crumb app-header__crumb--current">' + escapeHtml(label) + '</span>';
+            return '<a href="' + href + '" hx-get="' + href + '" hx-target="#main-content" hx-push-url="true" class="app-header__crumb">' + escapeHtml(label) + '</a>';
+        }
+        function renderHeaderPath() {
+            const slot = document.getElementById("header-left");
+            if (!slot) return;
+            const path = window.location.pathname;
+            const m = path.match(/^\/(?:files(?:\/(?:edit|versions|backlinks))?|chunks)(\/.*)?$/);
+            if (m) {
+                const p = decodeURIComponent(m[1] || "");
+                const segs = p.split("/").filter(Boolean);
+                let html = crumbLink("/files", "files", segs.length === 0);
+                let acc = "";
+                segs.forEach(function (seg, i) {
+                    acc += "/" + encodeURIComponent(seg);
+                    html += '<span class="app-header__sep">/</span>';
+                    html += crumbLink("/files" + acc, seg, i === segs.length - 1);
+                });
+                slot.innerHTML = html;
+                if (window.htmx) window.htmx.process(slot);
+            } else {
+                let label = "";
+                if (path.startsWith("/search")) label = "search";
+                else if (path.startsWith("/settings")) label = "settings";
+                else if (path.startsWith("/_admin")) label = "admin";
+                slot.textContent = label;
+                /* stale save-status from a previous document makes no sense here */
+                const st = document.getElementById("save-status");
+                if (st) st.textContent = "";
+            }
+        }
+
+        function refreshChrome() { setActiveNav(); renderHeaderPath(); }
+        document.addEventListener("DOMContentLoaded", refreshChrome);
+        document.body.addEventListener("htmx:afterSettle", refreshChrome);
+        window.addEventListener("popstate", renderHeaderPath);
     })();
 </script>
 {% endblock %}

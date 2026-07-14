@@ -143,7 +143,7 @@
        overflow-anchor:none prevents the browser from re-anchoring scroll
        position when Crepe mounts/unmounts floating UI. */
     overflow-anchor: none;
-    scroll-padding-block: 3.5rem 6rem;
+    scroll-padding-block: 1.75rem 6rem;
 }
 
 .editor-body::-webkit-scrollbar { display: none; }
@@ -151,7 +151,7 @@
 .editor-container {
     max-width: 44rem;
     margin: 0 auto;
-    padding: 3rem 2rem 6rem;
+    padding: 1.25rem 2rem 6rem;
 }
 
 .editor-title {
@@ -197,51 +197,6 @@
 .editor-title--input:focus {
     background: hsl(var(--muted) / 0.8);
     box-shadow: inset 0 0 0 1px hsl(var(--border));
-}
-
-.editor-byline {
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
-    font-size: 0.8rem;
-    color: hsl(var(--muted-foreground));
-    margin-bottom: 0.25rem;
-    /* Reserve space so the line doesn't collapse/grow as #save-status
-       toggles between "", "Editing…", "Saving…" — that was shoving editor
-       content down on every keystroke and every click that triggered
-       Crepe's markdownUpdated signal. */
-    line-height: 1.25;
-    height: 1.25rem;
-}
-
-.editor-byline__btn {
-    margin-left: auto;
-    background: hsl(var(--primary));
-    color: hsl(var(--primary-foreground));
-    border: none;
-    border-radius: var(--radius);
-    padding: 0.35rem 0.9rem;
-    font-size: 0.8rem;
-    font-weight: 500;
-    cursor: pointer;
-    transition: opacity 0.15s;
-}
-
-.editor-byline__btn:hover { opacity: 0.9; }
-
-.editor-byline__link {
-    margin-left: auto;
-    color: hsl(var(--muted-foreground));
-    text-decoration: none;
-    font-size: 0.75rem;
-    padding: 0.2rem 0.5rem;
-    border-radius: 0.25rem;
-    transition: color 0.15s, background-color 0.15s;
-}
-
-.editor-byline__link:hover {
-    color: hsl(var(--foreground));
-    background: hsl(var(--muted));
 }
 
 #save-status:empty { display: none; }
@@ -500,6 +455,17 @@
     border-radius: 0.45rem;
     background: hsl(var(--muted) / 0.3);
 }
+
+/* Lock renders as a <button> in the tabs cluster — same box, reset chrome. */
+.editor-tab--btn {
+    background: none;
+    border: none;
+    padding: 0;
+    cursor: pointer;
+    font: inherit;
+}
+.editor-tab--locked { color: hsl(35 70% 45%); }
+.editor-tab--locked:hover { color: hsl(35 70% 38%); }
 
 .editor-tab {
     display: inline-flex;

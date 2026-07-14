@@ -255,4 +255,8 @@
     }
 
     document.addEventListener("keydown", onGlobalKey);
+    // The header's ⌘K button (static chrome, survives htmx swaps).
+    document.addEventListener("click", (e) => {
+        if (e.target.closest && e.target.closest("#palette-open")) open();
+    });
 })();

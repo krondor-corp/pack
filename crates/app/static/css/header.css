@@ -57,3 +57,34 @@
 }
 
 .app-header__btn-label { line-height: 1; }
+
+.app-header__crumb {
+    color: hsl(var(--muted-foreground));
+    text-decoration: none;
+    padding: 0.15rem 0.25rem;
+    border-radius: 0.25rem;
+    transition: color 0.15s, background-color 0.15s;
+}
+a.app-header__crumb:hover {
+    color: hsl(var(--foreground));
+    background: hsl(var(--muted));
+}
+.app-header__crumb--current { color: hsl(var(--foreground)); }
+.app-header__sep {
+    color: hsl(var(--muted-foreground) / 0.5);
+    margin: 0 0.1rem;
+}
+.app-header__status {
+    color: hsl(var(--muted-foreground));
+    font-size: 0.75rem;
+    white-space: nowrap;
+}
+.app-header__kbd {
+    font-family: var(--font-mono, monospace);
+    font-size: 0.68rem;
+    padding: 0.05rem 0.3rem;
+    border: 1px solid hsl(var(--border));
+    border-radius: 0.25rem;
+    background: hsl(var(--muted) / 0.6);
+    color: hsl(var(--muted-foreground));
+}

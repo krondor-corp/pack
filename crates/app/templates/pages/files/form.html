@@ -56,33 +56,27 @@
                            title="Version history">
                             <uk-icon icon="history" ratio="0.95"></uk-icon>
                         </a>
+                        <button type="button" id="lock-toggle"
+                                class="editor-tab editor-tab--btn{% if locked %} editor-tab--locked{% endif %}"
+                                data-locked="{{ locked }}"
+                                data-path="{% match file_path %}{% when Some with (p) %}{{ p }}{% when None %}{% endmatch %}"
+                                aria-label="{% if locked %}Unlock{% else %}Lock{% endif %}"
+                                title="{% if locked %}Locked — edits and deletion are refused; click to unlock{% else %}Lock — freeze this document against edits{% endif %}">
+                            <uk-icon icon="{% if locked %}lock{% else %}lock-open{% endif %}" ratio="0.95"></uk-icon>
+                        </button>
                     </nav>
                 </div>
                 {% if chunks.is_none() && versions.is_none() && backlinks.is_none() %}
                 <div class="editor-metadata" id="editor-metadata">
                     <!-- Rust/WASM island: tag editor (own tags editable, inherited shown read-only) -->
-                    <div class="editor-metadata__label">Tags</div>
                     <div data-island="tag-editor"
                          data-path="{% match file_path %}{% when Some with (p) %}{{ p }}{% when None %}{% endmatch %}"
                          data-tags="{{ own_tags }}"
                          data-inherited="{{ inherited_tags }}">
                         {% call tag_filter::skeleton(own_tags, inherited_tags, "add a tag…") %}
                     </div>
-                    <div class="editor-lock">
-                        {% if locked %}
-                        <span class="editor-lock__badge" title="Locked — edits and deletion are refused">🔒 Locked</span>
-                        {% endif %}
-                        <button type="button" id="lock-toggle" class="editor-lock__btn"
-                                data-locked="{{ locked }}"
-                                data-path="{% match file_path %}{% when Some with (p) %}{{ p }}{% when None %}{% endmatch %}">
-                            {% if locked %}Unlock{% else %}Lock{% endif %}
-                        </button>
-                    </div>
                 </div>
                 {% endif %}
-                <div class="editor-byline">
-                    <span id="save-status"></span>
-                </div>
                 {% when None %}
                 <div class="editor-empty" style="display:flex;align-items:center;justify-content:center;min-height:60vh;width:100%;">
                     <button type="button"
