@@ -1,3 +1,4 @@
+{%- import "partials/tag_filter.html" as tag_filter -%}
 <div class="search-layout p-6 pt-16 space-y-8">
     <header class="space-y-2">
         <h1 class="text-xl font-semibold">Search</h1>
@@ -21,12 +22,16 @@
                class="search-bar__input" />
         <input type="hidden" name="tags" value="{{ tag_param }}" />
 
-        <!-- WASM island: same tag picker as the tree filter + the tag editor -->
+        <!-- WASM island: same tag picker as the tree filter + the tag editor.
+             Pre-filled with a static skeleton so the bar doesn't jump when
+             the island hydrates. -->
         <div class="search-tag-picker"
              data-island="tag-filter"
              data-base="/search"
              data-query="q={{ query|urlencode }}"
-             data-selected="{{ tag_param }}"></div>
+             data-selected="{{ tag_param }}">
+            {% call tag_filter::skeleton(tag_param) %}
+        </div>
 
         <button type="submit" class="search-bar__submit">Search</button>
     </form>

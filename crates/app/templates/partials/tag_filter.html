@@ -1,0 +1,27 @@
+{#
+  Static skeleton mirroring the WASM TagPicker's mounted DOM (.tag-island >
+  chips + picker input). Rendered inside a `data-island="tag-filter"`
+  placeholder so the pane has its final geometry immediately — without it,
+  the empty placeholder collapses and the layout jumps when the island
+  hydrates after the htmx swap. mount_all() clears the placeholder before
+  the real picker renders. Class names must stay in lock-step with the
+  TagPicker component in crates/app/wasm/src/islands.rs.
+#}
+{% macro skeleton(selected) %}
+<div class="tag-island">
+    <div class="tag-island__chips">
+        {% if !selected.is_empty() %}
+        {% for t in selected.split(',') %}
+        <span class="tag-chip tag-chip--removable">
+            <span class="tag-chip__dot"></span>
+            <span class="tag-chip__name">{{ t }}</span>
+            <span class="tag-chip__remove">&times;</span>
+        </span>
+        {% endfor %}
+        {% endif %}
+    </div>
+    <div class="tag-island__picker">
+        <input type="text" class="tag-island__input" placeholder="filter by tag…" readonly tabindex="-1" />
+    </div>
+</div>
+{% endmacro %}

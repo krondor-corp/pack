@@ -636,5 +636,10 @@ fn take_unmounted(nodes: &web_sys::NodeList, i: u32) -> Option<web_sys::Element>
         return None;
     }
     el.set_attribute("data-island-mounted", "1").ok();
+    // Placeholders ship a server-rendered skeleton (see
+    // templates/partials/tag_filter.html) so the layout doesn't jump while
+    // the bundle loads; Yew renders alongside existing children rather than
+    // replacing them, so clear the skeleton before mounting.
+    el.set_inner_html("");
     Some(el)
 }

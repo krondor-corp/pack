@@ -9,6 +9,7 @@
   folder/new views). Entry links carry the active ?tags= filter through
   navigation so filtering survives folder clicks.
 #}
+{%- import "partials/tag_filter.html" as tag_filter -%}
 <aside id="tree-pane" class="tree-pane">
     <div class="tree-pane__header">
         <span class="tree-pane__title">Files</span>
@@ -20,8 +21,12 @@
         </button>
     </div>
     <div class="tree-filter">
-        <!-- WASM island: the same tag picker as search + the tag editor -->
-        <div data-island="tag-filter" data-base="/files" data-selected="{{ filter_tags }}"></div>
+        <!-- WASM island: the same tag picker as search + the tag editor.
+             Pre-filled with a static skeleton so the pane doesn't jump when
+             the island hydrates. -->
+        <div data-island="tag-filter" data-base="/files" data-selected="{{ filter_tags }}">
+            {% call tag_filter::skeleton(filter_tags) %}
+        </div>
     </div>
     {% if !filter_tags.is_empty() && tree.is_empty() %}
     <p class="tree-filter__empty">No files match this filter.</p>
