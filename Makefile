@@ -11,6 +11,7 @@ help: ## Show this help message
 	@echo '  dev:        Run the dev server with hot reload (confit secrets)'
 	@echo '  check:      Check all Rust code'
 	@echo '  install:    Install dependencies'
+	@echo '  install-cli: Build + install the pack CLI (~/.cargo/bin/pack)'
 	@echo '  build:      Build all Rust packages'
 	@echo '  test:       Run all tests'
 	@echo '  lint:       Run clippy linter'
@@ -119,6 +120,10 @@ check: ## Check all Rust code
 .PHONY: install
 install: ## Install dependencies
 	cargo fetch
+
+.PHONY: install-cli
+install-cli: ## Build and install the pack CLI into ~/.cargo/bin
+	cargo install --path crates/cli --locked
 
 .PHONY: validate
 validate: ## Validate all config values resolve (production stage — tf:// and deploy creds are per-stage)
