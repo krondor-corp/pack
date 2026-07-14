@@ -62,10 +62,6 @@
                 <span class="tree-item__dot" style="background: {{ c.color }}" title="{{ c.name }}"></span>
                 {% endfor %}
             </span>
-            <button type="button" class="tree-item__tagbtn" aria-label="Edit folder tags"
-                    title="Folder tags — inherited by everything inside" tabindex="-1">
-                <uk-icon icon="tag" ratio="0.55"></uk-icon>
-            </button>
         </div>
         {% else %}
         <a href="/files{{ entry.path }}{{ filter_qs }}"
@@ -132,6 +128,19 @@
         <div class="dialog__actions">
             <button type="button" id="new-folder-cancel" class="dialog__btn">Cancel</button>
             <button type="button" id="new-folder-submit" class="dialog__btn dialog__btn--primary">Create</button>
+        </div>
+    </form>
+</dialog>
+
+<dialog id="rename-dialog" class="dialog">
+    <form method="dialog" class="dialog__form">
+        <h2 class="dialog__title">Rename</h2>
+        <label class="dialog__label" for="rename-input">Name</label>
+        <input id="rename-input" class="dialog__input" type="text" autocomplete="off" />
+        <p id="rename-error" class="dialog__error" hidden></p>
+        <div class="dialog__actions">
+            <button type="button" id="rename-cancel" class="dialog__btn">Cancel</button>
+            <button type="button" id="rename-submit" class="dialog__btn dialog__btn--primary">Rename</button>
         </div>
     </form>
 </dialog>

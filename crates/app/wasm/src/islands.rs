@@ -418,6 +418,7 @@ fn tag_editor(props: &TagEditorProps) -> Html {
             let color = color_of(&available, &name);
             html! {
                 <span class="tag-chip tag-chip--inherited" title="Inherited from a parent folder">
+                    <uk-icon icon="folder" ratio="0.5" class="tag-chip__glyph"></uk-icon>
                     <span class="tag-chip__dot" style={format!("background:{color}")}></span>
                     <span class="tag-chip__name">{ name }</span>
                 </span>

@@ -79,7 +79,7 @@ pub async fn load(
     let folder_tags: std::collections::HashMap<String, Vec<String>> =
         sqlx::query_as::<_, (String, Vec<String>)>(
             "SELECT path, tags FROM fs_node_with_tags \
-             WHERE user_id = $1 AND type = 'folder' AND archived_at IS NULL",
+             WHERE user_id = $1 AND type = 'folder'",
         )
         .bind(user_id)
         .fetch_all(&**db)

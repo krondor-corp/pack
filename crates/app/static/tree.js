@@ -4,6 +4,7 @@ export function initTree() {
 
     initCollapse(list);
     initTagPopover(list);
+    initContextMenu(list);
 
     const newFolderBtn = document.getElementById("new-folder-btn");
     const dialog = document.getElementById("new-folder-dialog");
@@ -274,6 +275,8 @@ function initCollapse(list) {
 // ── Folder tag popover ──────────────────────────────────────────────────
 // The SAME tag-editor island as the document editor, mounted on demand in a
 // popover anchored to the folder row. No dedicated folder page.
+let __openTagPopover = null;
+
 function initTagPopover(list) {
     let popover = null;
 
@@ -315,12 +318,7 @@ function initTagPopover(list) {
         if (popover && !e.target.closest(".tree-tag-popover")) closePopover();
     }
 
-    list.addEventListener("click", (e) => {
-        const btn = e.target.closest(".tree-item__tagbtn");
-        if (!btn) return;
-        e.preventDefault();
-        e.stopPropagation();
-        const row = btn.closest(".tree-item[data-path]");
+    __openTagPopover = (row) => {
         if (!row) return;
         if (popover && popover.dataset.forPath === row.dataset.path) {
             closePopover();
@@ -347,6 +345,157 @@ function initTagPopover(list) {
         document.addEventListener("mousedown", onOutside, true);
         const inp = popover.querySelector("input");
         if (inp) inp.focus();
-    }, true);
+    };
 }
 
+
+// ── Context menu ────────────────────────────────────────────────────────
+// Right-click on a tree row: the one place for row-level actions. Replaces
+// per-action hover buttons.
+function initContextMenu(list) {
+    let menu = null;
+
+    function closeMenu() {
+        if (menu) { menu.remove(); menu = null; }
+        document.removeEventListener("mousedown", onOutside, true);
+        document.removeEventListener("keydown", onEscape, true);
+    }
+    function onOutside(e) {
+        if (menu && !e.target.closest(".ctx-menu")) closeMenu();
+    }
+    function onEscape(e) {
+        if (e.key === "Escape") closeMenu();
+    }
+
+    function item(label, icon, onPick) {
+        const el = document.createElement("button");
+        el.type = "button";
+        el.className = "ctx-menu__item";
+        el.innerHTML = `<uk-icon icon="${icon}" ratio="0.7"></uk-icon><span>${label}</span>`;
+        el.addEventListener("click", () => { closeMenu(); onPick(); });
+        return el;
+    }
+
+    function refreshMain() {
+        if (window.htmx) {
+            window.htmx.ajax("GET", window.location.pathname + window.location.search, {
+                target: "#main-content",
+                swap: "innerHTML",
+            });
+        } else {
+            window.location.reload();
+        }
+    }
+
+    async function rpc(method, params) {
+        const res = await fetch("/rpc", {
+            method: "POST",
+            credentials: "same-origin",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
+        });
+        const body = await res.json();
+        if (body.error) throw new Error(body.error.message || "rpc error");
+        return body.result;
+    }
+
+    async function doDelete(path, isFolder) {
+        const what = isFolder ? `folder ${path} and everything inside it` : path;
+        if (!window.confirm(`Delete ${what}?`)) return;
+        try {
+            await rpc("fs_rm", { path, recursive: isFolder });
+            if (!isFolder && window.location.pathname.startsWith("/files" + path)) {
+                if (window.htmx) {
+                    window.htmx.ajax("GET", "/files", { target: "#main-content", swap: "innerHTML" });
+                    history.pushState({}, "", "/files");
+                    return;
+                }
+            }
+            refreshMain();
+        } catch (e) {
+            if (window.toast) window.toast("error", "Delete failed", String(e.message || e));
+        }
+    }
+
+    function openRename(row) {
+        const dialog = document.getElementById("rename-dialog");
+        const input = document.getElementById("rename-input");
+        const error = document.getElementById("rename-error");
+        const submit = document.getElementById("rename-submit");
+        const cancel = document.getElementById("rename-cancel");
+        if (!dialog || !input || !submit) return;
+        const src = row.dataset.path;
+        const parent = src.slice(0, src.lastIndexOf("/")) || "";
+        input.value = src.slice(src.lastIndexOf("/") + 1);
+        error.hidden = true;
+        submit.disabled = false;
+
+        const doRename = async () => {
+            const name = input.value.trim();
+            if (!name) { error.textContent = "Name is required"; error.hidden = false; return; }
+            if (name.includes("/")) { error.textContent = "Name cannot contain /"; error.hidden = false; return; }
+            submit.disabled = true;
+            try {
+                const res = await fetch(`/files/mv/${encodeURIComponent(src.slice(1)).replace(/%2F/g, "/")}`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ dst: `${parent}/${name}` }),
+                });
+                const json = await res.json();
+                if (res.ok && json.ok) { dialog.close(); refreshMain(); }
+                else { error.textContent = json.error || "rename failed"; error.hidden = false; submit.disabled = false; }
+            } catch (_) {
+                error.textContent = "rename failed"; error.hidden = false; submit.disabled = false;
+            }
+        };
+        submit.onclick = doRename;
+        cancel.onclick = () => dialog.close();
+        input.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); doRename(); } };
+        dialog.showModal();
+        input.select();
+    }
+
+    list.addEventListener("contextmenu", (e) => {
+        const row = e.target.closest(".tree-item[data-path]");
+        if (!row) return;
+        e.preventDefault();
+        closeMenu();
+
+        const isFolder = row.dataset.kind === "folder";
+        const path = row.dataset.path;
+
+        menu = document.createElement("div");
+        menu.className = "ctx-menu";
+        if (isFolder) {
+            menu.appendChild(item("Edit tags…", "tag", () => {
+                if (__openTagPopover) __openTagPopover(row);
+            }));
+            menu.appendChild(item("New file inside", "file-plus", () => {
+                const trigger = document.querySelector('[data-action="new-file"]');
+                if (trigger) trigger.click();
+                const select = document.getElementById("new-file-folder");
+                if (select) select.value = path;
+            }));
+            menu.appendChild(item("New folder inside", "folder-plus", () => {
+                const btn = document.getElementById("new-folder-btn");
+                if (btn) btn.click();
+                const input = document.getElementById("new-folder-input");
+                if (input) { input.value = path + "/"; input.focus(); }
+            }));
+        }
+        menu.appendChild(item("Rename…", "pencil", () => openRename(row)));
+        menu.appendChild(item("Copy path", "clipboard", () => {
+            if (navigator.clipboard) navigator.clipboard.writeText(path);
+        }));
+        menu.appendChild(item("Delete…", "trash-2", () => doDelete(path, isFolder)));
+
+        document.body.appendChild(menu);
+        // Position at the cursor, nudged inside the viewport.
+        const mw = menu.offsetWidth, mh = menu.offsetHeight;
+        menu.style.left = Math.min(e.clientX, window.innerWidth - mw - 8) + "px";
+        menu.style.top = Math.min(e.clientY, window.innerHeight - mh - 8) + "px";
+
+        document.addEventListener("mousedown", onOutside, true);
+        document.addEventListener("keydown", onEscape, true);
+    });
+}
