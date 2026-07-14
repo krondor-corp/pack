@@ -41,7 +41,9 @@
     {% if (!filter_tags.is_empty() || !filter_q.is_empty()) && tree.is_empty() %}
     <p class="tree-filter__empty">No files match this filter.</p>
     {% endif %}
-    <nav id="tree-list" class="tree-pane__list" data-drop-root="/">
+    <nav id="tree-list" class="tree-pane__list" data-drop-root="/"
+         data-filtered="{% if !filter_tags.is_empty() || !filter_q.is_empty() %}true{% else %}false{% endif %}"
+         data-active="{% match file_path %}{% when Some with (p) %}{{ p }}{% when None %}{% endmatch %}">
         {% for entry in tree %}
         {% if entry.is_folder %}
         <div class="tree-item tree-item--folder"
@@ -52,6 +54,9 @@
              hx-target="#main-content"
              hx-push-url="true"
              style="padding-left: {{ 8 + entry.depth * 14 }}px;">
+            <button type="button" class="tree-item__chev" aria-label="Collapse folder" tabindex="-1">
+                <uk-icon icon="chevron-down" ratio="0.55"></uk-icon>
+            </button>
             <uk-icon icon="folder" ratio="0.6" class="tree-item__icon"></uk-icon>
             <span class="tree-item__name">{{ entry.name }}</span>
         </div>
