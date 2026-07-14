@@ -416,28 +416,18 @@ function initRefLinks(editorRoot) {
     // Ref links (inserted by the @ picker) use a `ref:` pseudo-scheme the
     // browser can't follow. We navigate via /refs/resolve instead.
     //
-    // The editor (Milkdown/Crepe over ProseMirror) treats an <a> as editable
-    // inline content: clicking it places the caret inside and triggers the
-    // link-edit tooltip — both cause a visible layout shift. We mark ref
-    // anchors `contenteditable="false"` so the editor treats them as atoms,
-    // and intercept pointer events at window capture so Crepe never sees them.
+    // IMPORTANT: never mutate the DOM inside .ProseMirror here. An earlier
+    // version stamped ref anchors with contenteditable="false" from a
+    // MutationObserver; ProseMirror's own DOMObserver saw the foreign
+    // mutation, re-rendered the inline content (dropping the stamps), our
+    // observer re-stamped, and the page livelocked until the tab died on
+    // any document containing a ref. Styling comes from the CSS attribute
+    // selector (a[href^="ref:"]); caret placement and Crepe's link tooltip
+    // are prevented by intercepting pointer events at window capture,
+    // before the editor ever sees them.
     function findRefAnchor(target) {
         return (target && target.closest && target.closest('a[href^="ref:"]')) || null;
     }
-
-    function lockRefAnchors() {
-        editorRoot.querySelectorAll('a[href^="ref:"]').forEach((a) => {
-            if (a.getAttribute("contenteditable") !== "false") {
-                a.setAttribute("contenteditable", "false");
-            }
-            a.classList.add("doc-ref");
-            a.setAttribute("draggable", "false");
-        });
-    }
-
-    lockRefAnchors();
-    const mo = new MutationObserver(lockRefAnchors);
-    mo.observe(editorRoot, { childList: true, subtree: true, attributes: true, attributeFilter: ["href"] });
 
     function block(e) {
         if (!findRefAnchor(e.target)) return;

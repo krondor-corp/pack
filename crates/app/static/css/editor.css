@@ -694,10 +694,9 @@
 
 /* Inline doc references (inserted by the @ picker). Styled as a compact
    chip so they read as a distinct entity from ordinary links and are an
-   obvious click target. `pointer-events: auto` keeps clicks addressable
-   even though the ProseMirror/Milkdown caret can't enter them (the JS
-   handler marks them contenteditable="false"). */
-.ProseMirror a.doc-ref,
+   obvious click target. Selected purely by href attribute — the JS must
+   NOT stamp classes/attributes onto anchors inside .ProseMirror (that
+   fights ProseMirror's DOMObserver and livelocks; see initRefLinks). */
 .ProseMirror a[href^="ref:"] {
     display: inline-block;
     padding: 0 0.35em;
@@ -709,9 +708,9 @@
     line-height: 1.4;
     cursor: pointer;
     user-select: none;
+    -webkit-user-drag: none;
 }
 
-.ProseMirror a.doc-ref:hover,
 .ProseMirror a[href^="ref:"]:hover {
     background: hsl(var(--accent));
     color: hsl(var(--accent-foreground));
