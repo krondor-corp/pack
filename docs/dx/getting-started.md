@@ -40,7 +40,7 @@ Pack uses Google OAuth. In dev, the seeded admin (`al@krondor.org`) maps to a st
 
 ## Write your first document
 
-`http://localhost:43050/files` (on `main`; `make dev` prints your worktree's port) is the file browser. Click **New file**, enter a path like `/notes/hello.md`, type something in the Milkdown editor, wait two seconds. The byline shows "Saved".
+`http://localhost:43050/files` (on `main`; `make dev` prints your worktree's port) is the file browser. Click **+**, enter a path like `/notes/hello.md` (folders in the path are created automatically), type something in the Milkdown editor, wait two seconds. The byline shows "Saved".
 
 What just happened:
 

@@ -24,18 +24,10 @@
 .tree-pane__header {
     display: flex;
     align-items: center;
+    justify-content: flex-end;
     gap: 0.5rem;
-    padding: 0.75rem 0.75rem 0.5rem;
+    padding: 0.5rem 0.5rem 0.25rem;
     flex-shrink: 0;
-}
-
-.tree-pane__title {
-    font-size: 0.75rem;
-    font-weight: 500;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    color: hsl(var(--muted-foreground));
-    flex: 1;
 }
 
 .tree-pane__action {

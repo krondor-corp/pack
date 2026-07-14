@@ -11,12 +11,8 @@
 #}
 <aside id="tree-pane" class="tree-pane">
     <div class="tree-pane__header">
-        <span class="tree-pane__title">Files</span>
-        <button id="new-file-btn" type="button" class="tree-pane__action" data-action="new-file" aria-label="New file" title="New file">
-            <uk-icon icon="file-plus" ratio="0.7"></uk-icon>
-        </button>
-        <button id="new-folder-btn" class="tree-pane__action" aria-label="New folder" title="New folder">
-            <uk-icon icon="folder-plus" ratio="0.7"></uk-icon>
+        <button id="new-file-btn" type="button" class="tree-pane__action" data-action="new-file" aria-label="New document" title="New document">
+            <uk-icon icon="plus" ratio="0.8"></uk-icon>
         </button>
     </div>
     {% if !filter_tags.is_empty() || !filter_q.is_empty() %}
@@ -147,15 +143,14 @@
 
 <dialog id="new-file-dialog" class="dialog">
     <form method="dialog" class="dialog__form">
-        <h2 class="dialog__title">New file</h2>
-        <label class="dialog__label" for="new-file-name">Name</label>
-        <input id="new-file-name"
+        <h2 class="dialog__title">New document</h2>
+        <label class="dialog__label" for="new-file-path">Path</label>
+        <input id="new-file-path"
                class="dialog__input"
                type="text"
-               placeholder="hello.md"
+               placeholder="/notes/idea.md"
                autocomplete="off" />
-        <label class="dialog__label" for="new-file-folder">Folder</label>
-        <select id="new-file-folder" class="dialog__input"></select>
+        <p class="dialog__note">Folders in the path are created automatically.</p>
         <p id="new-file-error" class="dialog__error" hidden></p>
         <div class="dialog__actions">
             <button type="button" id="new-file-cancel" class="dialog__btn">Cancel</button>

@@ -6,7 +6,6 @@ export function initTree() {
     initTagPopover(list);
     initContextMenu(list);
 
-    const newFolderBtn = document.getElementById("new-folder-btn");
     const dialog = document.getElementById("new-folder-dialog");
     const dialogInput = document.getElementById("new-folder-input");
     const dialogError = document.getElementById("new-folder-error");
@@ -50,15 +49,7 @@ export function initTree() {
         }
     }
 
-    if (newFolderBtn && dialog) {
-        newFolderBtn.addEventListener("click", () => {
-            clearError();
-            dialogInput.value = "";
-            dialogSubmit.disabled = false;
-            dialog.showModal();
-            dialogInput.focus();
-        });
-
+    if (dialog) {
         dialogCancel?.addEventListener("click", () => dialog.close());
 
         dialogSubmit?.addEventListener("click", submitNewFolder);
@@ -72,8 +63,7 @@ export function initTree() {
 
     const newFileTriggers = document.querySelectorAll('[data-action="new-file"]');
     const fileDialog = document.getElementById("new-file-dialog");
-    const fileNameInput = document.getElementById("new-file-name");
-    const fileFolderSelect = document.getElementById("new-file-folder");
+    const filePathInput = document.getElementById("new-file-path");
     const fileError = document.getElementById("new-file-error");
     const fileSubmit = document.getElementById("new-file-submit");
     const fileCancel = document.getElementById("new-file-cancel");
@@ -90,25 +80,11 @@ export function initTree() {
         fileError.hidden = true;
     }
 
-    function populateFolderOptions() {
-        if (!fileFolderSelect) return;
-        const folders = new Set(["/"]);
-        list.querySelectorAll('.tree-item--folder[data-path]').forEach(el => {
-            folders.add(el.dataset.path);
-        });
-        const sorted = Array.from(folders).sort();
-        fileFolderSelect.innerHTML = sorted
-            .map(p => `<option value="${p}">${p}</option>`)
-            .join("");
-        fileFolderSelect.value = "/";
-    }
-
     async function submitNewFile() {
-        const name = (fileNameInput?.value || "").trim();
-        if (!name) { showFileError("Name is required"); return; }
-        if (name.includes("/")) { showFileError("Name cannot contain /"); return; }
-        const folder = fileFolderSelect?.value || "/";
-        const path = folder === "/" ? `/${name}` : `${folder}/${name}`;
+        const raw = (filePathInput?.value || "").trim();
+        if (!raw) { showFileError("Path is required"); return; }
+        const path = raw.startsWith("/") ? raw : `/${raw}`;
+        if (path.endsWith("/")) { showFileError("Path must name a document"); return; }
 
         fileSubmit.disabled = true;
         try {
@@ -135,23 +111,42 @@ export function initTree() {
         }
     }
 
+    // Openers are shared with the context menus, which prefill the path.
+    function openFileDialog(prefill) {
+        if (!fileDialog) return;
+        clearFileError();
+        if (filePathInput) filePathInput.value = prefill || "/";
+        fileSubmit.disabled = false;
+        fileDialog.showModal();
+        filePathInput?.focus();
+        // Caret at the end so typing continues the prefilled prefix.
+        if (filePathInput) {
+            const n = filePathInput.value.length;
+            filePathInput.setSelectionRange(n, n);
+        }
+    }
+    function openFolderDialog(prefill) {
+        if (!dialog) return;
+        clearError();
+        dialogInput.value = prefill || "/";
+        dialogSubmit.disabled = false;
+        dialog.showModal();
+        dialogInput.focus();
+        const n = dialogInput.value.length;
+        dialogInput.setSelectionRange(n, n);
+    }
+    window.__packOpenFileDialog = openFileDialog;
+    window.__packOpenFolderDialog = openFolderDialog;
+
     if (newFileTriggers.length && fileDialog) {
-        const openFileDialog = () => {
-            clearFileError();
-            if (fileNameInput) fileNameInput.value = "";
-            populateFolderOptions();
-            fileSubmit.disabled = false;
-            fileDialog.showModal();
-            fileNameInput?.focus();
-        };
-        newFileTriggers.forEach(el => el.addEventListener("click", openFileDialog));
+        newFileTriggers.forEach(el => el.addEventListener("click", () => openFileDialog("/")));
 
         fileCancel?.addEventListener("click", () => fileDialog.close());
         fileSubmit?.addEventListener("click", submitNewFile);
-        fileNameInput?.addEventListener("keydown", (e) => {
+        filePathInput?.addEventListener("keydown", (e) => {
             if (e.key === "Enter") { e.preventDefault(); submitNewFile(); }
         });
-        fileNameInput?.addEventListener("input", clearFileError);
+        filePathInput?.addEventListener("input", clearFileError);
     }
 
     function nameOf(path) {
@@ -457,7 +452,26 @@ function initContextMenu(list) {
 
     list.addEventListener("contextmenu", (e) => {
         const row = e.target.closest(".tree-item[data-path]");
-        if (!row) return;
+        if (!row) {
+            // Empty space below the rows: root-level creation.
+            e.preventDefault();
+            closeMenu();
+            menu = document.createElement("div");
+            menu.className = "ctx-menu";
+            menu.appendChild(item("New file", "file-plus", () => {
+                if (window.__packOpenFileDialog) window.__packOpenFileDialog("/");
+            }));
+            menu.appendChild(item("New folder", "folder-plus", () => {
+                if (window.__packOpenFolderDialog) window.__packOpenFolderDialog("/");
+            }));
+            document.body.appendChild(menu);
+            const mw0 = menu.offsetWidth, mh0 = menu.offsetHeight;
+            menu.style.left = Math.min(e.clientX, window.innerWidth - mw0 - 8) + "px";
+            menu.style.top = Math.min(e.clientY, window.innerHeight - mh0 - 8) + "px";
+            document.addEventListener("mousedown", onOutside, true);
+            document.addEventListener("keydown", onEscape, true);
+            return;
+        }
         e.preventDefault();
         closeMenu();
 
@@ -471,16 +485,10 @@ function initContextMenu(list) {
                 if (__openTagPopover) __openTagPopover(row);
             }));
             menu.appendChild(item("New file inside", "file-plus", () => {
-                const trigger = document.querySelector('[data-action="new-file"]');
-                if (trigger) trigger.click();
-                const select = document.getElementById("new-file-folder");
-                if (select) select.value = path;
+                if (window.__packOpenFileDialog) window.__packOpenFileDialog(path + "/");
             }));
             menu.appendChild(item("New folder inside", "folder-plus", () => {
-                const btn = document.getElementById("new-folder-btn");
-                if (btn) btn.click();
-                const input = document.getElementById("new-folder-input");
-                if (input) { input.value = path + "/"; input.focus(); }
+                if (window.__packOpenFolderDialog) window.__packOpenFolderDialog(path + "/");
             }));
         }
         menu.appendChild(item("Rename…", "pencil", () => openRename(row)));

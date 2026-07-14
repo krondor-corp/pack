@@ -229,3 +229,9 @@
     .home-features__inner { grid-template-columns: 1fr; gap: 2rem; }
     .home-features { padding: 2.5rem 0 3.5rem; }
 }
+
+.dialog__note {
+    font-size: 0.72rem;
+    color: hsl(var(--muted-foreground));
+    margin: -0.25rem 0 0.5rem;
+}
