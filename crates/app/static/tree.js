@@ -238,53 +238,13 @@ export function initTree() {
 }
 
 // ── Folder collapse ─────────────────────────────────────────────────────
-// Client-side: the tree is a flat indented list, so "collapsed" = hide every
-// row whose path sits under the folder. State persists in localStorage and
-// re-applies after each htmx swap. While a search/tag filter is active the
-// tree is already pruned to matches, so collapse is suspended.
+// The chevron toggles a path in localStorage; the APPLICATION of that state
+// lives in a synchronous inline script in tree_pane.html (so it runs before
+// first paint — an async-imported applier here blipped on every swap).
 const COLLAPSE_KEY = "tree-collapsed";
-
-function loadCollapsed() {
-    try {
-        return new Set(JSON.parse(localStorage.getItem(COLLAPSE_KEY) || "[]"));
-    } catch (_) {
-        return new Set();
-    }
-}
-
-function saveCollapsed(set) {
-    try {
-        localStorage.setItem(COLLAPSE_KEY, JSON.stringify([...set]));
-    } catch (_) { /* private mode etc. — collapse just won't persist */ }
-}
 
 function initCollapse(list) {
     if (list.dataset.filtered === "true") return;
-
-    const collapsed = loadCollapsed();
-
-    // Never hide the active document: expand its ancestors.
-    const active = list.dataset.active || "";
-    if (active) {
-        for (const path of [...collapsed]) {
-            if (active.startsWith(path + "/")) collapsed.delete(path);
-        }
-    }
-
-    function apply() {
-        const rows = list.querySelectorAll(".tree-item[data-path]");
-        rows.forEach((row) => {
-            const path = row.dataset.path;
-            let hidden = false;
-            for (const c of collapsed) {
-                if (path.startsWith(c + "/")) { hidden = true; break; }
-            }
-            row.hidden = hidden;
-            if (row.dataset.kind === "folder") {
-                row.classList.toggle("tree-item--collapsed", collapsed.has(path));
-            }
-        });
-    }
 
     list.addEventListener("click", (e) => {
         const chev = e.target.closest(".tree-item__chev");
@@ -294,11 +254,16 @@ function initCollapse(list) {
         const row = chev.closest(".tree-item[data-path]");
         if (!row) return;
         const path = row.dataset.path;
-        if (collapsed.has(path)) collapsed.delete(path);
-        else collapsed.add(path);
-        saveCollapsed(collapsed);
-        apply();
+        let collapsed;
+        try {
+            collapsed = JSON.parse(localStorage.getItem(COLLAPSE_KEY) || "[]");
+        } catch (_) { collapsed = []; }
+        const idx = collapsed.indexOf(path);
+        if (idx === -1) collapsed.push(path);
+        else collapsed.splice(idx, 1);
+        try {
+            localStorage.setItem(COLLAPSE_KEY, JSON.stringify(collapsed));
+        } catch (_) { /* private mode — toggle still applies below */ }
+        if (window.__packApplyTreeCollapse) window.__packApplyTreeCollapse();
     }, true);
-
-    apply();
 }

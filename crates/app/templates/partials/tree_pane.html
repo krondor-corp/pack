@@ -76,6 +76,40 @@
         {% endif %}
         {% endfor %}
     </nav>
+    <script>
+        /* Apply collapsed-folder state SYNCHRONOUSLY, before first paint —
+           tree.js loads via async import(), which is too late and blipped.
+           Redefined on every swap; tree.js calls it after toggling. */
+        (function () {
+            var list = document.getElementById("tree-list");
+            if (!list) return;
+            window.__packApplyTreeCollapse = function () {
+                if (list.dataset.filtered === "true") return;
+                var collapsed;
+                try {
+                    collapsed = JSON.parse(localStorage.getItem("tree-collapsed") || "[]");
+                } catch (_) { collapsed = []; }
+                var active = list.dataset.active || "";
+                if (active) {
+                    collapsed = collapsed.filter(function (c) {
+                        return !(active.indexOf(c + "/") === 0);
+                    });
+                }
+                var rows = list.querySelectorAll(".tree-item[data-path]");
+                rows.forEach(function (row) {
+                    var path = row.dataset.path;
+                    var hidden = collapsed.some(function (c) {
+                        return path.indexOf(c + "/") === 0;
+                    });
+                    row.hidden = hidden;
+                    if (row.dataset.kind === "folder") {
+                        row.classList.toggle("tree-item--collapsed", collapsed.indexOf(path) !== -1);
+                    }
+                });
+            };
+            window.__packApplyTreeCollapse();
+        })();
+    </script>
 </aside>
 
 <dialog id="new-folder-dialog" class="dialog">
