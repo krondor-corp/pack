@@ -3,6 +3,7 @@ export function initTree() {
     if (!list) return;
 
     initCollapse(list);
+    initTagPopover(list);
 
     const newFolderBtn = document.getElementById("new-folder-btn");
     const dialog = document.getElementById("new-folder-dialog");
@@ -247,12 +248,14 @@ function initCollapse(list) {
     if (list.dataset.filtered === "true") return;
 
     list.addEventListener("click", (e) => {
-        const chev = e.target.closest(".tree-item__chev");
-        if (!chev) return;
+        // The tag button opens the in-place editor, not a toggle.
+        if (e.target.closest(".tree-item__tagbtn")) return;
+        // Folder rows toggle collapse anywhere on the row (they no longer
+        // navigate — folder tags are edited in place via the tag button).
+        const row = e.target.closest('.tree-item[data-kind="folder"][data-path]');
+        if (!row) return;
         e.preventDefault();
         e.stopPropagation();
-        const row = chev.closest(".tree-item[data-path]");
-        if (!row) return;
         const path = row.dataset.path;
         let collapsed;
         try {
@@ -267,3 +270,83 @@ function initCollapse(list) {
         if (window.__packApplyTreeCollapse) window.__packApplyTreeCollapse();
     }, true);
 }
+
+// ── Folder tag popover ──────────────────────────────────────────────────
+// The SAME tag-editor island as the document editor, mounted on demand in a
+// popover anchored to the folder row. No dedicated folder page.
+function initTagPopover(list) {
+    let popover = null;
+
+    function closePopover() {
+        if (!popover) return;
+        const path = popover.dataset.forPath;
+        popover.remove();
+        popover = null;
+        document.removeEventListener("mousedown", onOutside, true);
+        refreshDots(path);
+    }
+
+    async function refreshDots(path) {
+        // Reflect edits back onto the row without re-rendering the tree.
+        try {
+            const res = await fetch("/rpc", {
+                method: "POST",
+                credentials: "same-origin",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "get_tags", params: { path } }),
+            });
+            const body = await res.json();
+            const tags = (body.result && body.result.tags) || [];
+            const row = list.querySelector(`.tree-item[data-kind="folder"][data-path="${CSS.escape(path)}"]`);
+            if (!row) return;
+            row.dataset.tags = tags.join(",");
+            const dots = row.querySelector(".tree-item__dots");
+            if (dots) {
+                // Colors come with the island's registry cache next render;
+                // neutral dots here are refreshed on the next tree load.
+                dots.innerHTML = tags
+                    .map((t) => `<span class="tree-item__dot" title="${t}"></span>`)
+                    .join("");
+            }
+        } catch (_) { /* dots refresh is cosmetic */ }
+    }
+
+    function onOutside(e) {
+        if (popover && !e.target.closest(".tree-tag-popover")) closePopover();
+    }
+
+    list.addEventListener("click", (e) => {
+        const btn = e.target.closest(".tree-item__tagbtn");
+        if (!btn) return;
+        e.preventDefault();
+        e.stopPropagation();
+        const row = btn.closest(".tree-item[data-path]");
+        if (!row) return;
+        if (popover && popover.dataset.forPath === row.dataset.path) {
+            closePopover();
+            return;
+        }
+        closePopover();
+
+        popover = document.createElement("div");
+        popover.className = "tree-tag-popover";
+        popover.dataset.forPath = row.dataset.path;
+        const island = document.createElement("div");
+        island.setAttribute("data-island", "tag-editor");
+        island.setAttribute("data-path", row.dataset.path);
+        island.setAttribute("data-tags", row.dataset.tags || "");
+        island.setAttribute("data-inherited", "");
+        popover.appendChild(island);
+        const hint = document.createElement("div");
+        hint.className = "tree-tag-popover__hint";
+        hint.textContent = "Inherited by everything inside this folder";
+        popover.appendChild(hint);
+
+        row.insertAdjacentElement("afterend", popover);
+        if (window.__packMountIslands) window.__packMountIslands();
+        document.addEventListener("mousedown", onOutside, true);
+        const inp = popover.querySelector("input");
+        if (inp) inp.focus();
+    }, true);
+}
+

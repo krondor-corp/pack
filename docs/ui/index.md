@@ -32,8 +32,9 @@ Current components (all in `src/lib.rs`):
 - **`TagEditor`** (`data-island="tag-editor"`) — the picker wired to
   `get_tags`/`set_tags`: edits a document or folder's own tags; shows
   inherited (ancestor-folder) tags read-only; unknown typed names open a
-  create-tag modal. Mounted in the document editor's metadata slot and the
-  folder view.
+  create-tag modal. Mounted in the document editor's metadata slot, and on
+  demand in the tree's folder-tag popover (folders have no page of their
+  own — their tags are edited on the row).
 
 (Filtering the tree by tags is NOT an island: the ⌘K palette composes the
 filter and the tree renders it server-side as an active-filter strip.)

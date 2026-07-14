@@ -59,9 +59,11 @@ stamped. See `Ctx::stamp_tags`.
 
 ### The UI
 
-- **Editor / folder view** — the WASM chip editor (see [ui](../ui/index.md))
-  for own tags; inherited tags shown muted; typing an unknown name offers
-  "Create …" with a color swatch modal.
+- **Editor** — the WASM chip editor (see [ui](../ui/index.md)) for own
+  tags; inherited tags shown muted; typing an unknown name offers "Create …"
+  with a color swatch modal.
+- **Folders** — no dedicated page: tag dots show on the folder's tree row,
+  and the tag button (on hover) opens the same chip editor in a popover.
 - **Filtering** — composed in the ⌘K palette (`#tag` tokens, mixable with
   free text) and committed as a persistent view filter on the file tree,
   matching `effective_tags`; only registered tags apply.

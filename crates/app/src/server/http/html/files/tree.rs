@@ -18,6 +18,9 @@ pub struct TreeEntry {
     pub name: String,
     pub depth: usize,
     pub is_folder: bool,
+    /// A folder's OWN tags (name + registry color) — rendered as dots on the
+    /// row and edited in place via the tag popover. Empty for documents.
+    pub tags: Vec<FilterChip>,
 }
 
 /// `?tags=a,b&q=...` query params: the persistent view filter. Composed by
@@ -72,6 +75,27 @@ pub async fn load(
         }
     };
 
+    // Folders' own tags, for the row dots + in-place editor.
+    let folder_tags: std::collections::HashMap<String, Vec<String>> =
+        sqlx::query_as::<_, (String, Vec<String>)>(
+            "SELECT path, tags FROM fs_node_with_tags \
+             WHERE user_id = $1 AND type = 'folder' AND archived_at IS NULL",
+        )
+        .bind(user_id)
+        .fetch_all(&**db)
+        .await
+        .unwrap_or_default()
+        .into_iter()
+        .collect();
+    let registry = TagDefinition::list(user_id, db).await.unwrap_or_default();
+    let color_of = |name: &str| -> String {
+        registry
+            .iter()
+            .find(|d| d.name().as_str() == name)
+            .map(|d| d.color().to_string())
+            .unwrap_or_else(|| "hsl(30 5% 50%)".to_string())
+    };
+
     // Collect: path -> is_folder. Real rows first.
     let mut map: BTreeMap<String, bool> = BTreeMap::new();
     for (path, is_folder) in &nodes {
@@ -105,11 +129,28 @@ pub async fn load(
             let fs_path = FsPath::new(&path).ok()?;
             let depth = path.matches('/').count().saturating_sub(1);
             let name = fs_path.name().to_string();
+            let tags = if is_folder {
+                folder_tags
+                    .get(&path)
+                    .map(|names| {
+                        names
+                            .iter()
+                            .map(|n| FilterChip {
+                                name: n.clone(),
+                                color: color_of(n),
+                            })
+                            .collect()
+                    })
+                    .unwrap_or_default()
+            } else {
+                Vec::new()
+            };
             Some(TreeEntry {
                 path: fs_path,
                 name,
                 depth,
                 is_folder,
+                tags,
             })
         })
         .collect()

@@ -6,36 +6,9 @@ use axum::response::{Html, IntoResponse, Redirect};
 
 use crate::server::http::auth::RequireUser;
 use crate::server::http::html::files::template::{tag_csvs, FileFormTemplate};
-use crate::server::http::html::files::tree::{self, parse_filter, FilterQuery, TreeEntry};
+use crate::server::http::html::files::tree::{self, parse_filter, FilterQuery};
 use crate::server::http::html::{is_htmx, wrap};
 use crate::state::AppState;
-
-/// Folder view: the same editor-layout shell (tree kept), with the folder's
-/// tag editor (WASM island) in the editor space. Rendered when a folder path
-/// is opened; documents still open in the document editor.
-#[derive(Template)]
-#[template(path = "pages/files/folder.html")]
-struct FolderViewTemplate {
-    path: String,
-    tree: Vec<TreeEntry>,
-    /// Active tree filter (comma-separated) — the shared tree_pane partial
-    /// needs it, and folder navigation must not drop the filter.
-    filter_tags: String,
-    /// Always `None` here; the shared partial highlights the active document.
-    file_path: Option<FsPath>,
-    /// Active free-text filter (the palette's committed search).
-    filter_q: String,
-    /// Prebuilt `?tags=…&q=…` suffix tree links carry.
-    filter_qs: String,
-    /// Filter tags resolved to chips (name + registry color).
-    filter_chips: Vec<tree::FilterChip>,
-    /// The folder's immediate children, for the contents listing.
-    children: Vec<tree::TreeEntry>,
-    /// The folder's own tags (CSV) — feeds the tag-editor skeleton/island.
-    own_tags: String,
-    /// Tags inherited from ancestor folders (CSV). Empty for virtual folders.
-    inherited_tags: String,
-}
 
 pub async fn handler(
     RequireUser(user): RequireUser,
@@ -84,36 +57,19 @@ pub async fn handler(
                 Html(wrap("Files", html, user.is_admin())).into_response()
             }
         }
-        // A folder (real or virtual) opens the folder view — the shared tree
-        // (filter preserved) plus the folder's tag editor island.
+        // Folders no longer have a page: their tags live on the tree row
+        // (dots + in-place popover editor). A folder URL — e.g. a breadcrumb
+        // ancestor click — renders the plain files shell.
         ResolveState::Folder | ResolveState::Virtual => {
             let tags = parse_filter(&filter);
-            // Virtual folders have no node row, hence no tags to pre-render.
-            let (own_tags, inherited_tags) = resolved
-                .node
-                .as_ref()
-                .map(|n| tag_csvs(n.tags(), n.effective_tags()))
-                .unwrap_or_default();
-            let loaded = tree::load(&state.database, &state.ai, user.id(), &tags, filter.q()).await;
-            let children: Vec<tree::TreeEntry> = loaded
-                .iter()
-                .filter(|e| {
-                    e.path
-                        .as_str()
-                        .strip_prefix(&format!("{}/", fs_path.as_str()))
-                        .is_some_and(|rest| !rest.contains('/'))
-                })
-                .map(|e| tree::TreeEntry {
-                    path: e.path.clone(),
-                    name: e.name.clone(),
-                    depth: e.depth,
-                    is_folder: e.is_folder,
-                })
-                .collect();
-            let tmpl = FolderViewTemplate {
-                path: fs_path.as_str().to_string(),
-                tree: loaded,
-                children,
+            let tmpl = FileFormTemplate {
+                file_path: None,
+                content: String::new(),
+                node_id: uuid::Uuid::nil(),
+                locked: false,
+                own_tags: String::new(),
+                inherited_tags: String::new(),
+                tree: tree::load(&state.database, &state.ai, user.id(), &tags, filter.q()).await,
                 filter_q: filter.q().to_string(),
                 filter_qs: tree::filter_query_string(
                     filter.tags.as_deref().unwrap_or(""),
@@ -121,15 +77,15 @@ pub async fn handler(
                 ),
                 filter_chips: tree::filter_chips(&state.database, user.id(), &tags).await,
                 filter_tags: filter.tags.unwrap_or_default(),
-                file_path: None,
-                own_tags,
-                inherited_tags,
+                chunks: None,
+                versions: None,
+                backlinks: None,
             };
             let html = tmpl.render().unwrap_or_default();
             if is_htmx(&request) {
                 Html(html).into_response()
             } else {
-                Html(wrap("Folder", html, user.is_admin())).into_response()
+                Html(wrap("Files", html, user.is_admin())).into_response()
             }
         }
         ResolveState::Nothing => Redirect::to("/files").into_response(),

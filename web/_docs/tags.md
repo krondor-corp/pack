@@ -10,14 +10,16 @@ carries it. They attach to documents *and folders*.
 
 ## Adding a tag
 
-Open a document (or a folder). The tag picker in the metadata panel browses
+Open a document — the tag picker under the title browses
 your registered tags on focus and narrows as you type. Typing a name that
 doesn't exist yet offers **"Create …"** — pick a color in the modal and it's
 registered and applied in one step.
 
 ## Folder tags — inheritance
 
-Tag a folder and everything inside it (recursively) carries that tag for
+For folders, hover the folder's row in the file tree and click the tag
+icon — the same picker opens right there. Tag a folder and everything inside
+it (recursively) carries that tag for
 search and filtering. Documents keep their own tags on top. Move a document
 into or out of a tagged folder and its effective tags follow — no rewrites.
 

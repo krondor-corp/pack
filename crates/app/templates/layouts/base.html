@@ -63,6 +63,7 @@
     <script type="module">
       import init, { mount_all } from "/static/wasm/pack_wasm.js";
       init().then(() => {
+        window.__packMountIslands = mount_all;
         mount_all();
         document.body.addEventListener("htmx:afterSettle", () => mount_all());
       }).catch((e) => console.error("wasm islands failed to load:", e));
