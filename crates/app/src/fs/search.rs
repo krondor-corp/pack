@@ -7,6 +7,9 @@
 //! for `ts_rank`/`websearch_to_tsquery` and drop the bm25 index migration;
 //! nothing outside this file changes.
 
+use std::collections::HashMap;
+use std::sync::Mutex;
+
 use pgvector::Vector;
 use serde::Serialize;
 use uuid::Uuid;
@@ -24,6 +27,29 @@ const MAX_LIMIT: i64 = 500;
 // canonical constant — small enough that rank 1 clearly beats rank 10, large
 // enough that a single arm can't drown out the other.
 const RRF_K: f64 = 60.0;
+
+// Query-embedding cache: a persistent view filter re-runs the same query on
+// every tree navigation; don't pay an embeddings-API round trip per click.
+// Tiny and crude on purpose — cleared wholesale when full.
+const EMBED_CACHE_CAP: usize = 64;
+static EMBED_CACHE: Mutex<Option<HashMap<String, Vec<f32>>>> = Mutex::new(None);
+
+async fn embed_query_cached(ai: &Ai, query: &str) -> Result<Vec<f32>, EmbedError> {
+    if let Ok(guard) = EMBED_CACHE.lock() {
+        if let Some(hit) = guard.as_ref().and_then(|m| m.get(query)) {
+            return Ok(hit.clone());
+        }
+    }
+    let fresh = ai.embedder.embed_query(query).await?;
+    if let Ok(mut guard) = EMBED_CACHE.lock() {
+        let map = guard.get_or_insert_with(HashMap::new);
+        if map.len() >= EMBED_CACHE_CAP {
+            map.clear();
+        }
+        map.insert(query.to_string(), fresh.clone());
+    }
+    Ok(fresh)
+}
 
 #[derive(Debug, thiserror::Error)]
 pub enum SearchError {
@@ -69,7 +95,7 @@ pub async fn search_documents(
         .map(|v| (v as i64).clamp(1, MAX_LIMIT))
         .unwrap_or(DEFAULT_LIMIT);
 
-    let embedding = Vector::from(ai.embedder.embed_query(trimmed).await?);
+    let embedding = Vector::from(embed_query_cached(ai, trimmed).await?);
 
     let rows: Vec<SearchRow> = sqlx::query_as(
         "WITH lexical AS ( \

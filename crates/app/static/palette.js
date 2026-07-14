@@ -9,7 +9,7 @@
     let list = null;
     let empty = null;
     let hint = null;
-    let results = { documents: [], tags: [] };
+    let results = { filter: null, documents: [], tags: [] };
     let flat = []; // flattened rows for keyboard nav
     let selectedIndex = 0;
     let debounceTimer = null;
@@ -29,14 +29,14 @@
                 <div class="palette__input-row">
                     <span class="palette__prompt">⌘K</span>
                     <input type="text" class="palette__input"
-                           placeholder="Search docs, #tags…"
+                           placeholder="Search… (#tag to filter)"
                            autocomplete="off" spellcheck="false" />
                 </div>
                 <div class="palette__results" role="listbox"></div>
                 <div class="palette__empty" hidden>No results.</div>
                 <div class="palette__hint">
                     <span><kbd>↑</kbd><kbd>↓</kbd> navigate</span>
-                    <span><kbd>↵</kbd> open</span>
+                    <span><kbd>↵</kbd> filter / open</span>
                     <span><kbd>esc</kbd> close</span>
                 </div>
             </div>
@@ -81,7 +81,7 @@
         const q = input.value;
         if (debounceTimer) clearTimeout(debounceTimer);
         if (!q.trim()) {
-            results = { documents: [], tags: [] };
+            results = { filter: null, documents: [], tags: [] };
             flat = [];
             selectedIndex = 0;
             render();
@@ -111,6 +111,9 @@
 
     function flattenResults() {
         flat = [];
+        // The commit action first: Enter with nothing arrowed applies the
+        // search as a persistent filter on the files view.
+        if (results.filter) flat.push({ kind: "filter", item: results.filter });
         (results.documents || []).forEach((d) => flat.push({ kind: "document", item: d }));
         (results.tags || []).forEach((t) => flat.push({ kind: "tag", item: t }));
     }
@@ -124,16 +127,19 @@
         let flatIndex = 0;
 
         const sections = [
+            { key: "filter", label: "", items: results.filter ? [results.filter] : [] },
             { key: "document", label: "Documents", items: results.documents || [] },
             { key: "tag", label: "Tags", items: results.tags || [] },
         ];
 
         for (const section of sections) {
             if (!section.items.length) continue;
-            const header = document.createElement("div");
-            header.className = "palette__section";
-            header.textContent = section.label;
-            list.appendChild(header);
+            if (section.label) {
+                const header = document.createElement("div");
+                header.className = "palette__section";
+                header.textContent = section.label;
+                list.appendChild(header);
+            }
             for (const item of section.items) {
                 const row = renderRow(section.key, item, flatIndex);
                 list.appendChild(row);
@@ -145,7 +151,7 @@
     function renderRow(kind, item, idx) {
         const row = document.createElement("button");
         row.type = "button";
-        row.className = "palette__row";
+        row.className = kind === "filter" ? "palette__row palette__row--filter" : "palette__row";
         row.setAttribute("role", "option");
         row.dataset.index = String(idx);
         if (idx === selectedIndex) row.classList.add("palette__row--active");
@@ -180,6 +186,7 @@
     }
 
     function iconFor(kind, item) {
+        if (kind === "filter") return `<uk-icon icon="filter" ratio="0.8"></uk-icon>`;
         if (kind === "document") return `<uk-icon icon="file-text" ratio="0.8"></uk-icon>`;
         if (kind === "tag") {
             const color = (item.color || "#888").replace(/"/g, "");
@@ -189,6 +196,12 @@
     }
 
     function titleFor(kind, item) {
+        if (kind === "filter") {
+            const parts = [];
+            if (item.q) parts.push('“' + item.q + '”');
+            (item.tags || []).forEach((t) => parts.push("#" + t.name));
+            return "Filter files: " + parts.join("  ");
+        }
         if (kind === "document") {
             const segs = item.path.split("/").filter(Boolean);
             return segs[segs.length - 1] || item.path;
@@ -198,6 +211,7 @@
     }
 
     function metaFor(kind, item) {
+        if (kind === "filter") return "show only matching documents in the tree";
         if (kind === "document") {
             return item.heading && item.heading.length ? item.heading : item.path;
         }
@@ -218,6 +232,14 @@
     function navigateTo(idx) {
         const entry = flat[idx];
         if (!entry) return;
+        if (entry.kind === "tag") {
+            // Complete the trailing #partial and keep composing.
+            const completed = input.value.replace(/#[^\s#]*$/, "") + "#" + entry.item.name + " ";
+            input.value = completed;
+            input.focus();
+            onInput();
+            return;
+        }
         const url = entry.item.url;
         close();
         if (url) window.location.href = url;

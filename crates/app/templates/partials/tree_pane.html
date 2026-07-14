@@ -9,7 +9,6 @@
   folder/new views). Entry links carry the active ?tags= filter through
   navigation so filtering survives folder clicks.
 #}
-{%- import "partials/tag_filter.html" as tag_filter -%}
 <aside id="tree-pane" class="tree-pane">
     <div class="tree-pane__header">
         <span class="tree-pane__title">Files</span>
@@ -20,15 +19,28 @@
             <uk-icon icon="folder-plus" ratio="0.7"></uk-icon>
         </button>
     </div>
+    {% if !filter_tags.is_empty() || !filter_q.is_empty() %}
+    <!-- Active view filter (composed in the ⌘K palette, held here). -->
     <div class="tree-filter">
-        <!-- WASM island: the same tag picker as search + the tag editor.
-             Pre-filled with a static skeleton so the pane doesn't jump when
-             the island hydrates. -->
-        <div data-island="tag-filter" data-base="/files" data-selected="{{ filter_tags }}">
-            {% call tag_filter::skeleton(filter_tags, "", "filter by tag…") %}
-        </div>
+        {% if !filter_q.is_empty() %}
+        <span class="filter-chip filter-chip--q" title="Matching this search">
+            <uk-icon icon="search" ratio="0.55"></uk-icon>
+            <span class="filter-chip__label">{{ filter_q }}</span>
+        </span>
+        {% endif %}
+        {% if !filter_tags.is_empty() %}
+        {% for t in filter_tags.split(',') %}
+        <span class="filter-chip" title="Carrying this tag">
+            <span class="tag-chip__dot"></span>
+            <span class="filter-chip__label">{{ t }}</span>
+        </span>
+        {% endfor %}
+        {% endif %}
+        <a href="/files" hx-get="/files" hx-target="#main-content" hx-push-url="true"
+           class="tree-filter__clear" aria-label="Clear filter" title="Clear filter">&times;</a>
     </div>
-    {% if !filter_tags.is_empty() && tree.is_empty() %}
+    {% endif %}
+    {% if (!filter_tags.is_empty() || !filter_q.is_empty()) && tree.is_empty() %}
     <p class="tree-filter__empty">No files match this filter.</p>
     {% endif %}
     <nav id="tree-list" class="tree-pane__list" data-drop-root="/">
@@ -38,7 +50,7 @@
              draggable="true"
              data-path="{{ entry.path }}"
              data-kind="folder"
-             hx-get="/files{{ entry.path }}{% if !filter_tags.is_empty() %}?tags={{ filter_tags|urlencode }}{% endif %}"
+             hx-get="/files{{ entry.path }}{{ filter_qs }}"
              hx-target="#main-content"
              hx-push-url="true"
              style="padding-left: {{ 8 + entry.depth * 14 }}px;">
@@ -46,8 +58,8 @@
             <span class="tree-item__name">{{ entry.name }}</span>
         </div>
         {% else %}
-        <a href="/files{{ entry.path }}{% if !filter_tags.is_empty() %}?tags={{ filter_tags|urlencode }}{% endif %}"
-           hx-get="/files{{ entry.path }}{% if !filter_tags.is_empty() %}?tags={{ filter_tags|urlencode }}{% endif %}"
+        <a href="/files{{ entry.path }}{{ filter_qs }}"
+           hx-get="/files{{ entry.path }}{{ filter_qs }}"
            hx-target="#main-content"
            hx-push-url="true"
            draggable="true"

@@ -9,16 +9,21 @@ Search runs over the chunks Pack builds in the background, and it matches both w
 ## The command palette
 
 `Cmd/Ctrl + K` anywhere (or the ⌘K button in the header). Type a query and
-get ranked results with a snippet and the section they came from; `Enter`
-opens the document. Prefix with `#` to search tags instead, or `/` to search
-documents only. Picking a tag filters the file tree to everything carrying
-it — including documents inheriting it from a tagged folder.
+get a live preview — ranked results with a snippet and the section they came
+from. Arrow to a result and `Enter` opens that document.
 
-## Narrowing by tag
+Mix `#tag` tokens into the query to narrow it: `#project rust async` searches
+"rust async" within documents tagged `project` (folder-inherited tags count).
+Typing `#` suggests your tags; picking one completes the token so you can
+keep composing.
 
-The file tree's filter box does the same tag narrowing while you browse, and
-agents can combine a query with tag filters (any-of or all-of) when they
-search.
+## Searches persist as filters
+
+`Enter` on the search itself (the first row) applies it to the files view:
+the tree shows only matching documents until you clear it. The active filter
+rides above the tree as chips — query and tags — with `×` to clear, and it
+follows you as you navigate. Agents get the same combination via search
+parameters (any-of or all-of tag matching).
 
 ## What gets indexed
 

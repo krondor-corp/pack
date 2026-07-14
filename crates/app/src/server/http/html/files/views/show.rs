@@ -23,6 +23,10 @@ struct FolderViewTemplate {
     filter_tags: String,
     /// Always `None` here; the shared partial highlights the active document.
     file_path: Option<FsPath>,
+    /// Active free-text filter (the palette's committed search).
+    filter_q: String,
+    /// Prebuilt `?tags=…&q=…` suffix tree links carry.
+    filter_qs: String,
     /// The folder's own tags (CSV) — feeds the tag-editor skeleton/island.
     own_tags: String,
     /// Tags inherited from ancestor folders (CSV). Empty for virtual folders.
@@ -57,7 +61,12 @@ pub async fn handler(
                 locked: node.is_locked(),
                 own_tags: tag_csvs(node.tags(), node.effective_tags()).0,
                 inherited_tags: tag_csvs(node.tags(), node.effective_tags()).1,
-                tree: tree::load(&state.database, user.id(), &tags).await,
+                tree: tree::load(&state.database, &state.ai, user.id(), &tags, filter.q()).await,
+                filter_q: filter.q().to_string(),
+                filter_qs: tree::filter_query_string(
+                    filter.tags.as_deref().unwrap_or(""),
+                    filter.q(),
+                ),
                 filter_tags: filter.tags.unwrap_or_default(),
                 chunks: None,
                 versions: None,
@@ -82,7 +91,12 @@ pub async fn handler(
                 .unwrap_or_default();
             let tmpl = FolderViewTemplate {
                 path: fs_path.as_str().to_string(),
-                tree: tree::load(&state.database, user.id(), &tags).await,
+                tree: tree::load(&state.database, &state.ai, user.id(), &tags, filter.q()).await,
+                filter_q: filter.q().to_string(),
+                filter_qs: tree::filter_query_string(
+                    filter.tags.as_deref().unwrap_or(""),
+                    filter.q(),
+                ),
                 filter_tags: filter.tags.unwrap_or_default(),
                 file_path: None,
                 own_tags,

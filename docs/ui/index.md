@@ -29,28 +29,32 @@ Current components (all in `src/lib.rs`):
 
 - **`TagPicker`** — the shared chip + autocomplete control (browse registered
   tags on focus, narrow as you type, colored chips, optional "Create …" slot).
-  Both islands below render it, so the picking UX cannot drift between
-  surfaces.
-- **`TagEditor`** (`data-island="tag-editor"`) — edits a document or folder's
-  own tags; shows inherited (ancestor-folder) tags read-only; unknown typed
-  names open a create-tag modal. Mounted in the document editor's metadata
-  slot and the folder view.
-- **`TagFilter`** (`data-island="tag-filter"`) — filter-by-tag for the file
-  tree; selections navigate to `{base}?{query}&tags=…`
-  via htmx.
+- **`TagEditor`** (`data-island="tag-editor"`) — the picker wired to
+  `get_tags`/`set_tags`: edits a document or folder's own tags; shows
+  inherited (ancestor-folder) tags read-only; unknown typed names open a
+  create-tag modal. Mounted in the document editor's metadata slot and the
+  folder view.
+
+(Filtering the tree by tags is NOT an island: the ⌘K palette composes the
+filter and the tree renders it server-side as an active-filter strip.)
 
 Shared plumbing: an `rpc()` JSON-RPC client for `/rpc` (the session cookie
-authenticates — same-origin fetch), a page-lifetime `list_tags` cache shared
-by all islands, and an htmx-aware `navigate()`.
+authenticates — same-origin fetch) and a page-lifetime `list_tags` cache.
 
 ## The contract with templates
 
 Templates emit placeholders; the islands runtime hydrates them:
 
 ```html
-<div data-island="tag-editor" data-path="{{ path }}"></div>
-<div data-island="tag-filter" data-base="/files" data-selected="{{ filter_tags }}"></div>
+<div data-island="tag-editor" data-path="{{ path }}"
+     data-tags="{{ own_tags }}" data-inherited="{{ inherited_tags }}">
+    {% call tag_filter::skeleton(own_tags, inherited_tags, "add a tag…") %}
+</div>
 ```
+
+Placeholders ship a server-rendered skeleton mirroring the mounted DOM (and
+the island's initial state rides in `data-*`), so hydration never shifts
+layout; `mount_all` clears the skeleton before rendering.
 
 `layouts/base.html` loads the bundle once and mounts on load **and after every
 htmx swap** (swaps replace `#main-content`, destroying any mounted islands):

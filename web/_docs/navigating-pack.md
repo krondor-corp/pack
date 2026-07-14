@@ -13,7 +13,7 @@ Pack has two main surfaces — **Files** and **Search** — plus **Settings** (t
 - `+` in the tree header — new document.
 - Folder icon in the tree header — new folder.
 - Drag a file or folder onto another folder — move. Drop on empty space — move to root.
-- The tag picker above the tree filters it (folder-inherited tags count), and the filter follows you as you navigate.
+- Committing a palette search (`Enter`) filters the tree to matching documents — the filter follows you as you navigate, shown as chips above the tree; `×` clears it.
 - Clicking a folder opens the folder view — its tags (inherited by everything inside) and the tree.
 
 ## Command palette

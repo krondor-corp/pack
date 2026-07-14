@@ -481,124 +481,11 @@ fn tag_editor(props: &TagEditorProps) -> Html {
 
 // ---------- tag filter island ----------
 
-/// Navigate to `url`, preferring htmx (so the app shell + tree persist and the
-/// URL is pushed) and falling back to a full load.
-fn navigate(url: &str) {
-    let win = match web_sys::window() {
-        Some(w) => w,
-        None => return,
-    };
-    if let Ok(htmx) = js_sys::Reflect::get(&win, &JsValue::from_str("htmx")) {
-        if let Ok(ajax) = js_sys::Reflect::get(&htmx, &JsValue::from_str("ajax")) {
-            if let Ok(func) = ajax.dyn_into::<js_sys::Function>() {
-                let opts = js_sys::Object::new();
-                let _ = js_sys::Reflect::set(
-                    &opts,
-                    &JsValue::from_str("target"),
-                    &JsValue::from_str("#main-content"),
-                );
-                let _ = js_sys::Reflect::set(&opts, &JsValue::from_str("pushUrl"), &JsValue::TRUE);
-                if func
-                    .call3(
-                        &htmx,
-                        &JsValue::from_str("GET"),
-                        &JsValue::from_str(url),
-                        &opts,
-                    )
-                    .is_ok()
-                {
-                    return;
-                }
-            }
-        }
-    }
-    let _ = win.location().set_href(url);
-}
-
-#[derive(Properties, PartialEq)]
-struct TagFilterProps {
-    /// Base path to navigate to, e.g. `/files`.
-    base: String,
-    /// Extra query string carried through, e.g. `q=foo` (no leading `?`/`&`).
-    query: String,
-    /// Comma-separated currently-selected filter tags.
-    selected: String,
-}
-
-/// Filters a view by registered tags: same picker as the editor; on change it
-/// navigates to `{base}?{query}&tags=…`. Only known tags apply — a typo can't
-/// become a silently-empty filter.
-#[function_component(TagFilter)]
-fn tag_filter(props: &TagFilterProps) -> Html {
-    let selected: Vec<String> = pack_api::tags::parse_csv(&props.selected);
-    let available = use_state(Vec::<TagInfo>::new);
-
-    {
-        let available = available.clone();
-        use_effect_with((), move |_| {
-            spawn_local(async move {
-                available.set(load_available().await);
-            });
-            || ()
-        });
-    }
-
-    // Build `{base}?{query}&tags=<csv>` and navigate.
-    let go = {
-        let (base, query) = (props.base.clone(), props.query.clone());
-        move |tags: Vec<String>| {
-            let mut parts: Vec<String> = Vec::new();
-            if !query.is_empty() {
-                parts.push(query.clone());
-            }
-            if !tags.is_empty() {
-                let csv: String = js_sys::encode_uri_component(&tags.join(",")).into();
-                parts.push(format!("tags={csv}"));
-            }
-            let url = if parts.is_empty() {
-                base.clone()
-            } else {
-                format!("{base}?{}", parts.join("&"))
-            };
-            navigate(&url);
-        }
-    };
-
-    let on_add = {
-        let (selected, go) = (selected.clone(), go.clone());
-        Callback::from(move |name: String| {
-            if name.is_empty() || selected.contains(&name) {
-                return;
-            }
-            let mut next = selected.clone();
-            next.push(name);
-            go(next);
-        })
-    };
-
-    let on_remove = {
-        let (selected, go) = (selected.clone(), go.clone());
-        Callback::from(move |name: String| {
-            let next: Vec<String> = selected.iter().filter(|t| **t != name).cloned().collect();
-            go(next);
-        })
-    };
-
-    html! {
-        <TagPicker
-            available={(*available).clone()}
-            selected={selected}
-            placeholder="filter by tag…"
-            on_add={on_add}
-            on_remove={on_remove} />
-    }
-}
-
 // ---------- island mounting ----------
 
 /// Mount every un-mounted island placeholder. Idempotent (guards on
 /// `data-island-mounted`), so it's safe to call on load and after each htmx
-/// swap. Handles both `tag-editor` and `tag-filter` islands.
+/// swap.
 #[wasm_bindgen]
 pub fn mount_all() {
     let Some(doc) = web_sys::window().and_then(|w| w.document()) else {
@@ -622,22 +509,6 @@ pub fn mount_all() {
                 },
             )
             .render();
-        }
-    }
-
-    if let Ok(nodes) = doc.query_selector_all("[data-island='tag-filter']") {
-        for i in 0..nodes.length() {
-            let Some(el) = take_unmounted(&nodes, i) else {
-                continue;
-            };
-            let props = TagFilterProps {
-                base: el
-                    .get_attribute("data-base")
-                    .unwrap_or_else(|| "/files".into()),
-                query: el.get_attribute("data-query").unwrap_or_default(),
-                selected: el.get_attribute("data-selected").unwrap_or_default(),
-            };
-            yew::Renderer::<TagFilter>::with_root_and_props(el, props).render();
         }
     }
 }

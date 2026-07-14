@@ -31,7 +31,7 @@ keep their junction rows, so unarchiving restores them everywhere.
 ### Folder inheritance
 
 Tag a folder and every document under it (recursively) carries that tag in its
-`effective_tags` — searches, the tree filter, and `fs_find_by_tags` all match
+`effective_tags` — searches, the view filter, and `fs_find_by_tags` all match
 descendants automatically. Documents keep their own tags on top. Inheritance
 is derived live from paths, so moving a document in or out of a tagged folder
 updates its effective tags with no write.
@@ -59,13 +59,12 @@ stamped. See `Ctx::stamp_tags`.
 
 ### The UI
 
-One shared WASM picker everywhere (see
-[ui](../ui/index.md)):
-
-- **Editor / folder view** — chip editor for own tags; inherited tags shown
-  muted; typing an unknown name offers "Create …" with a color swatch modal.
-- **Tree filter + search** — the same picker filtering by `effective_tags`;
-  only registered tags are applicable.
+- **Editor / folder view** — the WASM chip editor (see [ui](../ui/index.md))
+  for own tags; inherited tags shown muted; typing an unknown name offers
+  "Create …" with a color swatch modal.
+- **Filtering** — composed in the ⌘K palette (`#tag` tokens, mixable with
+  free text) and committed as a persistent view filter on the file tree,
+  matching `effective_tags`; only registered tags apply.
 - **Settings → Tags** — the registry: create (namespaced names group
   automatically), recolor, archive/unarchive, rename/archive whole namespaces.
 

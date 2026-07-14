@@ -43,7 +43,7 @@ assignments, so unarchiving restores it to every document that carried it.
 - **File tree** — the tag filter above the tree prunes it to matching
   documents (folder-inherited tags count), and the filter survives navigation.
 - **Search page** — add tags to narrow semantic results.
-- **Command palette** — type `#tag` to jump to tag-filtered results.
+- **Command palette** — type `#tag` (alone or with a query) and `Enter` to filter the file tree by it.
 - **Agents** — `search_documents({ tags: [...] })` or `fs_find_by_tags` via
   MCP; both match effective (inherited-included) tags.
 

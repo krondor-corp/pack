@@ -11,9 +11,12 @@ pub struct FileFormTemplate {
     pub content: String,
     pub node_id: Uuid,
     pub tree: Vec<TreeEntry>,
-    /// Active tag filter for the tree (comma-separated, raw for the input box).
-    /// Empty = unfiltered.
+    /// Active tag filter for the tree (comma-separated). Empty = unfiltered.
     pub filter_tags: String,
+    /// Active free-text filter (the palette's committed search). Empty = none.
+    pub filter_q: String,
+    /// Prebuilt `?tags=…&q=…` suffix tree links carry (empty when unfiltered).
+    pub filter_qs: String,
     /// Document is locked against edits (badge + readonly editor).
     pub locked: bool,
     /// The document's own tags (comma-separated). Feeds the tag-editor

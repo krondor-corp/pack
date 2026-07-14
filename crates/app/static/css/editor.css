@@ -745,29 +745,41 @@
     max-width: 50%;
 }
 
-/* --- File tree tag filter --- */
+/* --- Active view filter strip (composed in the ⌘K palette) --- */
 .tree-filter {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 0.35rem;
-    padding: 0.35rem 0.5rem;
+    gap: 0.3rem;
+    padding: 0.4rem 0.6rem;
     border-bottom: 1px solid hsl(var(--border));
 }
-.tree-filter__icon { color: hsl(var(--muted-foreground)); flex-shrink: 0; }
-.tree-filter__input {
-    flex: 1;
-    min-width: 0;
-    background: transparent;
-    border: none;
-    outline: none;
-    font-size: 0.8rem;
+.filter-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    max-width: 100%;
+    padding: 0.1rem 0.45rem;
+    border: 1px solid hsl(var(--border));
+    border-radius: 999px;
+    background: hsl(var(--muted) / 0.6);
+    font-size: 0.72rem;
     color: hsl(var(--foreground));
 }
-.tree-filter__input::placeholder { color: hsl(var(--muted-foreground)); }
+.filter-chip--q { font-style: italic; }
+.filter-chip__label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
 .tree-filter__clear {
+    margin-left: auto;
     flex-shrink: 0;
     color: hsl(var(--muted-foreground));
     display: inline-flex;
+    padding: 0 0.25rem;
+    text-decoration: none;
+    font-size: 0.9rem;
     cursor: pointer;
 }
 .tree-filter__clear:hover { color: hsl(var(--foreground)); }
@@ -796,21 +808,3 @@
 }
 .folder-view__link:hover { background: hsl(var(--muted)); }
 
-/* --- File tree tag-filter picker --- */
-.tree-filter {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.3rem;
-    padding: 0.4rem 0.6rem;
-    border-bottom: 1px solid hsl(var(--border));
-    position: relative;
-}
-.tree-filter__chips {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.25rem;
-    width: 100%;
-}
-.tree-filter__chips:empty { display: none; }
-.tree-filter__trigger-wrap { position: relative; }
