@@ -22,7 +22,15 @@ function initLockToggle() {
         btn.disabled = true;
         try {
             await rpcCall(method, { path: btn.dataset.path });
-            window.location.reload();
+            // Re-render in place — a full reload flashed the whole app.
+            if (window.htmx) {
+                window.htmx.ajax("GET", window.location.pathname + window.location.search, {
+                    target: "#main-content",
+                    swap: "innerHTML",
+                });
+            } else {
+                window.location.reload();
+            }
         } catch (e) {
             btn.disabled = false;
             if (window.toast) window.toast("error", "Lock failed", String(e.message || e));
@@ -165,6 +173,11 @@ export async function initEditor() {
     });
 
     await crepe.create();
+    try {
+        lastSentMarkdown = crepe.getMarkdown();
+    } catch (_) {
+        /* keep the raw baseline */
+    }
     initialized = true;
 
     // Locked documents render read-only: the server refuses sync updates
