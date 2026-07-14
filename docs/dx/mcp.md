@@ -32,12 +32,42 @@ around two facts:
 environment, which is per-shell, not per-directory — so every worktree
 launched from your shell is already configured with the right profile.
 
+## The global tier: agents bootstrap themselves
+
+The per-repo file has a chicken-and-egg problem: a fresh project has no
+`.mcp.json` yet. The fix is a **user-scoped fallback** registered once:
+
+```sh
+claude mcp add --transport http pack https://app.pack.krondor.org/mcp \
+  --header "Authorization: Bearer pk_<default-key>" --scope user
+```
+
+Scope precedence (`local > project > user`, same-name, whole-entry) does the
+rest: in repos with a committed `.mcp.json` the project entry wins with its
+profile key; everywhere else the global entry answers. So in a brand-new
+repo the agent already has pack — it can search the KB for this pattern,
+write the repo's `.mcp.json`, and hand you the one `export` line.
+
+Two consequences:
+
+- **First-time setup is once per machine** (mint a default key, one
+  `claude mcp add`), plus **one key-mint per new profile**. Everything else
+  an agent can do for you.
+- Key minting is deliberately the human step: there is no create-API-key
+  procedure on `/mcp` (a key that mints keys is self-escalation). Keys come
+  from `/settings/api-keys` or the device flow's browser approval.
+
+Note the global entry bakes the key in at `add` time — `${VAR}` expansion
+is a `.mcp.json`-only feature — so rotating the default key means
+re-running the `claude mcp add`.
+
 ## Adding a new project
 
 1. Create the profile + mint a key in pack (`/settings/api-keys`).
 2. Add `export PACK_API_KEY_<PROJECT>=pk_…` to your shell profile.
 3. Commit a `.mcp.json` in that repo referencing the variable (copy this
-   repo's and change the var name).
+   repo's and change the var name) — an agent with the global entry can do
+   this step itself.
 
 ## Gotchas
 
