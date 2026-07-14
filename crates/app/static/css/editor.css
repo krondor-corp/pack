@@ -480,6 +480,10 @@
     cursor: pointer;
     font: inherit;
 }
+#lock-toggle .lock-icon--locked { display: none; }
+#lock-toggle[data-locked="true"] .lock-icon--locked { display: inline-flex; }
+#lock-toggle[data-locked="true"] .lock-icon--open { display: none; }
+
 .editor-tab--locked { color: hsl(35 70% 45%); }
 .editor-tab--locked:hover { color: hsl(35 70% 38%); }
 

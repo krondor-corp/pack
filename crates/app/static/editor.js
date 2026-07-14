@@ -22,15 +22,22 @@ function initLockToggle() {
         btn.disabled = true;
         try {
             await rpcCall(method, { path: btn.dataset.path });
-            // Re-render in place — a full reload flashed the whole app.
-            if (window.htmx) {
-                window.htmx.ajax("GET", window.location.pathname + window.location.search, {
-                    target: "#main-content",
-                    swap: "innerHTML",
-                });
-            } else {
-                window.location.reload();
-            }
+            // Flip the state in place — any re-render (reload or htmx swap)
+            // re-mounts the editor and blips. Only three things change:
+            const locked = method === "fs_lock";
+            btn.dataset.locked = String(locked);
+            btn.classList.toggle("editor-tab--locked", locked);
+            btn.title = locked
+                ? "Locked — edits and deletion are refused; click to unlock"
+                : "Lock — freeze this document against edits";
+            btn.setAttribute("aria-label", locked ? "Unlock" : "Lock");
+            const layout = document.querySelector(".editor-layout");
+            if (layout) layout.dataset.locked = String(locked);
+            const pm = document.querySelector(".editor-layout .ProseMirror");
+            if (pm) pm.setAttribute("contenteditable", locked ? "false" : "true");
+            const status = document.getElementById("save-status");
+            if (status) status.textContent = locked ? "🔒 Locked" : "";
+            btn.disabled = false;
         } catch (e) {
             btn.disabled = false;
             if (window.toast) window.toast("error", "Lock failed", String(e.message || e));
