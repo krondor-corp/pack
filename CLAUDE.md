@@ -47,7 +47,7 @@ crates/app/           # pack-app — the whole application
 │   ├── server/       # Delivery layer
 │   │   ├── http/     #   HTTP entrypoints
 │   │   │   ├── auth/   #   Extractors (RequireUser, Caller), Google OAuth, device flow
-│   │   │   ├── html/   #   HTMX page handlers (files/, search/, settings/, tags/, admin/, palette/, …)
+│   │   │   ├── html/   #   HTMX page handlers (files/, settings/, tags/, admin/, palette/, …)
 │   │   │   ├── mcp/    #   MCP server (opt-in catalogue over procedures)
 │   │   │   ├── rpc.rs  #   Raw JSON-RPC transport over all procedures
 │   │   │   └── health/ #   Liveness, readiness, version
