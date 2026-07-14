@@ -2,9 +2,9 @@
   "mcpServers": {
     "pack": {
       "type": "http",
-      "url": "https://pack.krondor.org/mcp",
+      "url": "https://app.pack.krondor.org/mcp",
       "headers": {
-        "Authorization": "Bearer pk_SisqHaNHzU-SpHzm4SKOo0u6AIe_JM2mvpXaPv99aQs"
+        "Authorization": "Bearer ${PACK_API_KEY_PACK}"
       }
     }
   }

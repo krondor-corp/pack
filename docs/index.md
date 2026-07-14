@@ -33,6 +33,7 @@ and how to curate the public site.
 | [Secrets & environments](dx/secrets.md) | 1Password Environments (`openv://`) for app secrets, the vault (`op://`) for cloud/infra — via confit |
 | [Dev ports](dx/dev-ports.md) | How local dev ports are chosen so many projects + worktrees coexist on one machine |
 | [Seeding](dx/seeding.md) | How `fixtures/seed/` + the seed binary populate a branch DB |
+| [Agents & MCP setup](dx/mcp.md) | Pointing coding agents at production pack — per-profile keys, committed `.mcp.json` |
 
 ## DevOps
 

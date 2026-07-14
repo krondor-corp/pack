@@ -17,6 +17,9 @@ built (that's [product/](../product/index.md) and
   one machine.
 - **[seeding.md](./seeding.md)** — how `fixtures/seed/` and the seed binary
   populate a branch database.
+- **[mcp.md](./mcp.md)** — pointing coding agents at production pack: one
+  API key per profile, keys in the shell profile, a committed `.mcp.json`
+  per repo (worktree-proof).
 
 Not to be confused with:
 
