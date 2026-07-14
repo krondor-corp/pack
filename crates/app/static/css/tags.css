@@ -585,7 +585,6 @@
     margin-bottom: 0.4rem;
 }
 .tag-island { font-size: 0.85rem; }
-.tag-island--loading { color: hsl(var(--muted-foreground)); }
 .tag-island__chips { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-bottom: 0.5rem; }
 .tag-chip--inherited { opacity: 0.6; font-style: italic; }
 .tag-chip--removable .tag-chip__remove {

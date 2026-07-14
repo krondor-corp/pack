@@ -21,6 +21,8 @@ pub async fn handler(
         content: String::new(),
         node_id: Uuid::nil(),
         locked: false,
+        own_tags: String::new(),
+        inherited_tags: String::new(),
         tree: tree::load(&state.database, user.id(), &tags).await,
         filter_tags: filter.tags.unwrap_or_default(),
         chunks: None,

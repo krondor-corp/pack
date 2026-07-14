@@ -5,7 +5,7 @@ use axum::extract::{Path, Query, State};
 use axum::response::{Html, IntoResponse, Redirect};
 
 use crate::server::http::auth::RequireUser;
-use crate::server::http::html::files::template::FileFormTemplate;
+use crate::server::http::html::files::template::{tag_csvs, FileFormTemplate};
 use crate::server::http::html::files::tree::{self, parse_filter, FilterQuery, TreeEntry};
 use crate::server::http::html::{is_htmx, wrap};
 use crate::state::AppState;
@@ -23,6 +23,10 @@ struct FolderViewTemplate {
     filter_tags: String,
     /// Always `None` here; the shared partial highlights the active document.
     file_path: Option<FsPath>,
+    /// The folder's own tags (CSV) — feeds the tag-editor skeleton/island.
+    own_tags: String,
+    /// Tags inherited from ancestor folders (CSV). Empty for virtual folders.
+    inherited_tags: String,
 }
 
 pub async fn handler(
@@ -51,6 +55,8 @@ pub async fn handler(
                 content: node.content().unwrap_or_default().to_string(),
                 node_id: node.id(),
                 locked: node.is_locked(),
+                own_tags: tag_csvs(node.tags(), node.effective_tags()).0,
+                inherited_tags: tag_csvs(node.tags(), node.effective_tags()).1,
                 tree: tree::load(&state.database, user.id(), &tags).await,
                 filter_tags: filter.tags.unwrap_or_default(),
                 chunks: None,
@@ -68,11 +74,19 @@ pub async fn handler(
         // (filter preserved) plus the folder's tag editor island.
         ResolveState::Folder | ResolveState::Virtual => {
             let tags = parse_filter(&filter);
+            // Virtual folders have no node row, hence no tags to pre-render.
+            let (own_tags, inherited_tags) = resolved
+                .node
+                .as_ref()
+                .map(|n| tag_csvs(n.tags(), n.effective_tags()))
+                .unwrap_or_default();
             let tmpl = FolderViewTemplate {
                 path: fs_path.as_str().to_string(),
                 tree: tree::load(&state.database, user.id(), &tags).await,
                 filter_tags: filter.tags.unwrap_or_default(),
                 file_path: None,
+                own_tags,
+                inherited_tags,
             };
             let html = tmpl.render().unwrap_or_default();
             if is_htmx(&request) {

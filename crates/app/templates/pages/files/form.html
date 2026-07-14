@@ -1,3 +1,4 @@
+{%- import "partials/tag_filter.html" as tag_filter -%}
 <link rel="stylesheet" href="/static/milkdown.css" />
 
 <div class="editor-layout"
@@ -61,7 +62,12 @@
                 <div class="editor-metadata" id="editor-metadata">
                     <!-- Rust/WASM island: tag editor (own tags editable, inherited shown read-only) -->
                     <div class="editor-metadata__label">Tags</div>
-                    <div data-island="tag-editor" data-path="{% match file_path %}{% when Some with (p) %}{{ p }}{% when None %}{% endmatch %}"></div>
+                    <div data-island="tag-editor"
+                         data-path="{% match file_path %}{% when Some with (p) %}{{ p }}{% when None %}{% endmatch %}"
+                         data-tags="{{ own_tags }}"
+                         data-inherited="{{ inherited_tags }}">
+                        {% call tag_filter::skeleton(own_tags, inherited_tags, "add a tag…") %}
+                    </div>
                     <div class="editor-lock">
                         {% if locked %}
                         <span class="editor-lock__badge" title="Locked — edits and deletion are refused">🔒 Locked</span>

@@ -1,3 +1,4 @@
+{%- import "partials/tag_filter.html" as tag_filter -%}
 <div class="editor-layout" data-path="{{ path }}" data-editing="false">
     {% include "partials/tree_pane.html" %}
 
@@ -13,7 +14,11 @@
                     <p class="text-muted-foreground text-xs" style="margin:-0.2rem 0 0.6rem;">
                         Applied to this folder and inherited by every document inside it (recursively).
                     </p>
-                    <div data-island="tag-editor" data-path="{{ path }}"></div>
+                    <div data-island="tag-editor" data-path="{{ path }}"
+                         data-tags="{{ own_tags }}"
+                         data-inherited="{{ inherited_tags }}">
+                        {% call tag_filter::skeleton(own_tags, inherited_tags, "add a tag…") %}
+                    </div>
                 </div>
             </div>
         </div>

@@ -273,28 +273,37 @@ fn tag_picker(props: &TagPickerProps) -> Html {
 #[derive(Properties, PartialEq)]
 struct TagEditorProps {
     path: String,
+    /// Initial own tags (CSV, server-rendered) — first paint matches the
+    /// skeleton; the get_tags round-trip below reconciles afterwards.
+    tags: String,
+    /// Initial inherited tags (CSV, server-rendered).
+    inherited: String,
 }
 
 /// Edits a document or folder's own tags via `get_tags`/`set_tags`; inherited
 /// tags render read-only. Unknown typed names open a create-tag modal.
 #[function_component(TagEditor)]
 fn tag_editor(props: &TagEditorProps) -> Html {
-    let own = use_state(Vec::<String>::new);
-    let inherited = use_state(Vec::<String>::new);
+    let own = {
+        let init = pack_api::tags::parse_csv(&props.tags);
+        use_state(move || init)
+    };
+    let inherited = {
+        let init = pack_api::tags::parse_csv(&props.inherited);
+        use_state(move || init)
+    };
     let available = use_state(Vec::<TagInfo>::new);
     let error = use_state(|| Option::<String>::None);
-    let loading = use_state(|| true);
     // `Some(name)` while the create-tag modal is open, with its chosen swatch.
     let creating = use_state(|| Option::<String>::None);
     let create_color = use_state(|| DEFAULT_COLOR.to_string());
 
     {
-        let (own, inherited, available, error, loading) = (
+        let (own, inherited, available, error) = (
             own.clone(),
             inherited.clone(),
             available.clone(),
             error.clone(),
-            loading.clone(),
         );
         let path = props.path.clone();
         use_effect_with(props.path.clone(), move |_| {
@@ -312,7 +321,6 @@ fn tag_editor(props: &TagEditorProps) -> Html {
                     Err(e) => error.set(Some(e)),
                 }
                 available.set(load_available().await);
-                loading.set(false);
             });
             || ()
         });
@@ -403,10 +411,6 @@ fn tag_editor(props: &TagEditorProps) -> Html {
             });
         }
     };
-
-    if *loading {
-        return html! { <div class="tag-island tag-island--loading">{ "…" }</div> };
-    }
 
     let extra_chips = html! {
         <>
@@ -607,7 +611,17 @@ pub fn mount_all() {
                 continue;
             };
             let path = el.get_attribute("data-path").unwrap_or_default();
-            yew::Renderer::<TagEditor>::with_root_and_props(el, TagEditorProps { path }).render();
+            let tags = el.get_attribute("data-tags").unwrap_or_default();
+            let inherited = el.get_attribute("data-inherited").unwrap_or_default();
+            yew::Renderer::<TagEditor>::with_root_and_props(
+                el,
+                TagEditorProps {
+                    path,
+                    tags,
+                    inherited,
+                },
+            )
+            .render();
         }
     }
 

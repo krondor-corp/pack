@@ -1,13 +1,18 @@
 {#
   Static skeleton mirroring the WASM TagPicker's mounted DOM (.tag-island >
-  chips + picker input). Rendered inside a `data-island="tag-filter"`
-  placeholder so the pane has its final geometry immediately — without it,
-  the empty placeholder collapses and the layout jumps when the island
-  hydrates after the htmx swap. mount_all() clears the placeholder before
-  the real picker renders. Class names must stay in lock-step with the
-  TagPicker component in crates/app/wasm/src/islands.rs.
+  chips + picker input). Rendered inside `data-island="tag-filter"` /
+  `data-island="tag-editor"` placeholders so the layout has its final
+  geometry immediately — without it, the empty placeholder collapses and
+  the page jumps when the island hydrates after the htmx swap. mount_all()
+  clears the placeholder before the real picker renders. Class names must
+  stay in lock-step with the TagPicker component in
+  crates/app/wasm/src/islands.rs.
+
+  `selected`: comma-separated own tags (removable chips).
+  `inherited`: comma-separated ancestor-folder tags (muted chips) — pass ""
+  for filter pickers, which have none.
 #}
-{% macro skeleton(selected) %}
+{% macro skeleton(selected, inherited, placeholder) %}
 <div class="tag-island">
     <div class="tag-island__chips">
         {% if !selected.is_empty() %}
@@ -19,9 +24,17 @@
         </span>
         {% endfor %}
         {% endif %}
+        {% if !inherited.is_empty() %}
+        {% for t in inherited.split(',') %}
+        <span class="tag-chip tag-chip--inherited" title="Inherited from a parent folder">
+            <span class="tag-chip__dot"></span>
+            <span class="tag-chip__name">{{ t }}</span>
+        </span>
+        {% endfor %}
+        {% endif %}
     </div>
     <div class="tag-island__picker">
-        <input type="text" class="tag-island__input" placeholder="filter by tag…" readonly tabindex="-1" />
+        <input type="text" class="tag-island__input" placeholder="{{ placeholder }}" readonly tabindex="-1" />
     </div>
 </div>
 {% endmacro %}

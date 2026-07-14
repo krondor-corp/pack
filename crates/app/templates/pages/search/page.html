@@ -30,7 +30,7 @@
              data-base="/search"
              data-query="q={{ query|urlencode }}"
              data-selected="{{ tag_param }}">
-            {% call tag_filter::skeleton(tag_param) %}
+            {% call tag_filter::skeleton(tag_param, "", "filter by tag…") %}
         </div>
 
         <button type="submit" class="search-bar__submit">Search</button>

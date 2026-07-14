@@ -5,7 +5,9 @@ use axum::extract::{Path, State};
 use axum::response::{Html, IntoResponse, Redirect};
 
 use crate::server::http::auth::RequireUser;
-use crate::server::http::html::files::template::{BacklinkView, BacklinksPanel, FileFormTemplate};
+use crate::server::http::html::files::template::{
+    tag_csvs, BacklinkView, BacklinksPanel, FileFormTemplate,
+};
 use crate::server::http::html::files::tree;
 use crate::server::http::html::{is_htmx, wrap};
 use crate::state::AppState;
@@ -46,6 +48,8 @@ pub async fn handler(
         content: node.content().unwrap_or_default().to_string(),
         node_id: node.id(),
         locked: node.is_locked(),
+        own_tags: tag_csvs(node.tags(), node.effective_tags()).0,
+        inherited_tags: tag_csvs(node.tags(), node.effective_tags()).1,
         tree: tree::load(&state.database, user.id(), &[]).await,
         filter_tags: String::new(),
         chunks: None,

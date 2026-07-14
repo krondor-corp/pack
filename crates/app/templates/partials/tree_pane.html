@@ -25,7 +25,7 @@
              Pre-filled with a static skeleton so the pane doesn't jump when
              the island hydrates. -->
         <div data-island="tag-filter" data-base="/files" data-selected="{{ filter_tags }}">
-            {% call tag_filter::skeleton(filter_tags) %}
+            {% call tag_filter::skeleton(filter_tags, "", "filter by tag…") %}
         </div>
     </div>
     {% if !filter_tags.is_empty() && tree.is_empty() %}

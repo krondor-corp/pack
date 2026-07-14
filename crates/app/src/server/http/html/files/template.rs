@@ -16,9 +16,25 @@ pub struct FileFormTemplate {
     pub filter_tags: String,
     /// Document is locked against edits (badge + readonly editor).
     pub locked: bool,
+    /// The document's own tags (comma-separated). Feeds the tag-editor
+    /// island's initial render so tags appear without an RPC round-trip.
+    pub own_tags: String,
+    /// Tags inherited from ancestor folders (effective − own), comma-separated.
+    pub inherited_tags: String,
     pub chunks: Option<ChunksPanel>,
     pub versions: Option<VersionsPanel>,
     pub backlinks: Option<BacklinksPanel>,
+}
+
+/// Split a node's tag arrays into the (own, inherited) CSV pair the
+/// tag-editor island and its server-rendered skeleton consume.
+pub fn tag_csvs(tags: &[String], effective: &[String]) -> (String, String) {
+    let inherited: Vec<&str> = effective
+        .iter()
+        .filter(|t| !tags.contains(t))
+        .map(|s| s.as_str())
+        .collect();
+    (tags.join(","), inherited.join(","))
 }
 
 pub struct BacklinksPanel {
