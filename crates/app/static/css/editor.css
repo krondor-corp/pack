@@ -4,17 +4,12 @@
     flex-direction: row;
     position: fixed;
     top: var(--header-h);
-    left: var(--sidebar-icon-col);
-    width: calc(100vw - var(--sidebar-icon-col));
+    left: 0;
+    width: 100vw;
     height: calc(100vh - var(--header-h));
     z-index: 10;
     background: hsl(var(--background));
-    transition: left 0.2s ease, width 0.2s ease;
 }
-
-.sidebar--pinned ~ .main-content .editor-layout,
-.main-content:has(.sidebar--pinned) .editor-layout,
-.sidebar--collapsed:hover ~ .main-content .editor-layout { left: var(--sidebar-w); width: calc(100vw - var(--sidebar-w)); }
 
 /* Tree pane — file tree alongside the editor */
 .tree-pane {

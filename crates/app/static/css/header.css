@@ -1,4 +1,4 @@
-/* App header — full-width top bar spanning above sidebar and main. */
+/* App header — the only chrome: menu, breadcrumb, status, palette. */
 
 .app-header {
     position: fixed;
@@ -87,4 +87,62 @@ a.app-header__crumb:hover {
     border-radius: 0.25rem;
     background: hsl(var(--muted) / 0.6);
     color: hsl(var(--muted-foreground));
+}
+
+/* Header menu — a <details> dropdown; no branding, no sidebar. */
+.app-menu {
+    position: relative;
+    flex-shrink: 0;
+    margin-right: 0.25rem;
+}
+
+.app-menu__trigger {
+    list-style: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.9rem;
+    height: 1.9rem;
+    border-radius: var(--radius);
+    color: hsl(var(--muted-foreground));
+    cursor: pointer;
+    transition: color 0.15s, background-color 0.15s;
+}
+.app-menu__trigger::-webkit-details-marker { display: none; }
+.app-menu__trigger:hover,
+.app-menu[open] .app-menu__trigger {
+    color: hsl(var(--foreground));
+    background: hsl(var(--muted));
+}
+
+.app-menu__list {
+    position: absolute;
+    top: calc(100% + 0.35rem);
+    left: 0;
+    min-width: 10rem;
+    padding: 0.3rem;
+    background: hsl(var(--popover));
+    border: 1px solid hsl(var(--border));
+    border-radius: var(--radius);
+    box-shadow: 0 8px 24px hsl(var(--foreground) / 0.08);
+    z-index: 60;
+    display: flex;
+    flex-direction: column;
+}
+
+.app-menu__item {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.4rem 0.6rem;
+    border-radius: 0.25rem;
+    font-size: 0.8rem;
+    color: hsl(var(--muted-foreground));
+    text-decoration: none;
+    white-space: nowrap;
+    transition: color 0.15s, background-color 0.15s;
+}
+.app-menu__item:hover {
+    color: hsl(var(--foreground));
+    background: hsl(var(--muted));
 }

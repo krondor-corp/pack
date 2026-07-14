@@ -93,7 +93,7 @@ pub async fn handler(
             .filter(|t| t.name().as_str().to_lowercase().contains(&needle))
             .take(TAG_LIMIT)
             .map(|t| TagHit {
-                url: format!("/search?tags={}", urlencoding_simple(t.name().as_str())),
+                url: format!("/files?tags={}", urlencoding_simple(t.name().as_str())),
                 name: t.name().to_string(),
                 color: t.color().to_string(),
             })

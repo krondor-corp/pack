@@ -517,7 +517,7 @@ fn navigate(url: &str) {
 
 #[derive(Properties, PartialEq)]
 struct TagFilterProps {
-    /// Base path to navigate to, e.g. `/files` or `/search`.
+    /// Base path to navigate to, e.g. `/files`.
     base: String,
     /// Extra query string carried through, e.g. `q=foo` (no leading `?`/`&`).
     query: String,

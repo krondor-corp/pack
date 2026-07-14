@@ -6,19 +6,19 @@ date: 2026-04-14
 
 Search runs over the chunks Pack builds in the background, and it matches both ways at once: exact words (a function name, a phrase you remember) and meaning (concepts described differently than you're asking). The best of both is what ranks first.
 
-## The search page
+## The command palette
 
-`/search` opens the full search surface. Type a query, get ranked chunks with their parent documents. Click a result to open the source.
+`Cmd/Ctrl + K` anywhere (or the ⌘K button in the header). Type a query and
+get ranked results with a snippet and the section they came from; `Enter`
+opens the document. Prefix with `#` to search tags instead, or `/` to search
+documents only. Picking a tag filters the file tree to everything carrying
+it — including documents inheriting it from a tagged folder.
 
-## Tag filters
+## Narrowing by tag
 
-Add one or more tags to narrow results to documents carrying any of them —
-including tags inherited from a tagged folder. (Agents can choose all-of via
-`match: "all"`.) Useful when a query is too broad.
-
-## Command palette
-
-`Cmd/Ctrl + K` runs the same search inline — handy for jumping to a document without leaving what you're doing.
+The file tree's filter box does the same tag narrowing while you browse, and
+agents can combine a query with tag filters (any-of or all-of) when they
+search.
 
 ## What gets indexed
 

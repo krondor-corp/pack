@@ -36,7 +36,7 @@ Current components (all in `src/lib.rs`):
   names open a create-tag modal. Mounted in the document editor's metadata
   slot and the folder view.
 - **`TagFilter`** (`data-island="tag-filter"`) — filter-by-tag for the file
-  tree and the search page; selections navigate to `{base}?{query}&tags=…`
+  tree; selections navigate to `{base}?{query}&tags=…`
   via htmx.
 
 Shared plumbing: an `rpc()` JSON-RPC client for `/rpc` (the session cookie

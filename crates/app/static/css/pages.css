@@ -71,36 +71,12 @@
     margin: 0 auto;
 }
 
-.search-layout {
-    max-width: 44rem;
-    margin: 0 auto;
-}
 
 .chunks-layout pre,
-.search-layout pre {
-    margin: 0;
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    font-size: 0.8125rem;
-    line-height: 1.55;
-}
 
-.search-layout input[type="search"] {
-    color: hsl(var(--foreground));
-}
 
-.search-layout input[type="search"]:focus {
-    outline: none;
-    border-color: hsl(var(--muted-foreground) / 0.5);
-    box-shadow: 0 0 0 1px hsl(var(--muted-foreground) / 0.3);
-}
 
-.search-layout button[type="submit"] {
-    border: none;
-    cursor: pointer;
-    transition: opacity 0.15s;
-}
 
-.search-layout button[type="submit"]:hover { opacity: 0.9; }
 
 /* Home page — hero + features + quiet footer. Left-aligned, muted. */
 

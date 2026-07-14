@@ -6,7 +6,6 @@ mod login;
 mod palette;
 mod pending_approval;
 mod refs;
-mod search;
 mod settings;
 mod static_files;
 mod tags;
@@ -27,7 +26,6 @@ pub fn router(state: AppState) -> Router<AppState> {
         .nest("/chunks", chunks::router())
         .nest("/refs", refs::router())
         .nest("/palette", palette::router())
-        .nest("/search", search::router())
         .nest("/settings", settings::router())
         .nest("/tags", tags::router())
         .merge(admin::router())

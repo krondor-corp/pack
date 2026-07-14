@@ -52,7 +52,7 @@ The **Chunks** tab on the document shows what the retriever will see. The **Hist
 
 ## Search it
 
-`/search` hits the chunk embeddings and returns the documents they belong to. With one doc in the KB it's not much of a test — seed with a few more (via the editor) and try semantic queries.
+`Cmd/Ctrl + K` opens the palette, which runs the hybrid (keyword + semantic) chunk search. With one doc in the KB it's not much of a test — seed with a few more (via the editor) and try queries phrased differently from the text.
 
 ## Point an agent at it
 

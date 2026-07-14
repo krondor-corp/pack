@@ -8,6 +8,24 @@
 
 {% block body %}
 <header class="app-header">
+    <details class="app-menu" id="app-menu">
+        <summary class="app-menu__trigger" aria-label="Menu">
+            <uk-icon icon="menu" ratio="0.8"></uk-icon>
+        </summary>
+        <nav class="app-menu__list">
+            <a href="/settings" class="app-menu__item">
+                <uk-icon icon="settings" ratio="0.75"></uk-icon> Settings
+            </a>
+            {% if is_admin %}
+            <a href="/_admin/" class="app-menu__item">
+                <uk-icon icon="shield" ratio="0.75"></uk-icon> Admin
+            </a>
+            {% endif %}
+            <a href="/auth/logout" class="app-menu__item">
+                <uk-icon icon="log-out" ratio="0.75"></uk-icon> Sign out
+            </a>
+        </nav>
+    </details>
     <div class="app-header__slot app-header__slot--left" id="header-left"></div>
     <div class="app-header__slot app-header__slot--right">
         <span id="save-status" class="app-header__status"></span>
@@ -18,107 +36,22 @@
     </div>
 </header>
 
-<div class="flex min-h-screen">
-    <!-- Sidebar -->
-    <aside id="sidebar" class="sidebar sidebar--collapsed">
-        <div class="sidebar__top">
-            <!-- Logo -->
-            <a href="/files" class="sidebar__link">
-                <span class="sidebar__icon"><img src="/static/icon.svg" alt="Pack" class="size-4" /></span>
-                <span class="sidebar__label text-sm font-semibold tracking-wide uppercase text-muted-foreground">pack</span>
-            </a>
-
-            <!-- Pin toggle -->
-            <button id="sidebar-pin" class="sidebar__pin" aria-label="Pin sidebar">
-                <uk-icon icon="panel-left-close" ratio="0.7" class="sidebar__pin-icon sidebar__pin-icon--pinned"></uk-icon>
-                <uk-icon icon="panel-left-open" ratio="0.7" class="sidebar__pin-icon sidebar__pin-icon--unpinned"></uk-icon>
-            </button>
-        </div>
-
-        <div class="sidebar__body">
-            <!-- Navigation -->
-            <nav class="space-y-1">
-                <a id="nav-files" href="/files"
-                   hx-get="/files" hx-target="#main-content" hx-push-url="true"
-                   class="sidebar__link">
-                    <span class="sidebar__icon"><uk-icon icon="folder" ratio="0.9"></uk-icon></span>
-                    <span class="sidebar__label">Files</span>
-                </a>
-                <a id="nav-search" href="/search"
-                   hx-get="/search" hx-target="#main-content" hx-push-url="true"
-                   class="sidebar__link">
-                    <span class="sidebar__icon"><uk-icon icon="search" ratio="0.9"></uk-icon></span>
-                    <span class="sidebar__label">Search</span>
-                </a>
-            </nav>
-        </div>
-
-        <!-- Bottom section -->
-        <div class="sidebar__footer">
-            {% if is_admin %}
-            <a id="nav-admin" href="/_admin/"
-               class="sidebar__link">
-                <span class="sidebar__icon"><uk-icon icon="shield" ratio="0.9"></uk-icon></span>
-                <span class="sidebar__label">Admin</span>
-            </a>
-            {% endif %}
-            <a id="nav-settings" href="/settings"
-               class="sidebar__link">
-                <span class="sidebar__icon"><uk-icon icon="settings" ratio="0.9"></uk-icon></span>
-                <span class="sidebar__label">Settings</span>
-            </a>
-            <a href="/auth/logout"
-               class="sidebar__link">
-                <span class="sidebar__icon"><uk-icon icon="log-out" ratio="0.9"></uk-icon></span>
-                <span class="sidebar__label">Sign out</span>
-            </a>
-        </div>
-    </aside>
-
-    <!-- Main content area -->
-    <main id="main" class="main-content">
-        <div id="main-content" class="max-w-4xl">
-            {{ content|safe }}
-        </div>
-    </main>
-</div>
+<main id="main" class="main-content">
+    <div id="main-content" class="max-w-4xl">
+        {{ content|safe }}
+    </div>
+</main>
 
 <script>
     (function() {
-        const sidebar = document.getElementById('sidebar');
-        const pinBtn = document.getElementById('sidebar-pin');
-        const main = document.getElementById('main');
-        let pinned = localStorage.getItem('sidebar-pinned') === '1';
-
-        function apply() {
-            sidebar.classList.toggle('sidebar--collapsed', !pinned);
-            sidebar.classList.toggle('sidebar--pinned', pinned);
-        }
-
-        apply();
-
-        pinBtn.addEventListener('click', function() {
-            pinned = !pinned;
-            localStorage.setItem('sidebar-pinned', pinned ? '1' : '0');
-            apply();
-        });
-
-        /* Active nav state */
-        function setActiveNav() {
-            const path = window.location.pathname;
-            ["nav-files", "nav-search", "nav-admin", "nav-settings"].forEach(function(id) {
-                document.getElementById(id)?.classList.remove("text-foreground", "uk-active");
-            });
-            if (path.startsWith("/files")) {
-                document.getElementById("nav-files")?.classList.add("uk-active");
-            } else if (path.startsWith("/search")) {
-                document.getElementById("nav-search")?.classList.add("uk-active");
-            } else if (path.startsWith("/_admin")) {
-                document.getElementById("nav-admin")?.classList.add("text-foreground");
-            } else if (path.startsWith("/settings")) {
-                document.getElementById("nav-settings")?.classList.add("text-foreground");
+        /* Close the header menu when clicking an item or anywhere outside. */
+        const menu = document.getElementById("app-menu");
+        document.addEventListener("click", function (e) {
+            if (!menu || !menu.open) return;
+            if (e.target.closest(".app-menu__item") || !e.target.closest("#app-menu")) {
+                menu.open = false;
             }
-        }
+        });
 
         /* Header breadcrumb — derived from the URL so it survives htmx swaps. */
         function escapeHtml(t) {
@@ -149,8 +82,7 @@
                 if (window.htmx) window.htmx.process(slot);
             } else {
                 let label = "";
-                if (path.startsWith("/search")) label = "search";
-                else if (path.startsWith("/settings")) label = "settings";
+                if (path.startsWith("/settings")) label = "settings";
                 else if (path.startsWith("/_admin")) label = "admin";
                 slot.textContent = label;
                 /* stale save-status from a previous document makes no sense here */
@@ -159,7 +91,7 @@
             }
         }
 
-        function refreshChrome() { setActiveNav(); renderHeaderPath(); }
+        function refreshChrome() { renderHeaderPath(); }
         document.addEventListener("DOMContentLoaded", refreshChrome);
         document.body.addEventListener("htmx:afterSettle", refreshChrome);
         window.addEventListener("popstate", renderHeaderPath);

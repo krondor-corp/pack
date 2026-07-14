@@ -44,12 +44,12 @@ Orphaned archives (`fs_node_id IS NULL`, source doc deleted) exist for a grace p
 
 ## Retrieval
 
-`/search` and the `search_documents` procedure hit the same **hybrid** query (`fs/search.rs`): a BM25 lexical arm (pg_search's `|||` match over `content`) and a vector arm (embed the question, `ORDER BY embedding <=>`), fused with reciprocal rank fusion and normalized so 1.0 = top-ranked by both arms. Both arms filter `archived_at IS NULL` and scope by owner. The lexical CTE is the only pg_search-specific SQL — swappable for `ts_rank` if pg_search ever becomes untenable.
+The ⌘K palette and the `search_documents` procedure hit the same **hybrid** query (`fs/search.rs`): a BM25 lexical arm (pg_search's `|||` match over `content`) and a vector arm (embed the question, `ORDER BY embedding <=>`), fused with reciprocal rank fusion and normalized so 1.0 = top-ranked by both arms. Both arms filter `archived_at IS NULL` and scope by owner. The lexical CTE is the only pg_search-specific SQL — swappable for `ts_rank` if pg_search ever becomes untenable.
 
 ## What you see
 
 - **Chunks tab** on any document: the live chunk set, plus archived chunks for that doc.
-- **`/search` results**: one row per matching chunk; click to open the source doc at the right heading.
+- **Palette results** (⌘K): ranked chunks with snippet + heading breadcrumb; `Enter` opens the source doc.
 - **Agent retrieval**: MCP clients calling the `search` tool get the same chunk rows, heading paths included.
 
 ## Configuration
