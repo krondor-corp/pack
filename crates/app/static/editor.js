@@ -199,16 +199,14 @@ export async function initEditor() {
     initRefLinks(editorRoot);
     pinScrollOnClick(editorRoot);
 
-    // Cmd+S / Ctrl+S
-    editorRoot.addEventListener("keydown", (e) => {
-        if ((e.metaKey || e.ctrlKey) && e.key === "s") {
-            e.preventDefault();
-            clearTimeout(syncTimer);
-            const md = crepe.getMarkdown();
-            textarea.value = md;
-            sendUpdate(md);
-        }
-    });
+    // Re-registered per swap; overwrite semantics keep the latest editor's
+    // closure live.
+    window.packKeys.register("mod+s", "Save the open document", () => {
+        clearTimeout(syncTimer);
+        const md = crepe.getMarkdown();
+        textarea.value = md;
+        sendUpdate(md);
+    }, { inInputs: true });
 
     // SSE — listen for remote updates. Reuse a single page-level EventSource
     // across HTMX swaps; opening a new one per file click blows through the

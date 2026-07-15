@@ -11,6 +11,40 @@
     background: hsl(var(--background));
 }
 
+/* Tree visibility — html.tree-hidden applies pre-paint from base.html. */
+.tree-hidden .tree-pane { display: none; }
+
+/* Floating drawer handle, visible only while the tree is hidden. */
+.tree-drawer {
+    display: none;
+    position: fixed;
+    left: 0.5rem;
+    top: calc(var(--header-h) + 0.5rem);
+    z-index: 30;
+    align-items: center;
+    justify-content: center;
+    width: 1.9rem;
+    height: 1.9rem;
+    border: 1px solid hsl(var(--border));
+    border-radius: 0.35rem;
+    background: hsl(var(--background));
+    color: hsl(var(--muted-foreground));
+    cursor: pointer;
+    box-shadow: 0 2px 8px hsl(var(--foreground) / 0.06);
+    transition: color 0.15s, background-color 0.15s;
+}
+.tree-hidden .tree-drawer { display: inline-flex; }
+.tree-drawer:hover {
+    color: hsl(var(--foreground));
+    background: hsl(var(--muted));
+}
+
+/* Keyboard focus ring for roving tree navigation. */
+.tree-item:focus {
+    outline: none;
+    box-shadow: inset 0 0 0 1px hsl(var(--ring) / 0.6);
+}
+
 /* Tree pane — file tree alongside the editor */
 .tree-pane {
     flex-shrink: 0;

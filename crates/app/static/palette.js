@@ -267,16 +267,10 @@
         }
     }
 
-    function onGlobalKey(e) {
-        const isMod = e.metaKey || e.ctrlKey;
-        if (isMod && (e.key === "k" || e.key === "K")) {
-            e.preventDefault();
-            if (isOpen()) close();
-            else open();
-        }
-    }
-
-    document.addEventListener("keydown", onGlobalKey);
+    window.packKeys.register("mod+k", "Open the command palette", () => {
+        if (isOpen()) close();
+        else open();
+    }, { inInputs: true });
     // The header's ⌘K button (static chrome, survives htmx swaps).
     document.addEventListener("click", (e) => {
         if (e.target.closest && e.target.closest("#palette-open")) open();

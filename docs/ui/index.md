@@ -116,6 +116,22 @@ Toolchain: the `wasm32-unknown-unknown` target plus
 5. `make wasm`, then verify `cargo clippy -p pack-wasm --target
    wasm32-unknown-unknown -- -D warnings` is clean.
 
+## Keybindings
+
+One registry (`static/keys.js`, loaded first): a capture-phase listener and
+
+```js
+window.packKeys.register("mod+b", "Show or hide the file tree", fn, { inInputs: true });
+```
+
+`mod` = ⌘/ctrl; handlers are suppressed while typing unless `inInputs`;
+re-registering a combo overwrites, which is what makes per-swap re-init
+(htmx) safe. Adding a shortcut is one `register` call — never a bespoke
+`keydown` listener. `packKeys.bindings` carries descriptions, so a help
+overlay can enumerate them for free. Current combos: `mod+k` palette,
+`mod+s` save, `mod+b` tree visibility, `mod+shift+e` focus tree (then
+arrows navigate, Enter opens, ←/→ collapse/expand, Esc back to editor).
+
 ## What belongs where
 
 - **A new page or section** → askama template + htmx, not an island.

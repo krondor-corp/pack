@@ -44,6 +44,11 @@
       htmlElement.classList.add(__FRANKEN__.radii || "uk-radii-md");
       htmlElement.classList.add(__FRANKEN__.shadows || "uk-shadows-sm");
       htmlElement.classList.add(__FRANKEN__.font || "uk-font-sm");
+
+      // Tree visibility applies pre-paint (the no-flash rule).
+      if (localStorage.getItem("tree-hidden") === "1") {
+        htmlElement.classList.add("tree-hidden");
+      }
     </script>
 
     <script type="module" src="https://cdn.jsdelivr.net/npm/franken-ui@next/dist/js/core.iife.js"></script>
@@ -53,6 +58,8 @@
     <script src="https://unpkg.com/htmx-ext-sse@2.2.2/sse.js"></script>
 
     <!-- Command palette -->
+    <!-- Keybinding registry — loads before anything that registers combos. -->
+    <script src="/static/keys.js" defer></script>
     <script src="/static/palette.js" defer></script>
 
     <!-- Toast notifications -->

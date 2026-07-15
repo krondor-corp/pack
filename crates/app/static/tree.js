@@ -5,6 +5,7 @@ export function initTree() {
     initCollapse(list);
     initTagPopover(list);
     initContextMenu(list);
+    initTreeKeys(list);
 
     const dialog = document.getElementById("new-folder-dialog");
     const dialogInput = document.getElementById("new-folder-input");
@@ -505,5 +506,67 @@ function initContextMenu(list) {
 
         document.addEventListener("mousedown", onOutside, true);
         document.addEventListener("keydown", onEscape, true);
+    });
+}
+
+// ── Tree visibility + keyboard focus ────────────────────────────────────
+function initTreeKeys(list) {
+    const html = document.documentElement;
+
+    function toggleTree() {
+        const hidden = html.classList.toggle("tree-hidden");
+        try {
+            localStorage.setItem("tree-hidden", hidden ? "1" : "0");
+        } catch (_) { /* non-persistent is fine */ }
+    }
+
+    document.getElementById("tree-drawer")?.addEventListener("click", toggleTree);
+
+    function visibleRows() {
+        return [...list.querySelectorAll(".tree-item[data-path]")].filter((r) => !r.hidden);
+    }
+
+    function focusTree() {
+        if (html.classList.contains("tree-hidden")) toggleTree();
+        const rows = visibleRows();
+        const target = list.querySelector(".tree-item--active") || rows[0];
+        if (target) {
+            target.setAttribute("tabindex", "-1");
+            target.focus();
+        }
+    }
+
+    window.packKeys.register("mod+b", "Show or hide the file tree", toggleTree, { inInputs: true });
+    window.packKeys.register("mod+shift+e", "Focus the file tree", focusTree, { inInputs: true });
+
+    // Roving arrow-key navigation while a row has focus.
+    list.addEventListener("keydown", (e) => {
+        const row = document.activeElement?.closest?.(".tree-item[data-path]");
+        if (!row) return;
+        const rows = visibleRows();
+        const i = rows.indexOf(row);
+        const move = (j) => {
+            const next = rows[j];
+            if (!next) return;
+            next.setAttribute("tabindex", "-1");
+            next.focus();
+        };
+        if (e.key === "ArrowDown") { e.preventDefault(); move(i + 1); }
+        else if (e.key === "ArrowUp") { e.preventDefault(); move(i - 1); }
+        else if (e.key === "Enter") {
+            e.preventDefault();
+            row.click();
+        } else if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+            if (row.dataset.kind !== "folder") return;
+            e.preventDefault();
+            const collapsed = row.classList.contains("tree-item--collapsed");
+            if ((e.key === "ArrowRight" && collapsed) || (e.key === "ArrowLeft" && !collapsed)) {
+                row.click();
+            }
+        } else if (e.key === "Escape") {
+            e.preventDefault();
+            row.blur();
+            document.querySelector(".editor-layout .ProseMirror")?.focus();
+        }
     });
 }

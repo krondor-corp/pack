@@ -18,7 +18,7 @@ Pack has two main surfaces — **Files** and **Search** — plus **Settings** (t
 
 ## Command palette
 
-`Cmd/Ctrl + K` anywhere. Searches documents and tags in one list (`#` prefixes a tag search). Arrow keys navigate, `Enter` opens, `Esc` closes.
+`Cmd/Ctrl + K` anywhere (`Cmd/Ctrl + B` hides or shows the file tree; `Cmd/Ctrl + Shift + E` jumps focus to it — arrows move, `Enter` opens). Searches documents and tags in one list (`#` prefixes a tag search). Arrow keys navigate, `Enter` opens, `Esc` closes.
 
 ## Document tabs
 
