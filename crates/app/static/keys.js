@@ -68,5 +68,52 @@
         true
     );
 
-    window.packKeys = { register, bindings };
+    // ── Help overlay: enumerates the registry, so it's always current. ──
+    const IS_MAC = /mac/i.test(navigator.platform || "");
+    function pretty(combo) {
+        return combo
+            .split("+")
+            .map((part) => {
+                if (part === "mod") return IS_MAC ? "\u2318" : "Ctrl";
+                if (part === "shift") return IS_MAC ? "\u21e7" : "Shift";
+                if (part === "alt") return IS_MAC ? "\u2325" : "Alt";
+                return part.length === 1 ? part.toUpperCase() : part;
+            })
+            .join(IS_MAC ? "" : "+");
+    }
+
+    let helpOverlay = null;
+    function closeHelp() {
+        if (helpOverlay) { helpOverlay.remove(); helpOverlay = null; }
+    }
+    function showHelp() {
+        closeHelp();
+        helpOverlay = document.createElement("div");
+        helpOverlay.className = "keys-help";
+        const rows = [...bindings.entries()]
+            .map(([combo, b]) =>
+                `<div class="keys-help__row">
+                    <kbd class="keys-help__kbd">${pretty(combo)}</kbd>
+                    <span class="keys-help__desc">${b.description}</span>
+                </div>`)
+            .join("");
+        helpOverlay.innerHTML = `
+            <div class="keys-help__backdrop"></div>
+            <div class="keys-help__modal" role="dialog" aria-label="Keyboard shortcuts">
+                <div class="keys-help__title">Keyboard shortcuts</div>
+                ${rows}
+            </div>`;
+        helpOverlay.querySelector(".keys-help__backdrop").addEventListener("click", closeHelp);
+        document.body.appendChild(helpOverlay);
+    }
+
+    document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape" && helpOverlay) { e.preventDefault(); closeHelp(); }
+    }, true);
+    document.addEventListener("click", (e) => {
+        if (e.target.closest && e.target.closest("#keys-help")) showHelp();
+    });
+    register("shift+?", "Show keyboard shortcuts", showHelp);
+
+    window.packKeys = { register, bindings, showHelp };
 })();
