@@ -166,7 +166,52 @@ pub async fn search_documents(
     .fetch_all(&**db)
     .await?;
 
-    Ok(rows.into_iter().map(SearchHit::from).collect())
+    let mut hits: Vec<SearchHit> = rows.into_iter().map(SearchHit::from).collect();
+
+    // Chunkless fallback: every arm above reads through document_chunk, so a
+    // document with no live chunks (mid-debounce, failed embed — transient
+    // states the reconcile sweep heals) would otherwise be invisible even to
+    // a search for its own NAME. Match such docs by path and synthesize hits
+    // from the node itself.
+    let orphans: Vec<(Uuid, String, Option<String>)> = sqlx::query_as(
+        "SELECT fn.id, fn.path, LEFT(fn.content, 300) \
+         FROM fs_node fn \
+         WHERE fn.user_id = $1 \
+           AND fn.type = 'document' \
+           AND fn.path ||| $2 \
+           AND NOT EXISTS ( \
+               SELECT 1 FROM document_chunk dc \
+               WHERE dc.fs_node_id = fn.id AND dc.archived_at IS NULL \
+           ) \
+         ORDER BY pdb.score(fn.id) DESC \
+         LIMIT $3",
+    )
+    .bind(user_id)
+    .bind(trimmed)
+    .bind(limit)
+    .fetch_all(&**db)
+    .await?;
+
+    for (rank, (id, path, content)) in orphans.into_iter().enumerate() {
+        // Score as a lone path-arm hit at this rank — same normalization as
+        // the fused query, capped well below dual-arm matches.
+        let score = ((RRF_K + 1.0) / 2.0 / (RRF_K + rank as f64 + 1.0)) as f32;
+        hits.push(SearchHit {
+            fs_node_id: id,
+            path,
+            heading_path: Vec::new(),
+            content: content.unwrap_or_default(),
+            score,
+        });
+    }
+    hits.sort_by(|a, b| {
+        b.score
+            .partial_cmp(&a.score)
+            .unwrap_or(std::cmp::Ordering::Equal)
+    });
+    hits.truncate(limit as usize);
+
+    Ok(hits)
 }
 
 #[derive(sqlx::FromRow)]

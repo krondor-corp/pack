@@ -159,6 +159,30 @@ impl runtime::Service for TaskWorker {
 
         tracing::info!("task workers registered: chunk_embed, keepalive_ping");
 
+        // Chunk reconcile — at boot and every 10 minutes, re-enqueue any
+        // document whose live chunks are missing or older than its last
+        // edit. The producer's debounce is in-process; a rolling deploy in
+        // the window drops the pending enqueue and the doc silently stays
+        // unindexed (and therefore unsearchable) — this heals it.
+        let reconcile_db = state.database.clone();
+        let mut reconcile_shutdown = shutdown_rx.clone();
+        let reconcile_handle = tokio::spawn(async move {
+            let mut interval = tokio::time::interval(Duration::from_secs(600));
+            interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+            loop {
+                tokio::select! {
+                    _ = interval.tick() => {
+                        match chunk_embed::reconcile_stale(&reconcile_db).await {
+                            Ok(0) => {}
+                            Ok(n) => tracing::info!(count = n, "chunk reconcile enqueued stale documents"),
+                            Err(e) => tracing::warn!(error = %e, "chunk reconcile failed"),
+                        }
+                    }
+                    _ = reconcile_shutdown.changed() => break,
+                }
+            }
+        });
+
         // Keepalive pusher — push a no-op ping every 60s so the Postgres
         // poll-fetcher's exponential backoff (capped at 5min in rc.6) never
         // climbs. Without this, first-job-after-idle latency was observed
@@ -198,5 +222,7 @@ impl runtime::Service for TaskWorker {
         }
         keepalive_handle.abort();
         let _ = keepalive_handle.await;
+        reconcile_handle.abort();
+        let _ = reconcile_handle.await;
     }
 }
