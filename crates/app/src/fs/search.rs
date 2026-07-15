@@ -28,6 +28,12 @@ const MAX_LIMIT: i64 = 500;
 // enough that a single arm can't drown out the other.
 const RRF_K: f64 = 60.0;
 
+// The semantic arm's relevance floor: nearest-neighbor ALWAYS has neighbors,
+// so without a floor a nonsense query surfaces the whole corpus ranked by
+// noise. Cosine similarity below this is "not actually about the query".
+// (voyage-context-3: related content sits ≳0.45; unrelated ≲0.3.)
+const MIN_SIMILARITY: f64 = 0.35;
+
 // Query-embedding cache: a persistent view filter re-runs the same query on
 // every tree navigation; don't pay an embeddings-API round trip per click.
 // Tiny and crude on purpose — cleared wholesale when full.
@@ -97,6 +103,13 @@ pub async fn search_documents(
 
     let embedding = Vector::from(embed_query_cached(ai, trimmed).await?);
 
+    // Escape ILIKE metacharacters for the path arm — the query is matched as
+    // a literal substring of the path, not a pattern.
+    let path_needle = trimmed
+        .replace('\\', "\\\\")
+        .replace('%', "\\%")
+        .replace('_', "\\_");
+
     let rows: Vec<SearchRow> = sqlx::query_as(
         "WITH lexical AS ( \
              SELECT dc.id, ROW_NUMBER() OVER (ORDER BY pdb.score(dc.id) DESC) AS r \
@@ -113,19 +126,32 @@ pub async fn search_documents(
              JOIN fs_node fs ON fs.id = dc.fs_node_id \
              WHERE dc.archived_at IS NULL \
                AND fs.user_id = $3 \
+               AND 1 - (dc.embedding <=> $1) >= $7 \
+             LIMIT $2 \
+         ), \
+         path_arm AS ( \
+             SELECT dc.id, ROW_NUMBER() OVER (ORDER BY length(fs.path)) AS r \
+             FROM document_chunk dc \
+             JOIN fs_node fs ON fs.id = dc.fs_node_id \
+             WHERE dc.archived_at IS NULL \
+               AND fs.user_id = $3 \
+               AND dc.position = 0 \
+               AND fs.path ILIKE '%' || $6 || '%' ESCAPE '\\' \
              LIMIT $2 \
          ), \
          rrf AS ( \
              SELECT id, 1.0 / ($5 + r) AS s FROM lexical \
              UNION ALL \
              SELECT id, 1.0 / ($5 + r) AS s FROM semantic \
+             UNION ALL \
+             SELECT id, 1.0 / ($5 + r) AS s FROM path_arm \
          ) \
          SELECT \
              dc.fs_node_id AS fs_node_id, \
              fs.path AS path, \
              dc.heading_path AS heading_path, \
              dc.content AS content, \
-             (SUM(rrf.s) * ($5 + 1.0) / 2.0)::float8 AS score \
+             LEAST(1.0, SUM(rrf.s) * ($5 + 1.0) / 2.0)::float8 AS score \
          FROM rrf \
          JOIN document_chunk dc ON dc.id = rrf.id \
          JOIN fs_node fs ON fs.id = dc.fs_node_id \
@@ -138,6 +164,8 @@ pub async fn search_documents(
     .bind(user_id)
     .bind(trimmed)
     .bind(RRF_K)
+    .bind(&path_needle)
+    .bind(MIN_SIMILARITY)
     .fetch_all(&**db)
     .await?;
 
