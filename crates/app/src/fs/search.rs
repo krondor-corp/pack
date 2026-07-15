@@ -2,10 +2,14 @@
 //! (pg_search) and a vector arm (pgvector), fused with reciprocal rank
 //! fusion.
 //!
-//! The lexical CTE is the only pg_search-specific SQL in the codebase — if
-//! pg_search ever becomes untenable (it's AGPL and young), swap that one CTE
-//! for `ts_rank`/`websearch_to_tsquery` and drop the bm25 index migration;
-//! nothing outside this file changes.
+//! Three arms: BM25 over chunk content, BM25 over fs_node.path (the
+//! source_code tokenizer splits filenames — "runtime shape" finds
+//! runtime-shape.md), and vectors gated by a relevance floor.
+//!
+//! The lexical/path CTEs are the only pg_search-specific SQL in the
+//! codebase — if pg_search ever becomes untenable (it's AGPL and young),
+//! swap those CTEs for `ts_rank`/`ILIKE` and drop the bm25 index
+//! migrations; nothing outside this file changes.
 
 use std::collections::HashMap;
 use std::sync::Mutex;
@@ -103,13 +107,6 @@ pub async fn search_documents(
 
     let embedding = Vector::from(embed_query_cached(ai, trimmed).await?);
 
-    // Escape ILIKE metacharacters for the path arm — the query is matched as
-    // a literal substring of the path, not a pattern.
-    let path_needle = trimmed
-        .replace('\\', "\\\\")
-        .replace('%', "\\%")
-        .replace('_', "\\_");
-
     let rows: Vec<SearchRow> = sqlx::query_as(
         "WITH lexical AS ( \
              SELECT dc.id, ROW_NUMBER() OVER (ORDER BY pdb.score(dc.id) DESC) AS r \
@@ -126,17 +123,18 @@ pub async fn search_documents(
              JOIN fs_node fs ON fs.id = dc.fs_node_id \
              WHERE dc.archived_at IS NULL \
                AND fs.user_id = $3 \
-               AND 1 - (dc.embedding <=> $1) >= $7 \
+               AND 1 - (dc.embedding <=> $1) >= $6 \
              LIMIT $2 \
          ), \
          path_arm AS ( \
-             SELECT dc.id, ROW_NUMBER() OVER (ORDER BY length(fs.path)) AS r \
-             FROM document_chunk dc \
-             JOIN fs_node fs ON fs.id = dc.fs_node_id \
-             WHERE dc.archived_at IS NULL \
-               AND fs.user_id = $3 \
-               AND dc.position = 0 \
-               AND fs.path ILIKE '%' || $6 || '%' ESCAPE '\\' \
+             SELECT dc.id, ROW_NUMBER() OVER (ORDER BY pdb.score(fs.id) DESC) AS r \
+             FROM fs_node fs \
+             JOIN document_chunk dc \
+                 ON dc.fs_node_id = fs.id \
+                AND dc.position = 0 \
+                AND dc.archived_at IS NULL \
+             WHERE fs.user_id = $3 \
+               AND fs.path ||| $4 \
              LIMIT $2 \
          ), \
          rrf AS ( \
@@ -164,7 +162,6 @@ pub async fn search_documents(
     .bind(user_id)
     .bind(trimmed)
     .bind(RRF_K)
-    .bind(&path_needle)
     .bind(MIN_SIMILARITY)
     .fetch_all(&**db)
     .await?;
