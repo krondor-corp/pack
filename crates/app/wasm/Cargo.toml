@@ -28,7 +28,7 @@ islands = [
 
 [dependencies]
 # Shared CRDT engine — same yrs wrapper on both ends of the sync protocol.
-yrs = "0.21"
+yrs = "0.27"
 
 # Browser-only (islands feature). pack-api carries the same wire shapes the
 # server and CLI use — one contract, three clients.
