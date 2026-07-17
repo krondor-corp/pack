@@ -16,6 +16,31 @@
   is auto-stamped with the profile's tags. Prefer one key per project so an
   agent's notes are labeled with their provenance.
 
+## Client setup
+
+Claude Code (user scope — available in every project):
+
+    claude mcp add --transport http pack {{ host_name }}/mcp \
+      --header "Authorization: Bearer $PACK_API_KEY" --scope user
+
+OpenCode (`~/.config/opencode/opencode.json`; note `{env:…}`, not `${…}`):
+
+    { "mcp": { "pack": {
+        "type": "remote",
+        "url": "{{ host_name }}/mcp",
+        "headers": { "Authorization": "Bearer {env:PACK_API_KEY}" }
+    } } }
+
+Codex (`~/.codex/config.toml`):
+
+    [mcp_servers.pack]
+    url = "{{ host_name }}/mcp"
+    bearer_token_env_var = "PACK_API_KEY"
+
+All three read the key from the environment — `export PACK_API_KEY=pk_…`
+in your shell profile (per-project profile keys: see the conventions note
+inside the pack, "connecting agents to pack").
+
 ## Tool surface (sharp edges included)
 
 - `search_documents` — hybrid search over chunks; matches content AND file

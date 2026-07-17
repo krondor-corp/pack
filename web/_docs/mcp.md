@@ -51,10 +51,38 @@ mkdir -p ~/.claude/skills/pack
 curl -fsSL https://app.pack.krondor.org/skill.md -o ~/.claude/skills/pack/SKILL.md
 ```
 
-## Claude Desktop / Cursor
+## Client setup
 
-Point any MCP-over-HTTP client at `https://<your-pack>/mcp` with the bearer
-key — no bridge needed.
+All of these read the key from your environment — put
+`export PACK_API_KEY=pk_…` in your shell profile once.
+
+**Claude Code**
+
+```
+claude mcp add --transport http pack https://app.pack.krondor.org/mcp \
+  --header "Authorization: Bearer $PACK_API_KEY" --scope user
+```
+
+**OpenCode** — `~/.config/opencode/opencode.json` (note `{env:…}` syntax):
+
+```json
+{ "mcp": { "pack": {
+    "type": "remote",
+    "url": "https://app.pack.krondor.org/mcp",
+    "headers": { "Authorization": "Bearer {env:PACK_API_KEY}" }
+} } }
+```
+
+**Codex** — `~/.codex/config.toml`:
+
+```toml
+[mcp_servers.pack]
+url = "https://app.pack.krondor.org/mcp"
+bearer_token_env_var = "PACK_API_KEY"
+```
+
+Any other MCP-over-HTTP client works the same way: point it at
+`https://<your-pack>/mcp` with the bearer key — no bridge needed.
 
 ## The CLI
 
