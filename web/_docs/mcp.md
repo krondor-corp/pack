@@ -40,6 +40,17 @@ writes (see [Tags](/docs/tags/)).
 | `get_tags` | A node's own + inherited tags. |
 | `set_tags` | **Replace** a document or folder's tag set (read with `get_tags` first to merge). |
 
+## Machine-readable setup
+
+The app serves its own integration story: `/llms.txt` (what pack is, how to
+connect, tool semantics) and `/skill.md` — a pullable skill teaching agents
+to use your pack well:
+
+```
+mkdir -p ~/.claude/skills/pack
+curl -fsSL https://app.pack.krondor.org/skill.md -o ~/.claude/skills/pack/SKILL.md
+```
+
 ## Claude Desktop / Cursor
 
 Point any MCP-over-HTTP client at `https://<your-pack>/mcp` with the bearer

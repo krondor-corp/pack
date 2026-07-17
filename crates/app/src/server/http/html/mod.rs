@@ -2,11 +2,13 @@ mod admin;
 mod chunks;
 mod files;
 mod index;
+mod llms_txt;
 mod login;
 mod palette;
 mod pending_approval;
 mod refs;
 mod settings;
+mod skill_md;
 mod static_files;
 mod tags;
 
@@ -20,6 +22,8 @@ pub fn router(state: AppState) -> Router<AppState> {
     Router::new()
         .route("/", get(index::handler))
         .route("/login", get(login::handler))
+        .route("/llms.txt", get(llms_txt::handler))
+        .route("/skill.md", get(skill_md::handler))
         .route("/pending-approval", get(pending_approval::handler))
         .route("/static/*path", get(static_files::handler))
         .nest("/files", files::router())

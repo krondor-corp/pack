@@ -1,0 +1,53 @@
+# Pack
+
+> A personal knowledge base that reads, writes, and retrieves itself for
+> agents. Markdown documents in a path-addressed filesystem, tagged and
+> cross-linked, chunked + embedded for hybrid (BM25 + semantic) retrieval,
+> and exposed to agents over MCP with the same primitives the human editor
+> uses. Every account is an isolated pack; you only ever see your own.
+
+## Connect
+
+- MCP (streamable HTTP): `{{ host_name }}/mcp` with `Authorization: Bearer <api key>`
+- JSON-RPC (same procedures, raw): `{{ host_name }}/rpc`
+- Mint an API key: {{ host_name }}/settings/api-keys (browser), or the
+  device flow: `POST {{ host_name }}/auth/device/code` then approve in a browser.
+- Keys can carry a **profile** (a tag bundle): every write through that key
+  is auto-stamped with the profile's tags. Prefer one key per project so an
+  agent's notes are labeled with their provenance.
+
+## Tool surface (sharp edges included)
+
+- `search_documents` — hybrid search over chunks; matches content AND file
+  names; supports `tags` filter with `match: all|any`. Empty result means
+  nothing relevant exists — the engine has a relevance floor.
+- `fs_ls` / `fs_cat` / `fs_stat` / `fs_find_by_tags` — read side. Paths are
+  absolute (`/coding/rust/note.md`).
+- `fs_write` — create/overwrite; parent folders spring from the path;
+  requires `overwrite: true` to clobber. `fs_edit` — unique-substring
+  replacement; bumps a version and re-indexes.
+- `set_tags` **REPLACES** a node's tag set — call `get_tags` first and
+  merge. Tags must already exist in the registry (`list_tags`); there is no
+  auto-create on write. Folder tags are inherited by everything inside.
+- `fs_lock` / `fs_unlock` — a locked document refuses writes, edits,
+  restores, and deletion.
+- `fs_rm` — archive; `recursive: true` for folders.
+
+## Conventions for agents
+
+- **Search before deriving.** If a task touches something plausibly solved
+  before, `search_documents` first — the pack likely remembers.
+- **Write durable lessons, not session logs.** A note earns its place when
+  it generalizes: state the principle, then the concrete scar that proved
+  it. House style lives in the pack itself — search for "connecting agents
+  to pack" and "coding philosophy".
+- **Cross-link with refs**: markdown links with `ref:doc:<uuid>` hrefs
+  survive renames; get UUIDs from search results (`fs_node_id`).
+- **Don't fabricate taxonomy.** Use existing tags (your key's profile stamp
+  handles provenance); humans curate the registry.
+
+## Skill
+
+- A pullable Agent Skills file (Claude Code and compatible):
+  `curl -fsSL {{ host_name }}/skill.md -o ~/.claude/skills/pack/SKILL.md`
+  (create the directory first; then the `pack` skill loads on demand).

@@ -69,6 +69,17 @@ re-running the `claude mcp add`.
    repo's and change the var name) — an agent with the global entry can do
    this step itself.
 
+## Served integration artifacts
+
+The app codifies its own agent story (templated with the instance's
+`HOST_NAME`, public routes):
+
+- `GET /llms.txt` — llmstxt.org-shaped: connect info, tool sharp edges,
+  agent conventions.
+- `GET /skill.md` — pullable Agent Skills file; install with
+  `curl -fsSL <host>/skill.md -o ~/.claude/skills/pack/SKILL.md`. Doctrine
+  ships with the product so it can't drift from the tools.
+
 ## Gotchas
 
 - **Trust prompt**: `.mcp.json` servers ask for one-time approval per

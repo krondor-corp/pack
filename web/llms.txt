@@ -1,0 +1,20 @@
+# Pack
+
+> A personal knowledge base that reads, writes, and retrieves itself for
+> agents. Markdown documents, tags, and refs — served to agents over MCP.
+
+## Docs
+
+- [Introduction](https://pack.krondor.org/docs/introduction/): what pack is
+- [Writing](https://pack.krondor.org/docs/writing/): editor, autosave, versions
+- [Tags](https://pack.krondor.org/docs/tags/): labels, folder inheritance, profiles
+- [Refs](https://pack.krondor.org/docs/refs/): rename-proof links between documents
+- [Search](https://pack.krondor.org/docs/search/): hybrid keyword + semantic retrieval
+- [Agents (MCP + CLI)](https://pack.krondor.org/docs/mcp/): connecting agents and the tool surface
+- [FAQ](https://pack.krondor.org/docs/faq/)
+
+## For agents
+
+- The app instance serves its own integration guide at `<app>/llms.txt`
+  (for this deployment: https://app.pack.krondor.org/llms.txt) and a
+  pullable Agent Skills file at `<app>/skill.md`.
