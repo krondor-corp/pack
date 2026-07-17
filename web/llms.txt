@@ -1,20 +1,27 @@
+---
+layout: none
+permalink: /llms.txt
+---
 # Pack
 
 > A personal knowledge base that reads, writes, and retrieves itself for
 > agents. Markdown documents, tags, and refs — served to agents over MCP.
+> This file describes the product and its documentation; **agent
+> integration is instance-specific** — fetch `/llms.txt` from the app
+> instance itself.
 
 ## Docs
 
-- [Introduction](https://pack.krondor.org/docs/introduction/): what pack is
-- [Writing](https://pack.krondor.org/docs/writing/): editor, autosave, versions
-- [Tags](https://pack.krondor.org/docs/tags/): labels, folder inheritance, profiles
-- [Refs](https://pack.krondor.org/docs/refs/): rename-proof links between documents
-- [Search](https://pack.krondor.org/docs/search/): hybrid keyword + semantic retrieval
-- [Agents (MCP + CLI)](https://pack.krondor.org/docs/mcp/): connecting agents and the tool surface
-- [FAQ](https://pack.krondor.org/docs/faq/)
+- [Introduction]({{ site.url }}/docs/introduction/): what pack is
+- [Writing]({{ site.url }}/docs/writing/): editor, autosave, versions
+- [Tags]({{ site.url }}/docs/tags/): labels, folder inheritance, profiles
+- [Refs]({{ site.url }}/docs/refs/): rename-proof links between documents
+- [Search]({{ site.url }}/docs/search/): hybrid keyword + semantic retrieval
+- [Agents (MCP + CLI)]({{ site.url }}/docs/mcp/): connecting agents and the tool surface
+- [FAQ]({{ site.url }}/docs/faq/)
 
 ## For agents
 
-- The app instance serves its own integration guide at `<app>/llms.txt`
-  (for this deployment: https://app.pack.krondor.org/llms.txt) and a
-  pullable Agent Skills file at `<app>/skill.md`.
+- This deployment's instance: {{ site.app_url }} — fetch
+  {{ site.app_url }}/llms.txt for connection info, tool semantics, and the
+  pullable skill ({{ site.app_url }}/skill.md).

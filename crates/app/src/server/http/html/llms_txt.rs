@@ -13,11 +13,13 @@ use crate::state::AppState;
 #[template(path = "pages/llms.txt", escape = "none")]
 struct LlmsTxtTemplate {
     host_name: String,
+    docs_url: Option<String>,
 }
 
 pub async fn handler(State(state): State<AppState>) -> impl IntoResponse {
     let tmpl = LlmsTxtTemplate {
         host_name: state.host_name.clone(),
+        docs_url: state.docs_url.clone(),
     };
     (
         [(header::CONTENT_TYPE, "text/plain; charset=utf-8")],

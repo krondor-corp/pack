@@ -6,7 +6,9 @@
 > and exposed to agents over MCP with the same primitives the human editor
 > uses. Every account is an isolated pack; you only ever see your own.
 
-## Connect
+{% match docs_url %}{% when Some with (url) %}Human documentation: {{ url }}
+
+{% when None %}{% endmatch %}## Connect
 
 - MCP (streamable HTTP): `{{ host_name }}/mcp` with `Authorization: Bearer <api key>`
 - JSON-RPC (same procedures, raw): `{{ host_name }}/rpc`
