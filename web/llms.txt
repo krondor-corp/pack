@@ -4,11 +4,16 @@ permalink: /llms.txt
 ---
 # Pack
 
-> A personal knowledge base that reads, writes, and retrieves itself for
-> agents. Markdown documents, tags, and refs — served to agents over MCP.
-> This file describes the product and its documentation; **agent
-> integration is instance-specific** — fetch `/llms.txt` from the app
-> instance itself.
+> A personal knowledge base for humans and agents. Documents are stored
+> in Mardown files that support versioning, tagging, and cross-references.
+>
+> Pack implements:
+> - a rpc interface for agents to read, write, and retrieve documents
+> - a handy mcp server that exposes the rpc interface to agents
+> - a cli that integrates with the rpc interface for local use, or
+>  with agents that don't support mcp.
+> - a handy dandy web interface for humans to read, write, 
+>  manage, and search over documents
 
 ## Docs
 
