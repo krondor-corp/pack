@@ -520,7 +520,22 @@ function initTreeKeys(list) {
         } catch (_) { /* non-persistent is fine */ }
     }
 
-    document.getElementById("tree-drawer")?.addEventListener("click", toggleTree);
+    // Header toggle (static chrome, survives swaps) — bind once globally.
+    if (!window.__packTreeToggleBound) {
+        window.__packTreeToggleBound = true;
+        document.addEventListener("click", (e) => {
+            if (e.target.closest && e.target.closest("#tree-toggle")) toggleTree();
+        });
+    }
+
+    // On small screens the tree is an overlay: picking a file closes it.
+    list.addEventListener("click", (e) => {
+        if (!e.target.closest(".tree-item--file")) return;
+        if (window.matchMedia("(max-width: 768px)").matches) {
+            html.classList.add("tree-hidden");
+            try { localStorage.setItem("tree-hidden", "1"); } catch (_) {}
+        }
+    });
 
     function visibleRows() {
         return [...list.querySelectorAll(".tree-item[data-path]")].filter((r) => !r.hidden);

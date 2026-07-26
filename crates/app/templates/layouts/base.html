@@ -45,8 +45,11 @@
       htmlElement.classList.add(__FRANKEN__.shadows || "uk-shadows-sm");
       htmlElement.classList.add(__FRANKEN__.font || "uk-font-sm");
 
-      // Tree visibility applies pre-paint (the no-flash rule).
-      if (localStorage.getItem("tree-hidden") === "1") {
+      // Tree visibility applies pre-paint (the no-flash rule). No stored
+      // preference on a small screen defaults to hidden — the tree opens as
+      // an overlay there.
+      var treePref = localStorage.getItem("tree-hidden");
+      if (treePref === "1" || (treePref === null && window.matchMedia("(max-width: 768px)").matches)) {
         htmlElement.classList.add("tree-hidden");
       }
     </script>

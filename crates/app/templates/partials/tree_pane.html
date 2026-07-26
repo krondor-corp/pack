@@ -9,9 +9,6 @@
   folder/new views). Entry links carry the active ?tags= filter through
   navigation so filtering survives folder clicks.
 #}
-<button id="tree-drawer" type="button" class="tree-drawer" aria-label="Show file tree" title="Show file tree (⌘B)">
-    <uk-icon icon="panel-left-open" ratio="0.85"></uk-icon>
-</button>
 <aside id="tree-pane" class="tree-pane">
     {% if !filter_tags.is_empty() || !filter_q.is_empty() %}
     <!-- Active view filter (composed in the ⌘K palette, held here). -->

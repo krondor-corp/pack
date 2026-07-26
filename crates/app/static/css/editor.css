@@ -14,29 +14,24 @@
 /* Tree visibility — html.tree-hidden applies pre-paint from base.html. */
 .tree-hidden .tree-pane { display: none; }
 
-/* Floating drawer handle, visible only while the tree is hidden. */
-.tree-drawer {
-    display: none;
-    position: fixed;
-    left: 0.5rem;
-    top: calc(var(--header-h) + 0.5rem);
-    z-index: 30;
-    align-items: center;
-    justify-content: center;
-    width: 1.9rem;
-    height: 1.9rem;
-    border: 1px solid hsl(var(--border));
-    border-radius: 0.35rem;
-    background: hsl(var(--background));
-    color: hsl(var(--muted-foreground));
-    cursor: pointer;
-    box-shadow: 0 2px 8px hsl(var(--foreground) / 0.06);
-    transition: color 0.15s, background-color 0.15s;
-}
-.tree-hidden .tree-drawer { display: inline-flex; }
-.tree-drawer:hover {
-    color: hsl(var(--foreground));
-    background: hsl(var(--muted));
+/* Header toggle: one affordance, icon reflects state. */
+.tree-toggle-icon--hidden { display: none; }
+.tree-hidden .tree-toggle-icon--hidden { display: inline-flex; }
+.tree-hidden .tree-toggle-icon--open { display: none; }
+
+/* Small screens: the tree is an overlay drawer, not a column — it floats
+   above the editor instead of squeezing it, and closes on file pick. */
+@media (max-width: 768px) {
+    .tree-pane {
+        position: absolute;
+        left: 0;
+        top: 0;
+        bottom: 0;
+        width: min(20rem, 85vw);
+        z-index: 25;
+        background: hsl(var(--background));
+        box-shadow: 8px 0 24px hsl(var(--foreground) / 0.12);
+    }
 }
 
 /* Keyboard focus ring for roving tree navigation. */

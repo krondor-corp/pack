@@ -26,6 +26,11 @@
             </a>
         </nav>
     </details>
+    <button type="button" id="tree-toggle" class="app-header__btn app-header__tree-toggle" hidden
+            aria-label="Show or hide the file tree" title="Show or hide the file tree (⌘B)">
+        <uk-icon icon="panel-left-close" ratio="0.75" class="tree-toggle-icon tree-toggle-icon--open"></uk-icon>
+        <uk-icon icon="panel-left-open" ratio="0.75" class="tree-toggle-icon tree-toggle-icon--hidden"></uk-icon>
+    </button>
     <div class="app-header__slot app-header__slot--left" id="header-left"></div>
     <div class="app-header__slot app-header__slot--right">
         <span id="save-status" class="app-header__status"></span>
@@ -93,7 +98,12 @@
             }
         }
 
-        function refreshChrome() { renderHeaderPath(); }
+        function refreshChrome() {
+            renderHeaderPath();
+            /* The tree toggle only makes sense on pages that have a tree. */
+            const toggle = document.getElementById("tree-toggle");
+            if (toggle) toggle.hidden = !document.getElementById("tree-pane");
+        }
         document.addEventListener("DOMContentLoaded", refreshChrome);
         document.body.addEventListener("htmx:afterSettle", refreshChrome);
         window.addEventListener("popstate", renderHeaderPath);
