@@ -71,7 +71,7 @@ chrono = { version = "0.4", features = ["serde"] }
 serde_yaml = "0.9"
 rand = "0.9"
 base64 = "0.22"
-struct-patch = { version = "0.8", features = ["status"] }
+struct-patch = { version = "0.12", features = ["status"] }
 
 [profile.dev]
 opt-level = 0
