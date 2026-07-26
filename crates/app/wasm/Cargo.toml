@@ -33,7 +33,7 @@ yrs = "0.21"
 # Browser-only (islands feature). pack-api carries the same wire shapes the
 # server and CLI use — one contract, three clients.
 pack-api = { workspace = true, optional = true }
-yew = { version = "0.21", features = ["csr"], optional = true }
+yew = { version = "0.23", features = ["csr"], optional = true }
 wasm-bindgen = { version = "0.2", optional = true }
 wasm-bindgen-futures = { version = "0.4", optional = true }
 js-sys = { version = "0.3", optional = true }
