@@ -19,12 +19,15 @@ merge that PR ──► release-plz tags pack-v<version>
 Commits are [conventional](https://www.conventionalcommits.org/). PRs are
 squash-merged, so **the PR title is the commit** and must carry the prefix.
 
-| Prefix | Use for | Version bump |
-|--------|---------|--------------|
-| `feat:` | New features | Minor (0.1.0 → 0.2.0) |
-| `fix:` | Bug fixes | Patch (0.1.0 → 0.1.1) |
-| `feat!:` / `fix!:` / `BREAKING CHANGE:` in the body | Breaking changes | Major (minor while the version is 0.x) |
-| `refactor:` `perf:` `docs:` `test:` `chore:` `ci:` | Everything else | Patch, listed in the changelog |
+| Prefix | Use for | Version bump while 0.x | From 1.0 |
+|--------|---------|------------------------|----------|
+| `fix:` | Bug fixes | Patch (0.1.0 → 0.1.1) | Patch |
+| `feat:` | New features | Patch (0.1.0 → 0.1.1) | Minor |
+| `feat!:` / `fix!:` / `BREAKING CHANGE:` in the body | Breaking changes | Minor (0.1.0 → 0.2.0) | Major |
+| `refactor:` `perf:` `docs:` `test:` `chore:` `ci:` | Everything else | Patch | Patch |
+
+A crate is only bumped when a commit touches it (or, for the CLI, `pack-api`:
+the two share a version). A change to the app alone releases nothing.
 
 A scope is welcome: `feat(cli): …`, `fix(search): …`.
 
