@@ -13,6 +13,7 @@ use op::command_enum;
 #[command(
     name = "pack",
     about = "Command-line client for the Pack RPC surface",
+    version,
     disable_help_subcommand = true
 )]
 pub struct Cli {

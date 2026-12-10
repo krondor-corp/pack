@@ -17,6 +17,17 @@ fn version_prints() {
         .stdout(predicate::str::starts_with("pack "));
 }
 
+/// `--version` is what people (and install scripts) try first.
+#[test]
+fn version_flag_prints() {
+    pack()
+        .arg("--version")
+        .assert()
+        .success()
+        .stdout(predicate::str::starts_with("pack "))
+        .stdout(predicate::str::contains(env!("CARGO_PKG_VERSION")));
+}
+
 #[test]
 fn help_lists_command_groups() {
     pack()
