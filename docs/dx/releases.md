@@ -69,6 +69,12 @@ The image carries a `service=pack` label, which Kamal checks on a pull-only
 deploy. Publishing is where this repo stops; deploying is the infrastructure
 repo's job.
 
+## The site
+
+`pages.yml` builds `web/` (front page + `/docs`, Jekyll) and publishes it to
+GitHub Pages at `pack.krondor.org` on every push to main that touches `web/`.
+It is not versioned and not part of the release train.
+
 ## Secrets
 
 - `RELEASE_PAT` — release-plz pushes the release PR and the tags with it.
