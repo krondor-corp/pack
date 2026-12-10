@@ -1,6 +1,6 @@
 [package]
 name = "pack-api"
-version = "0.1.0"
+version = "0.1.1"
 edition.workspace = true
 license.workspace = true
 description = "Shared request/response shapes for the Pack RPC + MCP surface"
