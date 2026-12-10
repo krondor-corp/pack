@@ -1,0 +1,9 @@
+# Keep the app image build context lean — CI (images.yml) builds with
+# context . and the root Dockerfile, which copies only the Cargo manifests
+# and crates/.
+target/
+crates/app/wasm/target/
+web/
+docs/
+.git/
+.env*

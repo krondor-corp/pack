@@ -19,7 +19,6 @@ topic files). End-user help is the `web/` Jekyll site — never mix the two.
 | `docs/ui/` | How the frontend is built — askama/htmx shell + WASM islands |
 | `docs/patterns/` | Architecture (runtime model) + conventions (the rules changes must follow) |
 | `docs/dx/` | Local dev — getting started, daily loop, secrets, dev ports, seeding |
-| `docs/devops/` | Infrastructure (terraform), provisioning (ansible), deploys (kamal) |
 | `docs/_guidelines/` | How the docs themselves work; curating the `web/` site |
 
 ## Common Lookups
@@ -32,8 +31,8 @@ topic files). End-user help is the `web/` Jekyll site — never mix the two.
 - "How does the runtime fit together?" → `docs/patterns/architecture.md`
 - "How do tags/refs/chunks work?" → `docs/product/`
 - "What tools do agents get?" → `docs/product/agents-and-mcp.md`
-- "How do I deploy?" → `docs/devops/deploy.md`
-- "How is the server provisioned?" → `docs/devops/infrastructure.md` + `docs/devops/provisioning.md`
+- "How do I deploy?" / "How is the server provisioned?" → krondor's infrastructure repo, not this one
+- "How do releases work?" → `docs/dx/releases.md`
 - "Where do end-user docs go?" → `web/_docs/` (see `docs/_guidelines/web.md`)
 
 ## Task

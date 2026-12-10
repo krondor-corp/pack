@@ -1,5 +1,5 @@
 //! Tag-UI endpoints that are not part of the `/settings/tags` CRUD page.
-//! Tag reads/writes go through the `/rpc` procedures (`get_tags`/`set_tags`)
+//! Tag reads/writes go through the `/rpc` procedures (`get_tags`/`update_document`)
 //! used by the WASM islands — only the browse page lives here.
 
 mod browse;

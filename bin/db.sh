@@ -42,8 +42,6 @@ ensure_database() {
 }
 
 # Apply migrations via sqlx-cli (pure SQL, no cargo build).
-# MUST run before any `cargo run` on a fresh DB — apalis-postgres uses
-# `sqlx::query_file!` macros that hit the DB at compile time.
 run_migrations() {
     local db_url="$1"
     if ! command -v sqlx >/dev/null 2>&1; then
@@ -52,19 +50,6 @@ run_migrations() {
     fi
     echo "Applying migrations (sqlx-cli)..."
     DATABASE_URL="$db_url" sqlx migrate run --source "$MIGRATIONS_DIR"
-}
-
-# Clear stale apalis worker state left over from a crashed/force-killed
-# previous instance, so registration never collides on WORKER_ALREADY_EXISTS.
-reset_workers() {
-    local db_url="$1"
-    echo "Resetting stale apalis workers..."
-    PGPASSWORD="$PG_PASSWORD" psql "$db_url" -v ON_ERROR_STOP=1 <<'SQL'
-\echo 'unlocking in-flight jobs:'
-UPDATE apalis.jobs SET lock_by = NULL, lock_at = NULL WHERE lock_by IS NOT NULL;
-\echo 'deleting stale worker rows:'
-DELETE FROM apalis.workers;
-SQL
 }
 
 COMMAND=""
@@ -76,7 +61,7 @@ while [[ $# -gt 0 ]]; do
     case $1 in
     -t) TAB_OUTPUT=true; shift ;;
     -n) MIGRATION_NAME="$2"; shift 2 ;;
-    setup | reset | reset-workers | migrate | seed | query | info | clean | nuke | endpoint)
+    setup | reset | migrate | seed | query | info | clean | nuke | endpoint)
         COMMAND="$1"; shift
         if [[ "$COMMAND" == "query" && $# -gt 0 && ! "$1" =~ ^- ]]; then
             SQL_QUERY="$1"; shift
@@ -92,7 +77,6 @@ while [[ $# -gt 0 ]]; do
         echo "  migrate        - Create a new migration file"
         echo "  seed           - Seed the database"
         echo "  reset          - Drop and recreate branch database"
-        echo "  reset-workers  - Clear stale apalis worker state (safe pre-boot sweep)"
         echo "  clean          - Drop the current branch's database"
         echo "  query          - Run a SQL query against the current branch's database"
         echo "  info           - Show current database info"
@@ -160,16 +144,6 @@ seed)
     DATABASE_URL="$DB_URL" \
         cargo run --bin seed --manifest-path "$PROJECT_DIR/Cargo.toml" -- all
     echo -e "${GREEN}Seeding complete${NC}"
-    ;;
-reset-workers)
-    ensure_server
-    if ! db_exists "$DB_NAME"; then
-        echo -e "${RED}Database does not exist: $DB_NAME${NC}"
-        echo "Run: $0 setup"
-        exit 1
-    fi
-    reset_workers "$DB_URL"
-    echo -e "${GREEN}Workers reset${NC}"
     ;;
 reset)
     echo -e "${YELLOW}Resetting database: $DB_NAME${NC}"

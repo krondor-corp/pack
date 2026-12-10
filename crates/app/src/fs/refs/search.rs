@@ -53,7 +53,7 @@ pub trait RefSearch: Send + Sync {
     /// - Enforce visibility — never return entities the caller lacks read
     ///   access to.
     /// - Cap scoring cost: this is called on every keystroke.
-    async fn search(&self, query: &str, limit: usize) -> Vec<RefSearchHit>;
+    async fn search(&self, query: &str, limit: usize, viewer: Uuid) -> Vec<RefSearchHit>;
 }
 
 /// Composes per-entity [`RefSearch`] implementations. The UI can either
@@ -82,9 +82,10 @@ impl RefSearchRegistry {
         entity: &RefEntity,
         query: &str,
         limit: usize,
+        viewer: Uuid,
     ) -> Vec<RefSearchHit> {
         match self.searchers.get(entity) {
-            Some(s) => s.search(query, limit).await,
+            Some(s) => s.search(query, limit, viewer).await,
             None => Vec::new(),
         }
     }
@@ -97,10 +98,11 @@ impl RefSearchRegistry {
         entities: &[RefEntity],
         query: &str,
         limit_per_kind: usize,
+        viewer: Uuid,
     ) -> Vec<(RefEntity, RefSearchHit)> {
         let mut out = Vec::new();
         for entity in entities {
-            let hits = self.search_one(entity, query, limit_per_kind).await;
+            let hits = self.search_one(entity, query, limit_per_kind, viewer).await;
             out.extend(hits.into_iter().map(|h| (entity.clone(), h)));
         }
         out
@@ -116,7 +118,7 @@ mod tests {
 
     #[async_trait]
     impl RefSearch for FakeDocSearch {
-        async fn search(&self, query: &str, limit: usize) -> Vec<RefSearchHit> {
+        async fn search(&self, query: &str, limit: usize, _viewer: Uuid) -> Vec<RefSearchHit> {
             if query.is_empty() {
                 return Vec::new();
             }
@@ -142,7 +144,7 @@ mod tests {
     async fn search_one_empty_query_returns_nothing() {
         let mut reg = RefSearchRegistry::new();
         reg.register(RefEntity::Doc, Box::new(FakeDocSearch));
-        let hits = reg.search_one(&RefEntity::Doc, "", 10).await;
+        let hits = reg.search_one(&RefEntity::Doc, "", 10, Uuid::nil()).await;
         assert!(hits.is_empty());
     }
 
@@ -150,7 +152,9 @@ mod tests {
     async fn search_one_returns_ranked_hits() {
         let mut reg = RefSearchRegistry::new();
         reg.register(RefEntity::Doc, Box::new(FakeDocSearch));
-        let hits = reg.search_one(&RefEntity::Doc, "auth", 10).await;
+        let hits = reg
+            .search_one(&RefEntity::Doc, "auth", 10, Uuid::nil())
+            .await;
         assert_eq!(hits.len(), 3);
         assert!(hits[0].score > hits[1].score);
     }
@@ -161,7 +165,7 @@ mod tests {
         reg.register(RefEntity::Doc, Box::new(FakeDocSearch));
         // User has no searcher — expect only Doc hits in output.
         let hits = reg
-            .search_all(&[RefEntity::Doc, RefEntity::User], "auth", 2)
+            .search_all(&[RefEntity::Doc, RefEntity::User], "auth", 2, Uuid::nil())
             .await;
         assert_eq!(hits.len(), 2);
         assert!(hits.iter().all(|(e, _)| *e == RefEntity::Doc));
@@ -171,7 +175,7 @@ mod tests {
     async fn search_hit_builds_full_ref() {
         let mut reg = RefSearchRegistry::new();
         reg.register(RefEntity::Doc, Box::new(FakeDocSearch));
-        let hits = reg.search_one(&RefEntity::Doc, "x", 1).await;
+        let hits = reg.search_one(&RefEntity::Doc, "x", 1, Uuid::nil()).await;
         let hit = &hits[0];
         let r = hit.to_ref(RefEntity::Doc);
         assert_eq!(r.entity, RefEntity::Doc);
@@ -181,7 +185,7 @@ mod tests {
     #[tokio::test]
     async fn unregistered_entity_returns_empty() {
         let reg = RefSearchRegistry::new();
-        let hits = reg.search_one(&RefEntity::Doc, "x", 10).await;
+        let hits = reg.search_one(&RefEntity::Doc, "x", 10, Uuid::nil()).await;
         assert!(hits.is_empty());
     }
 }

@@ -10,7 +10,8 @@
 
 use std::cell::RefCell;
 
-use pack_api::tags::{CreateTag, GetTags, ListTags, SetTags, COLOR_PRESETS, DEFAULT_COLOR};
+use pack_api::documents::{DocumentRef, UpdateDocument};
+use pack_api::tags::{CreateTag, GetTags, ListTags, COLOR_PRESETS, DEFAULT_COLOR};
 use serde_json::json;
 use wasm_bindgen::prelude::*;
 use wasm_bindgen::JsCast;
@@ -280,7 +281,7 @@ struct TagEditorProps {
     inherited: String,
 }
 
-/// Edits a document or folder's own tags via `get_tags`/`set_tags`; inherited
+/// Edits a document or folder's own tags via `get_tags`/`update_document`; inherited
 /// tags render read-only. Unknown typed names open a create-tag modal.
 #[function_component(TagEditor)]
 fn tag_editor(props: &TagEditorProps) -> Html {
@@ -327,7 +328,7 @@ fn tag_editor(props: &TagEditorProps) -> Html {
     }
 
     // Optimistically adopt `next` (so a second add/remove within the RPC's
-    // round-trip sees it — set_tags REPLACES the whole set server-side, so a
+    // round-trip sees it — update_document REPLACES the whole set server-side, so a
     // stale snapshot would silently drop the in-flight tag), then persist and
     // reconcile with the server's canonical result.
     let apply = {
@@ -337,7 +338,12 @@ fn tag_editor(props: &TagEditorProps) -> Html {
             own.set(next.clone());
             let (own, error, path) = (own.clone(), error.clone(), path.clone());
             spawn_local(async move {
-                match call(&SetTags { path, tags: next }).await {
+                let update = UpdateDocument {
+                    document: DocumentRef::path(path),
+                    tags: Some(next),
+                    locked: None,
+                };
+                match call(&update).await {
                     Ok(out) => own.set(out.tags),
                     Err(e) => error.set(Some(e)),
                 }

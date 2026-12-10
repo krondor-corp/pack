@@ -10,8 +10,6 @@ use pack_app::db::Database;
 use pack_app::fs::tags::{parse as parse_tag, TagDefinition};
 use pack_app::fs::FsNode;
 use pack_app::fs::FsPath;
-use pack_app::tasks::ChunkAndEmbedTask;
-use pack_app::tasks::Task;
 
 struct UserSeed {
     email: &'static str,
@@ -317,13 +315,8 @@ async fn seed_corpus(db: &Database, user_id: uuid::Uuid) -> anyhow::Result<()> {
         FsNode::set_tags(db, id, &tags, user_id).await?;
     }
 
-    // Pass 4 — enqueue embedding. Push directly (bypassing the 30s debounce
-    // in `TaskProducer`, which would outlive this short-lived binary).
-    for doc in CORPUS {
-        let id = ids[doc.path];
-        ChunkAndEmbedTask::new(id).push(db).await?;
-        tracing::info!(path = doc.path, id = %id, "enqueued chunk_embed");
-    }
+    // No indexing pass: every write above left its document in the index
+    // backlog, and the app's drain picks it up on its next tick.
 
     tracing::info!(count = CORPUS.len(), "corpus seeded");
     Ok(())

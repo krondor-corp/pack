@@ -49,5 +49,4 @@ cd web && bundle exec jekyll build    # one-off build into _site/ (gitignored)
 ```
 
 In production the site is its own Kamal service (`web`) — nginx serving the
-Jekyll build, deployed from `web/Dockerfile`. See
-[devops/deploy](../devops/deploy.md).
+Jekyll build, built from `web/Dockerfile`. Its deploy config lives in krondor's infrastructure repo.

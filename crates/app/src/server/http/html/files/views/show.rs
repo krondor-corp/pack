@@ -60,7 +60,7 @@ pub async fn handler(
         // Folders no longer have a page: their tags live on the tree row
         // (dots + in-place popover editor). A folder URL — e.g. a breadcrumb
         // ancestor click — renders the plain files shell.
-        ResolveState::Folder | ResolveState::Virtual => {
+        ResolveState::Folder => {
             let tags = parse_filter(&filter);
             let tmpl = FileFormTemplate {
                 file_path: None,

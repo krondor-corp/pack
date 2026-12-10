@@ -1,9 +1,9 @@
-//! Tag procedures: registry listing/creation + per-node get/set.
+//! Tag procedures: registry listing/creation + reading a node's tags.
+//! Setting them is `update_document`.
 
 pub mod create;
 pub mod get;
 pub mod list;
-pub mod set;
 
 use pack_api::tags::TagSummary;
 

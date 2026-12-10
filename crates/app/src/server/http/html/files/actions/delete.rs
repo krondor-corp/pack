@@ -18,7 +18,7 @@ pub async fn handler(
 
     if let Ok(resolved) = FsNode::resolve(&state.database, &fs_path, user.id()).await {
         match resolved.state {
-            ResolveState::Folder | ResolveState::Virtual => {
+            ResolveState::Folder => {
                 let opts = RmOptions { recursive: true };
                 let _ = FsNode::rm(&state.database, &fs_path, &opts, user.id()).await;
             }

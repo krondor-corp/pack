@@ -66,14 +66,11 @@ no bespoke SQL — in four passes:
    and B link A, since every UUID exists before any substitution happens.
 3. **Tag** each document via `FsNode::set_tags` (which is why `seed_tags` must
    run first — set_tags validates against `tag_definition`).
-4. **Enqueue embedding** — push a `ChunkAndEmbedTask` per document straight
-   onto the Apalis queue, bypassing `TaskProducer`'s 30-second debounce (the
-   binary exits immediately; a debounce timer would die with it).
 
-Note the seed only **enqueues** embedding. Chunks + embeddings are produced by
-the `chunk_embed` worker the next time the server runs (`make dev`), and need
-a valid `VOYAGE_API_KEY`. A freshly-seeded database has documents and tags but
-no vectors until then — semantic search returns nothing meanwhile.
+The seed does no indexing of its own. Every write leaves its document in the
+index backlog; chunks and embeddings are produced by the drain the next time
+the server runs (`make dev`), and vectors need a valid `VOYAGE_API_KEY`. A
+freshly-seeded database has documents and tags but no chunks until then.
 
 ## Idempotency
 
@@ -82,8 +79,8 @@ no vectors until then — semantic search returns nothing meanwhile.
   `TAGS` won't overwrite a tag that already exists).
 - **Documents** — `FsNode::write` upserts by path, so re-seeding rewrites
   content (bumping `document_version` history) rather than duplicating.
-  Re-embedding is cheap: `chunk_embed` reuses vectors for chunks whose content
-  hash is unchanged.
+  A document whose content is unchanged keeps its `source_version` and is not
+  re-indexed.
 
 ## Adding to the seed
 

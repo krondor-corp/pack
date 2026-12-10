@@ -1,5 +1,6 @@
 pub mod chunk;
 pub mod chunking;
+pub mod sections;
 pub mod version;
 
 pub use chunk::{ChunkCounts, DocumentChunk};
@@ -81,8 +82,7 @@ impl Document {
 
     /// Read a document by UUID. **Unscoped** — the returned document carries
     /// its owner in `user_id()`; callers at the HTTP boundary must compare and
-    /// return `NotFound` on mismatch. Background tasks (chunk_embed) and the
-    /// sync persist loop use this as-is.
+    /// return `NotFound` on mismatch. The sync persist loop uses this as-is.
     pub async fn by_id(db: &Database, id: Uuid) -> Result<Self, FsError> {
         let node = sqlx::query_as::<_, FsNode>("SELECT * FROM fs_node_with_tags WHERE id = $1")
             .bind(id)
@@ -103,10 +103,13 @@ impl Document {
     /// and deletion are all refused until [`Self::unlock`]. Idempotent — the
     /// original lock timestamp is kept. Returns the updated document.
     pub async fn lock(self, db: &Database) -> Result<Self, FsError> {
-        sqlx::query("UPDATE fs_node SET locked_at = COALESCE(locked_at, NOW()) WHERE id = $1")
-            .bind(self.id())
-            .execute(&**db)
-            .await?;
+        sqlx::query(
+            "UPDATE fs_node SET locked_at = COALESCE(locked_at, NOW()) \
+             WHERE id = $1 AND archived_at IS NULL",
+        )
+        .bind(self.id())
+        .execute(&**db)
+        .await?;
         Self::by_id(db, self.id()).await
     }
 

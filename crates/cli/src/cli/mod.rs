@@ -6,7 +6,7 @@ pub mod ui;
 
 use clap::Parser;
 
-use commands::{auth, fs, search, tags, version};
+use commands::{agent, auth, doc, hook, search, tags, version};
 use op::command_enum;
 
 #[derive(Parser)]
@@ -35,16 +35,22 @@ pub struct Cli {
 command_enum! {
     #[derive(clap::Subcommand)]
     pub enum Command {
+        /// Connect a coding agent to Pack (install or remove its hooks)
+        #[command(subcommand)]
+        Agent(agent::AgentCommand),
         /// Log in and inspect the current identity
         #[command(subcommand)]
         Auth(auth::AuthCommand),
-        /// pg-fs operations (read, write, list, tag-filter)
+        /// Read, browse, create, organize and edit documents
         #[command(subcommand)]
-        Fs(fs::FsCommand),
+        Doc(doc::DocCommand),
         /// Tag registry operations
         #[command(subcommand)]
         Tags(tags::TagsCommand),
-        /// Semantic search over indexed documents
+        /// Entry points a coding agent's hooks call; not run by hand
+        #[command(subcommand)]
+        Hook(hook::HookCommand),
+        /// Search documents, or their passages with --chunks
         Search(search::Search),
         /// Print version information
         Version(version::Version),

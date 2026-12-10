@@ -37,23 +37,26 @@ impl DocResolver {
 
 #[async_trait]
 impl RefResolver for DocResolver {
-    async fn resolve_batch(&self, ids: &[Uuid]) -> HashMap<Uuid, ResolvedRef> {
+    async fn resolve_batch(&self, ids: &[Uuid], viewer: Uuid) -> HashMap<Uuid, ResolvedRef> {
         if ids.is_empty() {
             return HashMap::new();
         }
 
-        let rows: Vec<(Uuid, String, String)> =
-            match sqlx::query_as("SELECT id, path, type FROM fs_node WHERE id = ANY($1)")
-                .bind(ids)
-                .fetch_all(&*self.db)
-                .await
-            {
-                Ok(r) => r,
-                Err(e) => {
-                    tracing::warn!(error = %e, "DocResolver: failed to batch-resolve docs");
-                    return HashMap::new();
-                }
-            };
+        let rows: Vec<(Uuid, String, String)> = match sqlx::query_as(
+            "SELECT id, path, type FROM fs_node \
+             WHERE id = ANY($1) AND user_id = $2 AND archived_at IS NULL",
+        )
+        .bind(ids)
+        .bind(viewer)
+        .fetch_all(&*self.db)
+        .await
+        {
+            Ok(r) => r,
+            Err(e) => {
+                tracing::warn!(error = %e, "DocResolver: failed to batch-resolve docs");
+                return HashMap::new();
+            }
+        };
 
         let mut out = HashMap::with_capacity(rows.len());
         for (id, path, node_type) in rows {
@@ -95,7 +98,7 @@ impl DocSearch {
 
 #[async_trait]
 impl RefSearch for DocSearch {
-    async fn search(&self, query: &str, limit: usize) -> Vec<RefSearchHit> {
+    async fn search(&self, query: &str, limit: usize, viewer: Uuid) -> Vec<RefSearchHit> {
         let trimmed = query.trim();
         if trimmed.is_empty() {
             return Vec::new();
@@ -108,7 +111,8 @@ impl RefSearch for DocSearch {
             r#"
             SELECT id, path
             FROM fs_node
-            WHERE type = 'document' AND path ILIKE $1 ESCAPE '\'
+            WHERE user_id = $4 AND type = 'document' AND archived_at IS NULL
+              AND path ILIKE $1 ESCAPE '\'
             ORDER BY
                 -- Rank: exact-name match > path-prefix match > substring
                 CASE WHEN lower(path) = lower($2) THEN 0
@@ -123,6 +127,7 @@ impl RefSearch for DocSearch {
         .bind(&pattern)
         .bind(trimmed)
         .bind(limit)
+        .bind(viewer)
         .fetch_all(&*self.db)
         .await
         {

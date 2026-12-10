@@ -15,6 +15,15 @@ pub fn new_doc(initial_content: Option<&str>) -> Doc {
     doc
 }
 
+/// Rebuild a Doc from a full state, as produced by [`encode_state`]. The
+/// result shares the original's edit history, so updates made against the
+/// original still apply.
+pub fn from_state(state: &[u8]) -> Result<Doc, yrs::encoding::read::Error> {
+    let doc = Doc::new();
+    apply_update(&doc, state)?;
+    Ok(doc)
+}
+
 /// Get the text content from a Doc.
 pub fn get_text(doc: &Doc) -> String {
     let content = doc.get_or_insert_text("content");

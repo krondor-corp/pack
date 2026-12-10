@@ -31,7 +31,7 @@ keep their junction rows, so unarchiving restores them everywhere.
 ### Folder inheritance
 
 Tag a folder and every document under it (recursively) carries that tag in its
-`effective_tags` — searches, the view filter, and `fs_find_by_tags` all match
+`effective_tags` — searches, the view filter, and `list_documents` all match
 descendants automatically. Documents keep their own tags on top. Inheritance
 is derived live from paths, so moving a document in or out of a tagged folder
 updates its effective tags with no write.
@@ -52,8 +52,8 @@ neither.
 ### Profiles and the API-key write-stamp
 
 A **profile** is a named bundle of tags (`profile` + `profile_tag`). Attach a
-profile to an API key and every write through that key (`fs_write`, `fs_edit`,
-`set_tags`) is **stamped** with the profile's tags — an agent recording a
+profile to an API key and every write through that key (`create_document`, the
+content edits, `update_document`) is **stamped** with the profile's tags — an agent recording a
 memory can't forget to label its project. Session (browser) writes are never
 stamped. See `Ctx::stamp_tags`.
 
@@ -96,7 +96,7 @@ whatever the author typed (free text) — only the target is stable.
 
 - **Editor** — the `@` picker: typing `@query` searches documents
   (`GET /refs/search`) and inserts `[display](ref:doc:<uuid>)` on selection.
-- **Agents** — `search_documents` returns `fs_node_id`s an agent can cite.
+- **Agents** — `search_documents` returns document ids an agent can cite.
 - **Hand-written** — allowed; the UUID is visible in the document URL.
 
 ### How they're resolved

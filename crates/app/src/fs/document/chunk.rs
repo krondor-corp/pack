@@ -1,7 +1,7 @@
 //! The `document_chunk` model — one row per embedded chunk of a document.
 //!
-//! Chunk rows are the output of the embedding pipeline (chunker). They pass
-//! through three states:
+//! Chunk rows are written by the indexer (`fs/index.rs`): text first, the
+//! vector afterwards. They pass through three states:
 //!
 //! - Live: `archived_at IS NULL` — represents the current chunking of a live doc.
 //! - Archived: `archived_at IS NOT NULL` — superseded by a later embed run or
@@ -25,8 +25,9 @@ pub struct DocumentChunk {
     position: i32,
     heading_path: Vec<String>,
     content: String,
-    embedding: Vector,
-    content_hash: Vec<u8>,
+    /// NULL until the indexer's vector step has run for this generation.
+    embedding: Option<Vector>,
+    embedding_model: Option<String>,
     archived_at: Option<DateTime<Utc>>,
     created_at: DateTime<Utc>,
 }
@@ -56,12 +57,16 @@ impl DocumentChunk {
         &self.content
     }
 
-    pub fn embedding(&self) -> &Vector {
-        &self.embedding
+    pub fn embedding(&self) -> Option<&Vector> {
+        self.embedding.as_ref()
     }
 
-    pub fn content_hash(&self) -> &[u8] {
-        &self.content_hash
+    pub fn embedding_model(&self) -> Option<&str> {
+        self.embedding_model.as_deref()
+    }
+
+    pub fn is_embedded(&self) -> bool {
+        self.embedding.is_some()
     }
 
     pub fn archived_at(&self) -> Option<&DateTime<Utc>> {
@@ -107,18 +112,6 @@ impl DocumentChunk {
         .await
     }
 
-    /// The live chunk set of a document — what the embed pipeline diffs new
-    /// chunkings against (by `content_hash`) to reuse embeddings.
-    pub async fn live_for_node(db: &Database, fs_node_id: Uuid) -> Result<Vec<Self>, sqlx::Error> {
-        sqlx::query_as(
-            "SELECT * FROM document_chunk \
-             WHERE fs_node_id = $1 AND archived_at IS NULL",
-        )
-        .bind(fs_node_id)
-        .fetch_all(&**db)
-        .await
-    }
-
     /// Return live / archived / orphaned counts across the whole table.
     pub async fn count(db: &Database) -> Result<ChunkCounts, sqlx::Error> {
         let row: (i64, i64, i64) = sqlx::query_as(
@@ -138,11 +131,11 @@ impl DocumentChunk {
     }
 }
 
-// --- Writes (embed pipeline) ---
+// --- Writes (indexer) ---
 
 impl DocumentChunk {
     /// Soft-archive every live chunk of a document. Takes any executor so the
-    /// embed pipeline can run it inside its replace-transaction.
+    /// indexer can run it inside its replace-transaction.
     pub async fn archive_for_node<'e>(
         ex: impl sqlx::PgExecutor<'e>,
         fs_node_id: Uuid,
@@ -157,97 +150,38 @@ impl DocumentChunk {
         Ok(())
     }
 
-    /// Soft-archive the live chunks of the document at `path` (by fs_node
-    /// subquery) — the rm cascade for a single document.
-    pub async fn archive_by_path<'e>(
+    /// Soft-archive the live chunks of every given document — the rm
+    /// cascade. The chunks stay attached to their (archived) node.
+    pub async fn archive_for_nodes<'e>(
         ex: impl sqlx::PgExecutor<'e>,
-        user_id: Uuid,
-        path: &str,
+        fs_node_ids: &[Uuid],
     ) -> Result<(), sqlx::Error> {
         sqlx::query(
             "UPDATE document_chunk SET archived_at = NOW() \
-             WHERE fs_node_id = ( \
-                 SELECT id FROM fs_node WHERE user_id = $1 AND path = $2 \
-             ) AND archived_at IS NULL",
+             WHERE fs_node_id = ANY($1) AND archived_at IS NULL",
         )
-        .bind(user_id)
-        .bind(path)
+        .bind(fs_node_ids)
         .execute(ex)
         .await?;
         Ok(())
     }
 
-    /// Soft-archive live chunks for a whole subtree (`path` itself plus every
-    /// node matching `like_pattern`) — the recursive-rm cascade. The caller
-    /// supplies the LIKE pattern with metacharacters already escaped.
-    pub async fn archive_by_path_prefix<'e>(
-        ex: impl sqlx::PgExecutor<'e>,
-        user_id: Uuid,
-        path: &str,
-        like_pattern: &str,
-    ) -> Result<(), sqlx::Error> {
-        sqlx::query(
-            "UPDATE document_chunk SET archived_at = NOW() \
-             WHERE fs_node_id IN ( \
-                 SELECT id FROM fs_node \
-                 WHERE user_id = $1 AND (path = $2 OR path LIKE $3) \
-             ) AND archived_at IS NULL",
-        )
-        .bind(user_id)
-        .bind(path)
-        .bind(like_pattern)
-        .execute(ex)
-        .await?;
-        Ok(())
-    }
-
-    /// Insert a freshly-embedded chunk.
-    pub async fn insert_fresh<'e>(
+    /// Insert one chunk of a new generation. The vector is written later,
+    /// by the indexer's vector step.
+    pub async fn insert_text<'e>(
         ex: impl sqlx::PgExecutor<'e>,
         fs_node_id: Uuid,
         chunk: &Chunk,
-        content_hash: &[u8],
-        vector: &[f32],
     ) -> Result<(), sqlx::Error> {
-        let embedding = Vector::from(vector.to_vec());
         sqlx::query(
             "INSERT INTO document_chunk \
-             (fs_node_id, source_fs_node_id, position, heading_path, content, embedding, content_hash) \
-             VALUES ($1, $1, $2, $3, $4, $5, $6)",
+             (fs_node_id, source_fs_node_id, position, heading_path, content) \
+             VALUES ($1, $1, $2, $3, $4)",
         )
         .bind(fs_node_id)
         .bind(chunk.position as i32)
         .bind(&chunk.heading_path)
         .bind(&chunk.content)
-        .bind(embedding)
-        .bind(content_hash)
-        .execute(ex)
-        .await?;
-        Ok(())
-    }
-
-    /// Re-insert a chunk whose content hash matched a prior generation,
-    /// carrying its embedding and original `created_at` forward.
-    pub async fn insert_reused<'e>(
-        ex: impl sqlx::PgExecutor<'e>,
-        fs_node_id: Uuid,
-        chunk: &Chunk,
-        content_hash: &[u8],
-        embedding: &Vector,
-        created_at: DateTime<Utc>,
-    ) -> Result<(), sqlx::Error> {
-        sqlx::query(
-            "INSERT INTO document_chunk \
-             (fs_node_id, source_fs_node_id, position, heading_path, content, embedding, content_hash, created_at) \
-             VALUES ($1, $1, $2, $3, $4, $5, $6, $7)",
-        )
-        .bind(fs_node_id)
-        .bind(chunk.position as i32)
-        .bind(&chunk.heading_path)
-        .bind(&chunk.content)
-        .bind(embedding)
-        .bind(content_hash)
-        .bind(created_at)
         .execute(ex)
         .await?;
         Ok(())

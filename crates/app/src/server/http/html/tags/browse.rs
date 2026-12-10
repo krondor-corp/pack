@@ -82,7 +82,7 @@ pub async fn handler(
                     Ok(nodes) => {
                         let rows: Vec<DocRow> = nodes
                             .into_iter()
-                            .filter(|n| n.is_document() && !n.is_virtual())
+                            .filter(|n| n.is_document())
                             .map(|n| doc_row(&n, active_tag, &color_for))
                             .collect();
                         let empty = if rows.is_empty() {

@@ -1,4 +1,4 @@
-import { Crepe } from "/static/milkdown.bundle.js";
+import { createCrepe } from "/static/milkdown/milkdown.js";
 import init, { CrdtDoc } from "/static/wasm/pack_wasm.js";
 
 async function rpcCall(method, params) {
@@ -18,13 +18,12 @@ function initLockToggle() {
     if (!btn || btn.dataset.bound) return;
     btn.dataset.bound = "1";
     btn.addEventListener("click", async () => {
-        const method = btn.dataset.locked === "true" ? "fs_unlock" : "fs_lock";
+        const locked = btn.dataset.locked !== "true";
         btn.disabled = true;
         try {
-            await rpcCall(method, { path: btn.dataset.path });
+            await rpcCall("update_document", { document: { path: btn.dataset.path }, locked });
             // Flip the state in place — any re-render (reload or htmx swap)
             // re-mounts the editor and blips. Only three things change:
-            const locked = method === "fs_lock";
             btn.dataset.locked = String(locked);
             btn.classList.toggle("editor-tab--locked", locked);
             btn.title = locked
@@ -168,10 +167,7 @@ export async function initEditor() {
     }
 
     // Init Milkdown
-    let crepe = new Crepe({
-        root: editorRoot,
-        defaultValue: doc.getText() || textarea.value,
-    });
+    let crepe = createCrepe(editorRoot, doc.getText() || textarea.value);
 
     crepe.on((listener) => {
         listener.markdownUpdated((ctx, markdown, prevMarkdown) => {
@@ -250,10 +246,7 @@ export async function initEditor() {
 
                 const scrollTop = editorRoot.closest('.editor-body')?.scrollTop || 0;
                 crepe.destroy().then(async () => {
-                    crepe = new Crepe({
-                        root: editorRoot,
-                        defaultValue: newMarkdown,
-                    });
+                    crepe = createCrepe(editorRoot, newMarkdown);
                     crepe.on((listener) => {
                         listener.markdownUpdated((ctx, markdown, prevMarkdown) => {
                             if (initialized && !applying) debounceSend();

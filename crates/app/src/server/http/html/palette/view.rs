@@ -17,7 +17,7 @@ use axum::extract::{Query, State};
 use axum::response::Json;
 use serde::{Deserialize, Serialize};
 
-use crate::fs::search::search_documents;
+use crate::fs::search::search_chunks;
 use crate::fs::FsNode;
 use crate::server::http::auth::RequireUser;
 use crate::server::http::html::files::tree::filter_query_string;
@@ -169,7 +169,7 @@ pub async fn handler(
         } else {
             DOC_LIMIT as u32
         };
-        match search_documents(&state.database, &state.ai, &text, Some(fetch), user.id()).await {
+        match search_chunks(&state.database, &state.ai, &text, Some(fetch), user.id()).await {
             Ok(hits) => hits
                 .into_iter()
                 .filter(|h| {

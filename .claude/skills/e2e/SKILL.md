@@ -8,11 +8,17 @@ argument-hint: [url-or-description]
 
 # E2E Testing with Playwright MCP
 
-You are testing the Pack app at `http://localhost:9000` using Playwright MCP browser tools.
+You are testing the Pack dev app using Playwright MCP browser tools. The Playwright MCP server is not configured by this repo (`.mcp.json` only defines `pack`). If the `mcp__playwright__*` tools are missing, say so and stop.
+
+The app port depends on the worktree (4305x, see `docs/dx/dev-ports.md`). Get it first and use it wherever `$APP_PORT` appears below:
+
+```bash
+bash -c 'source bin/config && echo $APP_PORT'
+```
 
 ## Authentication
 
-The dev server uses JWT session cookies. Forge one before navigating:
+The dev server uses HS256 JWT session cookies signed with `SERVICE_SECRET`. The snippet assumes the dev value `dev-secret-change-in-prod`. If the cookie is rejected, the running server has a different secret in `.env.dev`; ask the user rather than reading that file. Forge one before navigating:
 
 ```bash
 python3 -c "
@@ -39,15 +45,14 @@ async (page) => {
     domain: "localhost", path: "/",
     httpOnly: true, secure: false, sameSite: "Lax"
   }]);
-  await page.goto("http://localhost:9000/$ARGUMENTS");
+  await page.goto("http://localhost:$APP_PORT/$ARGUMENTS");
   await page.waitForTimeout(2000);
 }
 ```
 
 ## Seeded user
 
-- Email: `al@krondor.org` (admin)
-- UUID: `f149d1b2-7b98-4ed9-a8d4-b5565c1a5156`
+- Email: `al@krondor.org` (admin, created by `make db-seed`). The session resolves by email; the user's UUID is generated per database, so look it up with `make db-query` if a test needs it.
 
 ## Steps
 
@@ -62,8 +67,9 @@ async (page) => {
 ## Gotchas
 
 - **SSE endpoint**: `/_events`, NOT `/events`
-- **cargo watch restarts**: `make dev` auto-restarts on file changes. After `cargo build`, wait 5-8s before testing. Verify with `lsof -i :9000 | grep LISTEN`.
+- **cargo watch restarts**: `make dev` auto-restarts on file changes. After `cargo build`, wait 5-8s before testing. Verify with `lsof -i :$APP_PORT | grep LISTEN`.
 - **rust-embed**: Static files are compiled into the binary. New/changed static files need `cargo build` + server restart.
+- **WASM islands**: The tag picker and other islands come from `crates/app/static/wasm/`. An empty box where an island should be means a stale or missing bundle; run `make wasm`.
 - **Console errors accumulate**: Close and reopen browser between test runs for clean state.
 - **Screenshot timeouts**: If PNG times out, try JPEG or skip.
 - **`require()` unavailable**: Playwright MCP runs in browser context — no Node.js APIs. Forge tokens via Python/Bash.

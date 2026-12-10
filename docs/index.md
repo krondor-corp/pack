@@ -30,15 +30,24 @@ and how to curate the public site.
 |-----|------|
 | [Getting started](dx/getting-started.md) | Install, seed, first document, first search |
 | [Local development](dx/local.md) | The daily loop — commands, branch DBs, migrations, troubleshooting |
-| [Secrets & environments](dx/secrets.md) | 1Password Environments (`openv://`) for app secrets, the vault (`op://`) for cloud/infra — via confit |
+| [Secrets & environments](dx/secrets.md) | 1Password Environments (`openv://`) for app secrets — via confit |
 | [Dev ports](dx/dev-ports.md) | How local dev ports are chosen so many projects + worktrees coexist on one machine |
 | [Seeding](dx/seeding.md) | How `fixtures/seed/` + the seed binary populate a branch DB |
 | [Agents & MCP setup](dx/mcp.md) | Pointing coding agents at production pack — per-profile keys, committed `.mcp.json` |
 
-## DevOps
+## Design
+
+Not built yet. Everything above describes what exists; this is what is planned.
 
 | Doc | What |
 |-----|------|
-| [Infrastructure](devops/infrastructure.md) | Terraform Cloud + `iac/` — droplet, firewall, DNS, the `tf://` loop |
-| [Provisioning](devops/provisioning.md) | Ansible bootstrap — fresh droplet → hardened host |
-| [Deploys](devops/deploy.md) | Kamal — building, shipping, and running the `app` and `web` services |
+| [Roadmap](design/index.md) | Where pack is going and in what order |
+| [Mounts and GitHub sync](design/github-sync.md) | A Pack folder kept in step with Markdown files in a repo — the published wiki |
+| [Tree storage](design/tree-storage.md) | `parent_id` + `name`, derived paths, soft delete |
+| [Document API](design/document-api.md) | The procedure surface, and the live room as the only writer of content |
+
+## Operations
+
+Infrastructure (terraform), provisioning (ansible) and deploys (kamal) live in
+krondor's infrastructure repo, not here. This repo's part ends at publishing:
+see [Releases](dx/releases.md).

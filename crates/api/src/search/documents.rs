@@ -3,24 +3,9 @@
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+use super::TagMatch;
+
 pub const NAME: &str = "search_documents";
-
-/// How tag filters combine.
-#[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum TagMatch {
-    All,
-    Any,
-}
-
-impl TagMatch {
-    pub fn as_str(self) -> &'static str {
-        match self {
-            TagMatch::All => "all",
-            TagMatch::Any => "any",
-        }
-    }
-}
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SearchDocuments {
@@ -35,24 +20,26 @@ pub struct SearchDocuments {
 
 impl crate::Method for SearchDocuments {
     const NAME: &'static str = NAME;
-    type Output = SearchOutput;
+    type Output = SearchDocumentsOutput;
 }
 
-/// One semantic-search hit.
+/// One document, with its best-matching passage as a snippet.
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
-pub struct SearchHitOut {
-    pub fs_node_id: String,
+pub struct DocumentHit {
+    pub id: String,
     pub path: String,
-    pub heading_path: Vec<String>,
-    pub content: String,
     pub score: f32,
+    /// Where in the document the snippet sits. Empty when the match was on
+    /// the path alone.
+    pub heading_path: Vec<String>,
+    pub snippet: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
-pub struct SearchOutput {
+pub struct SearchDocumentsOutput {
     pub query: String,
     pub tags: Option<Vec<String>>,
     #[serde(rename = "match")]
     pub match_mode: String,
-    pub hits: Vec<SearchHitOut>,
+    pub hits: Vec<DocumentHit>,
 }

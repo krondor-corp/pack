@@ -1,0 +1,178 @@
+name: Release CLI
+
+# Builds the `pack` binary for every target and publishes the GitHub
+# Release. Triggered by the pack-v* tag release-plz pushes when the
+# release PR merges (see release-plz.yml); can also be run by hand for a
+# version whose tag already exists.
+
+on:
+  push:
+    tags:
+      - "pack-v*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to release (e.g. 0.1.9); its pack-v tag must exist"
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build ${{ matrix.name }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: macOS Apple Silicon
+            runner: macos-latest
+            target: aarch64-apple-darwin
+            artifact: pack-darwin-arm64
+
+          - name: macOS Intel
+            runner: macos-latest
+            target: x86_64-apple-darwin
+            artifact: pack-darwin-x64
+
+          - name: Linux x86_64
+            runner: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+            artifact: pack-linux-x64
+
+          - name: Linux ARM64
+            runner: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-gnu
+            artifact: pack-linux-arm64
+
+    steps:
+      - name: Get version
+        id: version
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            VERSION="${{ github.event.inputs.version }}"
+          else
+            TAG="${GITHUB_REF#refs/tags/}"
+            VERSION="${TAG#pack-v}"
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "tag=pack-v$VERSION" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.version.outputs.tag }}
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - name: Cache cargo registry
+        uses: actions/cache@v4
+        with:
+          path: ~/.cargo/registry
+          key: ${{ runner.os }}-${{ matrix.target }}-cli-release-registry-${{ hashFiles('**/Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-${{ matrix.target }}-cli-release-registry-
+
+      - name: Cache cargo build
+        uses: actions/cache@v4
+        with:
+          path: target
+          key: ${{ runner.os }}-${{ matrix.target }}-cli-release-build-${{ hashFiles('**/Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-${{ matrix.target }}-cli-release-build-
+
+      - name: Build release binary
+        run: cargo build --release --locked --package pack-cli --target ${{ matrix.target }}
+
+      - name: Rename binary
+        run: cp "target/${{ matrix.target }}/release/pack" "${{ matrix.artifact }}-${{ steps.version.outputs.version }}"
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: ${{ matrix.artifact }}-*
+          if-no-files-found: error
+
+  release:
+    name: Create Release
+    needs: build
+    # Run even if some builds fail - we'll release what's available
+    if: always() && needs.build.result != 'skipped'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+
+      - name: Get version
+        id: version
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            VERSION="${{ github.event.inputs.version }}"
+          else
+            TAG="${GITHUB_REF#refs/tags/}"
+            VERSION="${TAG#pack-v}"
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "tag=pack-v$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Make binaries executable
+        run: chmod +x artifacts/pack-*/pack-*
+
+      - name: List artifacts
+        run: find artifacts -type f | sort
+
+      - name: Generate checksums
+        run: |
+          cd artifacts
+          find . -type f -name 'pack-*' -exec sha256sum {} \; | sort > ../checksums.txt
+          cat ../checksums.txt
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.version.outputs.tag }}
+          name: pack v${{ steps.version.outputs.version }}
+          make_latest: true
+          draft: false
+          prerelease: false
+          files: |
+            artifacts/pack-*/pack-*
+            checksums.txt
+          body: |
+            ## pack v${{ steps.version.outputs.version }}
+
+            The `pack` CLI: a JSON-RPC client for a Pack server.
+
+            ### Downloads
+
+            | Platform | Binary |
+            |----------|--------|
+            | macOS (Apple Silicon) | `pack-darwin-arm64-${{ steps.version.outputs.version }}` |
+            | macOS (Intel) | `pack-darwin-x64-${{ steps.version.outputs.version }}` |
+            | Linux (x86_64) | `pack-linux-x64-${{ steps.version.outputs.version }}` |
+            | Linux (ARM64) | `pack-linux-arm64-${{ steps.version.outputs.version }}` |
+
+            ### Install
+
+            ```bash
+            curl -fsSL https://raw.githubusercontent.com/krondor-corp/pack/main/install.sh | sh
+            ```
+
+            ### Server image
+
+            The app built from this tag is published as
+            `ghcr.io/krondor-corp/pack-app:${{ steps.version.outputs.version }}`.
+
+            ### Verify
+
+            ```bash
+            pack version
+            ```
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

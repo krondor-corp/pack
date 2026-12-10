@@ -36,29 +36,27 @@ Check each commit message:
 ```
 git log main..HEAD --format="%h %s"
 ```
-Verify they follow Conventional Commits format:
-- `feat:`, `fix:`, `docs:`, `refactor:`, `test:`, `chore:`
-- Optional scope: `(py)`, `(ts)`, `(infra)`, `(ci)`
+Most subjects in this repo are plain sentences, not Conventional Commits. The one place prefixes matter: `.github/workflows/release-pr.yml` only opens a CLI release PR when a commit since the last tag starts with `feat` or `fix`. Otherwise subjects are plain sentences that say what changed for the user or the system (`Tree folders collapse`, `Search: relevance floor + a path arm`). Check that each subject is specific and matches what the commit does.
 
 ### 4. Code Review
 
 Review the diff for:
 - **Correctness**: Does the logic do what the commit messages claim?
-- **Code quality**: Follows existing patterns in Python/TypeScript?
+- **Conventions**: Follows `docs/patterns/conventions.md` and the patterns already in the touched module?
 - **Error handling**: Appropriate for the context?
 - **Security**: No credentials, injection risks, or unsafe operations?
 - **Tests**: Are changes covered by tests? Are new tests needed?
 - **Dead code**: Any leftover debug code, commented-out blocks, or unused imports?
 
-**Python-specific:**
-- Type annotations present?
-- SQLAlchemy models have migrations?
-- Async functions used appropriately?
-
-**TypeScript-specific:**
-- TypeScript strict mode satisfied?
-- Zod schemas for validation?
-- React components properly typed?
+**Pack-specific:**
+- Every query that reads or mutates user data is scoped by `user_id`. Cross-user lookups return `NotFound`.
+- Subject modules (`fs/`, `auth/`, `profiles/`, `ai_ml/`) do not import `crate::server`.
+- A new agent or browser capability is a procedure in `server/procedures/` with wire shapes in `pack-api`, not a bespoke endpoint.
+- HTML handlers: one file per handler, exporting `pub async fn handler`.
+- Schema changes come with a forward-only migration. Deletes are soft (`archived_at`).
+- Writes to documents respect the lock (`Document` typestate).
+- No `println!`, `dbg!`, or `#[allow(dead_code)]`.
+- Changes under `crates/app/wasm/` have a rebuilt bundle (`make wasm`).
 
 ### 5. Documentation Check
 
@@ -74,16 +72,11 @@ If behavior changed that affects skills in `.claude/skills/`:
 - `/check` — Did build, test, or lint commands change?
 - `/review` — Did review criteria or conventions change?
 - `/draft` — Did PR workflow change?
+- `/db` — Did migration or branch-DB commands change?
+- `/e2e` — Did ports, auth, or routes the browser test relies on change?
 - `/spawn` — Did worker spawning behavior change?
-- `/issues` — Did issue tracking conventions change?
 
 Skills must stay in sync with actual project behavior.
-
-### 7. Issue Cross-Reference
-
-If `issues/` exists, check for related tickets:
-- Should any issue status be updated?
-- Are there follow-up items to track?
 
 ## Output Format
 

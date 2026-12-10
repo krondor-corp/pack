@@ -1,4 +1,3 @@
-use crate::fs::FsNode;
 use crate::fs::FsPath;
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
@@ -42,24 +41,19 @@ pub async fn handler(
         }
     };
 
-    let content = if body.content.is_empty() {
-        None
-    } else {
-        Some(body.content.as_str())
-    };
-
-    match FsNode::write(&state.database, &fs_path, content, user.id()).await {
-        Ok(node) => {
-            state.tasks.enqueue_chunk_embed(node.id());
-            (
-                StatusCode::OK,
-                Json(SaveResponse {
-                    ok: true,
-                    node_id: Some(node.id()),
-                }),
-            )
-                .into_response()
-        }
+    match state
+        .sync
+        .write(&fs_path, &body.content, user.id(), Some(user.id()))
+        .await
+    {
+        Ok(node_id) => (
+            StatusCode::OK,
+            Json(SaveResponse {
+                ok: true,
+                node_id: Some(node_id),
+            }),
+        )
+            .into_response(),
         Err(_) => (
             StatusCode::INTERNAL_SERVER_ERROR,
             Json(SaveResponse {

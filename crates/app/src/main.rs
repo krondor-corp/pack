@@ -7,7 +7,7 @@ use pack_app::runtime::{Service, ShutdownHandle};
 use pack_app::server::HttpServer;
 use pack_app::state::AppState;
 use pack_app::tasks::chunk_cleanup::ChunkCleanupService;
-use pack_app::tasks::TaskWorker;
+use pack_app::tasks::index_drain::IndexDrainService;
 
 /// Defaults for noisy deps — overridable via `RUST_LOG` or `LOG_LEVEL`.
 const DEFAULT_FILTER: &str = "info,\
@@ -19,8 +19,7 @@ const DEFAULT_FILTER: &str = "info,\
     tower=warn,\
     rustls=warn,\
     tokio_util=warn,\
-    tungstenite=warn,\
-    apalis_core::worker::context=warn";
+    tungstenite=warn";
 
 fn init_logging(log_level: tracing::Level) -> Vec<tracing_appender::non_blocking::WorkerGuard> {
     let mut guards = Vec::new();
@@ -86,7 +85,7 @@ fn banner(config: &Config) {
     tracing::info!("  listen   {}", config.listen_address);
     tracing::info!("  host     {}", config.host_name);
     tracing::info!("  database {}", mask_db_url(&config.database_url));
-    tracing::info!("  services http, tasks (chunk_embed), chunk_cleanup, crdt_sync");
+    tracing::info!("  services http, index_drain, chunk_cleanup, crdt_sync");
     tracing::info!("─────────────────────────────────────────");
 }
 
@@ -119,8 +118,8 @@ async fn main() {
         HttpServer::spawn(state.clone(), shutdown_rx.clone()),
     );
     handle.push(
-        "tasks",
-        TaskWorker::spawn(state.clone(), shutdown_rx.clone()),
+        "index_drain",
+        IndexDrainService::spawn(state.clone(), shutdown_rx.clone()),
     );
     handle.push(
         "chunk_cleanup",

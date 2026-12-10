@@ -21,7 +21,7 @@
     <a href="/settings/jobs" hx-get="/settings/jobs" hx-target="#main-content" hx-push-url="true"
        class="settings-nav__link settings-nav__link--active">
         <uk-icon icon="activity" ratio="0.75"></uk-icon>
-        Jobs
+        Indexing
     </a>
 </div>
 {% endblock %}
@@ -30,102 +30,11 @@
 <link rel="stylesheet" href="/static/css/jobs.css" />
 
 <div class="jobs-header">
-    <h1 class="jobs-title">Background Jobs</h1>
-    <p class="jobs-subtitle">
-        Chunking, embedding, and other deferred work.
-        {% if debounced_count > 0 %}
-        <span class="jobs-debounced-note">
-            {{ debounced_count }} waiting for quiet period
-        </span>
-        {% endif %}
-    </p>
+    <h1 class="jobs-title">Indexing</h1>
+    <p class="jobs-subtitle">Which of your documents are chunked and embedded for search.</p>
 </div>
 
-<section class="jobs-section">
-    <header class="jobs-section__header">
-        <h2 class="jobs-section__title">Running</h2>
-        <span class="jobs-section__count">{{ running.len() }}</span>
-    </header>
-    {% if running.is_empty() %}
-    <p class="jobs-empty">No jobs running right now.</p>
-    {% else %}
-    <ul class="jobs-list">
-        {% for job in running %}
-        <li class="job-row">
-            <span class="job-row__status job-row__status--running">Running</span>
-            <span class="job-row__type">{{ job.job_type }}</span>
-            {% match job.detail %}
-            {% when Some with (d) %}
-            <span class="job-row__detail">{{ d }}</span>
-            {% when None %}
-            {% endmatch %}
-            <span class="job-row__meta">
-                {% if job.attempts > 1 %}
-                <span class="job-row__attempts">attempt {{ job.attempts }}</span>
-                {% endif %}
-                <span class="job-row__time">since {{ job.run_at }}</span>
-            </span>
-        </li>
-        {% endfor %}
-    </ul>
-    {% endif %}
-</section>
-
-<section class="jobs-section">
-    <header class="jobs-section__header">
-        <h2 class="jobs-section__title">Pending</h2>
-        <span class="jobs-section__count">{{ pending.len() }}</span>
-    </header>
-    {% if pending.is_empty() %}
-    <p class="jobs-empty">Queue is empty.</p>
-    {% else %}
-    <ul class="jobs-list">
-        {% for job in pending %}
-        <li class="job-row">
-            <span class="job-row__status job-row__status--pending">Pending</span>
-            <span class="job-row__type">{{ job.job_type }}</span>
-            {% match job.detail %}
-            {% when Some with (d) %}
-            <span class="job-row__detail">{{ d }}</span>
-            {% when None %}
-            {% endmatch %}
-            <span class="job-row__meta">
-                <span class="job-row__time">runs at {{ job.run_at }}</span>
-            </span>
-        </li>
-        {% endfor %}
-    </ul>
-    {% endif %}
-</section>
-
-{% if !recent.is_empty() %}
-<section class="jobs-section jobs-section--recent">
-    <header class="jobs-section__header">
-        <h2 class="jobs-section__title">Recent</h2>
-        <span class="jobs-section__count">{{ recent.len() }}</span>
-    </header>
-    <ul class="jobs-list">
-        {% for job in recent %}
-        <li class="job-row job-row--done">
-            <span class="job-row__status job-row__status--{{ job.status|lower }}">{{ job.status }}</span>
-            <span class="job-row__type">{{ job.job_type }}</span>
-            {% match job.detail %}
-            {% when Some with (d) %}
-            <span class="job-row__detail">{{ d }}</span>
-            {% when None %}
-            {% endmatch %}
-            <span class="job-row__meta">
-                {% match job.done_at %}
-                {% when Some with (t) %}
-                <span class="job-row__time">finished {{ t }}</span>
-                {% when None %}
-                {% endmatch %}
-            </span>
-        </li>
-        {% endfor %}
-    </ul>
-</section>
-{% endif %}
+{% include "partials/index_status.html" %}
 
 <p class="jobs-footnote">
     Auto-refreshes every 5 seconds.
@@ -135,6 +44,7 @@
     (function() {
         const refresh = () => {
             if (document.hidden) return;
+            if (!location.pathname.startsWith('/settings/jobs')) return;
             fetch('/settings/jobs', { headers: { 'HX-Request': 'true' } })
                 .then(r => r.text())
                 .then(html => {

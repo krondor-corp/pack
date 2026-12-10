@@ -21,4 +21,4 @@ Every document has a **Backlinks** tab showing every other document that refs it
 ## For agents
 
 Refs travel as plain markdown, so agents reading a document over MCP see them
-and can follow them — `search_documents` returns the node ids refs point at.
+and can follow them — `search_documents` returns the document ids refs point at.

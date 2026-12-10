@@ -30,7 +30,7 @@ Current components (all in `src/lib.rs`):
 - **`TagPicker`** — the shared chip + autocomplete control (browse registered
   tags on focus, narrow as you type, colored chips, optional "Create …" slot).
 - **`TagEditor`** (`data-island="tag-editor"`) — the picker wired to
-  `get_tags`/`set_tags`: edits a document or folder's own tags; shows
+  `get_tags`/`update_document`: edits a document or folder's own tags; shows
   inherited (ancestor-folder) tags read-only; unknown typed names open a
   create-tag modal. Mounted in the document editor's metadata slot, and on
   demand in the tree's folder-tag popover (folders have no page of their
@@ -89,6 +89,19 @@ make wasm    # wasm-pack build crates/app/wasm --target web → crates/app/stati
 Outputs `pack_wasm_bg.wasm` + `pack_wasm.js` (the JS glue) into
 `crates/app/static/wasm/`, which is served by the same rust-embed static
 handler as the rest of `static/`.
+
+The document editor is a separate, committed bundle: Milkdown's Crepe plus
+Mermaid, built from `crates/app/vendor/milkdown/` (`entry.js`, pinned in
+`package.json`) into `crates/app/static/milkdown/`.
+
+```bash
+make editor  # npm ci + esbuild → crates/app/static/milkdown/
+```
+
+`editor.js` builds every editor through the bundle's `createCrepe`. A fenced
+`mermaid` code block renders as its diagram; Mermaid and the code grammars
+are split into chunks that load on first use. Rebuild and commit the output
+after changing `entry.js` or a pinned version.
 
 Rules of thumb:
 

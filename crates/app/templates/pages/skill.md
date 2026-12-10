@@ -11,13 +11,13 @@ sessions: search it early, write to it deliberately.
 
 ## Reading
 
-1. **Search first.** `search_documents` runs hybrid retrieval over content
-   AND file names. If a task smells like something solved before (a
+1. **Search first.** `search_documents` finds documents by content AND
+   file name; `search_chunks` returns the matching passages themselves. If a task smells like something solved before (a
    deployment pattern, a debugging scar, a setup ritual), search before
    re-deriving. An empty result is meaningful — the engine has a relevance
    floor and returns nothing rather than noise.
-2. Use `tags` filters (`match: any|all`) to scope; `fs_find_by_tags` for
-   pure label queries; `fs_ls`/`fs_cat` to browse and read whole notes.
+2. Use `tags` filters (`match: any|all`) to scope; `list_documents` for
+   pure label queries; `ls`/`get_document` to browse and read whole notes.
 3. The pack is self-describing: its own conventions live in notes — e.g.
    search "connecting agents to pack" for the bootstrap pattern, "coding
    philosophy" for the house worldview.
@@ -33,15 +33,17 @@ lists, or anything the current repo's git history already records.
   principle. One note per idea; extend an existing note over creating a
   near-duplicate — search before writing.
 - **Paths**: `/coding/<area>/<slug>.md` for cross-project engineering
-  knowledge (`rust/`, `dx/`, `devops/`, `ui/`, `agents/`). Folders spring
-  from paths — never mkdir.
-- **Overwrites**: `fs_write` needs `overwrite: true` to replace; prefer
-  `fs_edit` (unique-substring) for surgical additions to existing notes.
+  knowledge (`rust/`, `dx/`, `devops/`, `ui/`, `agents/`). Parent folders
+  are created with the document.
+- **Edits**: `create_document` never overwrites. Change an existing note
+  with `patch_document_content` (a snippet), `replace_document_section`
+  or `insert_document_content`; `replace_document_content` only for a
+  full rewrite.
 - **Cross-link** related notes with refs: `[label](ref:doc:<uuid>)` using
-  `fs_node_id` from search hits. Refs survive renames; paths don't.
+  the document id from search hits. Refs survive renames; paths don't.
 - **Tags**: your API key's profile stamps provenance automatically. Only
-  apply registry tags (`list_tags`); `set_tags` REPLACES — `get_tags` and
-  merge first. Never invent tags.
+  apply registry tags (`list_tags`); `update_document`'s `tags` REPLACES —
+  `get_tags` and merge first. Never invent tags.
 - **Respect locks**: a locked document is finalized; don't try to edit it.
 
 ## Proposing, not spamming
