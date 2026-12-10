@@ -3,6 +3,7 @@
 # and crates/.
 target/
 crates/app/wasm/target/
+# The site is GitHub Pages (pages.yml), never part of the image.
 web/
 docs/
 .git/

@@ -48,5 +48,6 @@ make web                              # serve with live reload (port from bin/co
 cd web && bundle exec jekyll build    # one-off build into _site/ (gitignored)
 ```
 
-In production the site is its own Kamal service (`web`) — nginx serving the
-Jekyll build, built from `web/Dockerfile`. Its deploy config lives in krondor's infrastructure repo.
+In production the site is GitHub Pages: `.github/workflows/pages.yml` builds
+`web/` and publishes it to `pack.krondor.org` on every push to main that
+touches `web/`. The DNS record lives in krondor's infrastructure repo.
