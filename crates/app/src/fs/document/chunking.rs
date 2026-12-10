@@ -43,13 +43,13 @@ fn level_num(level: HeadingLevel) -> u32 {
 }
 
 #[derive(Debug)]
-struct HeadingMarker {
-    level: u32,
-    text: String,
+pub(super) struct HeadingMarker {
+    pub(super) level: u32,
+    pub(super) text: String,
     /// Byte offset where the heading starts in the source.
-    start: usize,
+    pub(super) start: usize,
     /// Byte offset where the heading ends (content starts here).
-    end: usize,
+    pub(super) end: usize,
 }
 
 #[derive(Debug, Clone)]
@@ -96,7 +96,7 @@ pub fn chunk_markdown(source: &str) -> Vec<Chunk> {
     chunks
 }
 
-fn collect_headings(source: &str) -> Vec<HeadingMarker> {
+pub(super) fn collect_headings(source: &str) -> Vec<HeadingMarker> {
     let parser = Parser::new_ext(source, Options::all()).into_offset_iter();
     let mut headings = Vec::new();
     let mut iter = parser;
@@ -176,16 +176,25 @@ fn split_into_sections(source: &str) -> Vec<Section> {
     sections
 }
 
-/// Split content that exceeds `MAX_TOKENS` into ~`TARGET_TOKENS` chunks on
-/// sentence boundaries, greedy packing.
+/// One packing unit of an oversize section.
+struct Unit {
+    text: String,
+    /// A fenced code block (a diagram, say) or a table: kept whole and
+    /// verbatim, because its line structure is its meaning.
+    atomic: bool,
+}
+
+/// Split content that exceeds `MAX_TOKENS` into ~`TARGET_TOKENS` chunks,
+/// greedy packing. Prose packs by sentence; fenced code blocks and tables are
+/// never cut or reflowed, so one larger than the budget is a chunk on its own.
 fn split_oversize(content: &str) -> Vec<String> {
-    let units = split_sentences(content);
     let mut out: Vec<String> = Vec::new();
     let mut buf = String::new();
     let mut buf_tokens = 0usize;
+    let mut last_atomic = false;
 
-    for unit in units {
-        let unit_tokens = estimate_tokens(&unit);
+    for unit in split_units(content) {
+        let unit_tokens = estimate_tokens(&unit.text);
 
         if buf_tokens + unit_tokens > MAX_TOKENS && !buf.is_empty() {
             out.push(buf.trim().to_string());
@@ -194,10 +203,15 @@ fn split_oversize(content: &str) -> Vec<String> {
         }
 
         if !buf.is_empty() {
-            buf.push(' ');
+            buf.push_str(if unit.atomic || last_atomic {
+                "\n\n"
+            } else {
+                " "
+            });
         }
-        buf.push_str(unit.trim());
+        buf.push_str(unit.text.trim_matches('\n'));
         buf_tokens += unit_tokens;
+        last_atomic = unit.atomic;
 
         if buf_tokens >= TARGET_TOKENS {
             out.push(buf.trim().to_string());
@@ -210,6 +224,90 @@ fn split_oversize(content: &str) -> Vec<String> {
         out.push(buf.trim().to_string());
     }
     out
+}
+
+/// Cut content into packing units: each fenced code block, pipe table and
+/// HTML table is one atomic unit; the prose between them is split into
+/// sentences.
+fn split_units(content: &str) -> Vec<Unit> {
+    fn flush_prose(prose: &mut String, units: &mut Vec<Unit>) {
+        for text in split_sentences(prose) {
+            units.push(Unit {
+                text,
+                atomic: false,
+            });
+        }
+        prose.clear();
+    }
+
+    let lines: Vec<&str> = content.lines().collect();
+    let mut units = Vec::new();
+    let mut prose = String::new();
+    let mut i = 0;
+
+    while i < lines.len() {
+        let end = atomic_block_end(&lines, i);
+        if end > i {
+            flush_prose(&mut prose, &mut units);
+            units.push(Unit {
+                text: lines[i..end].join("\n"),
+                atomic: true,
+            });
+            i = end;
+        } else {
+            prose.push_str(lines[i]);
+            prose.push('\n');
+            i += 1;
+        }
+    }
+    flush_prose(&mut prose, &mut units);
+    units
+}
+
+/// If an atomic block starts at `lines[start]`, the index one past its last
+/// line; otherwise `start`.
+fn atomic_block_end(lines: &[&str], start: usize) -> usize {
+    let line = lines[start].trim_start();
+
+    // Fenced code: runs to a closing fence of the same character and at
+    // least the same length, or to the end of the section if never closed.
+    for fence_char in ['`', '~'] {
+        let fence_len = line.chars().take_while(|c| *c == fence_char).count();
+        if fence_len >= 3 {
+            let closes = |l: &str| {
+                let t = l.trim();
+                t.len() >= fence_len && t.chars().all(|c| c == fence_char)
+            };
+            return match lines[start + 1..].iter().position(|l| closes(l)) {
+                Some(offset) => start + offset + 2,
+                None => lines.len(),
+            };
+        }
+    }
+
+    // Pipe table: a run of two or more lines that each start with `|`.
+    if line.starts_with('|') {
+        let run = lines[start..]
+            .iter()
+            .take_while(|l| l.trim_start().starts_with('|'))
+            .count();
+        if run >= 2 {
+            return start + run;
+        }
+    }
+
+    // HTML table (the form that can merge cells): through its closing tag.
+    if line.to_ascii_lowercase().starts_with("<table") {
+        return match lines[start..]
+            .iter()
+            .position(|l| l.to_ascii_lowercase().contains("</table>"))
+        {
+            Some(offset) => start + offset + 1,
+            None => lines.len(),
+        };
+    }
+
+    start
 }
 
 /// Very simple sentence splitter: paragraph breaks first, then `.` / `!` / `?`
@@ -349,6 +447,59 @@ mod tests {
         for (i, chunk) in chunks.iter().enumerate() {
             assert_eq!(chunk.position, i);
         }
+    }
+
+    /// Enough prose to push a section past `MAX_TOKENS`.
+    fn filler() -> String {
+        "This sentence is here to fill the section up. ".repeat(120)
+    }
+
+    #[test]
+    fn oversize_section_keeps_a_diagram_whole_and_verbatim() {
+        let diagram = "```mermaid\nflowchart TD\n    A[Start] --> B{Is it ok?}\n\n    B -- Yes. Go --> C[Done]\n```";
+        let src = format!("# Big\n\n{}\n\n{diagram}\n\n{}", filler(), filler());
+        let chunks = chunk_markdown(&src);
+        assert!(chunks.len() > 1);
+        let holders: Vec<_> = chunks
+            .iter()
+            .filter(|c| c.content.contains("mermaid"))
+            .collect();
+        assert_eq!(holders.len(), 1, "the diagram is in exactly one chunk");
+        assert!(holders[0].content.contains(diagram));
+    }
+
+    #[test]
+    fn oversize_section_keeps_tables_whole_and_verbatim() {
+        let pipe = "| Name | Note |\n| --- | --- |\n| a | First. Second. |\n| b | x |";
+        let html = "<table>\n<tr><td rowspan=\"2\">Wide. Cell.</td><td>1</td></tr>\n\n<tr><td>2</td></tr>\n</table>";
+        let src = format!(
+            "# Big\n\n{}\n\n{pipe}\n\n{}\n\n{html}\n",
+            filler(),
+            filler()
+        );
+        let chunks = chunk_markdown(&src);
+        assert!(chunks.iter().any(|c| c.content.contains(pipe)));
+        assert!(chunks.iter().any(|c| c.content.contains(html)));
+    }
+
+    #[test]
+    fn an_atomic_block_over_budget_is_one_chunk() {
+        let rows = "| cell one | cell two |\n".repeat(400);
+        let src = format!("# Big\n\nIntro sentence.\n\n{rows}\nOutro sentence.");
+        let chunks = chunk_markdown(&src);
+        let table_chunks = chunks
+            .iter()
+            .filter(|c| c.content.contains("| cell one |"))
+            .count();
+        assert_eq!(table_chunks, 1);
+    }
+
+    #[test]
+    fn an_unclosed_fence_runs_to_the_end_of_the_section() {
+        let units = split_units("Before.\n\n```\ncode. more.\n\nstill code");
+        assert_eq!(units.len(), 2);
+        assert!(units[1].atomic);
+        assert!(units[1].text.ends_with("still code"));
     }
 
     #[test]

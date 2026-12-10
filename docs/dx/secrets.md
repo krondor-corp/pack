@@ -5,19 +5,17 @@ How dev secrets reach the app. Everything is wired through
 the repo**, and the one `.env.dev` file on disk is generated, git-ignored, and
 re-materialized on every `make dev`.
 
-## Two homes, split by whether a secret varies per stage
+## Where secrets live
 
-| Kind | Example | Home | confit reference |
-|------|---------|------|------------------|
-| **App secrets** (per-stage) | `VOYAGE_API_KEY`, `GOOGLE_O_AUTH_CLIENT_ID/SECRET` | a **1Password Environment** per stage (`pack-development`, `pack-production`) | `openv://NAME` |
-| **Cloud / infra** (stage-invariant) | Docker Hub, Cloudflare, DigitalOcean, Terraform Cloud tokens | the **1Password vault** `cloud-providers` | `op://vault/item/field` |
+App secrets (`VOYAGE_API_KEY`, `GOOGLE_O_AUTH_CLIENT_ID/SECRET`) live in a
+**1Password Environment** per stage (`pack-development`, `pack-production`)
+and are referenced as `openv://NAME`. The `openv://` source runs
+`op environment read <id>` **once**, gets the whole Environment as dotenv,
+caches it, and serves every key from that single call.
 
-Two different 1Password features, two different confit mechanisms:
-
-- **`op://` provider** — one `op read` per key. Right for individual vault items.
-- **`openv://` source** — runs `op environment read <id>` **once**, gets the
-  whole Environment as dotenv, caches it, and serves every `openv://` key from
-  that single call. Right for the app's env-var set.
+This repo only reads the development Environment. Production secrets and the
+cloud credentials (Docker Hub, Cloudflare, DigitalOcean, Terraform Cloud)
+are resolved by krondor's infrastructure repo.
 
 ## The load-bearing rules
 
@@ -32,7 +30,7 @@ war stories.)
   in source loads.
 - **A new app secret is two edits**: add the variable in the 1Password
   Environment *and* an `openv://NAME` line under `[env.dev]` (and, if deploys
-  need it, `[credentials.app]` + the service's Kamal `env.secret` list).
+  need it, the same in the infrastructure repo's deploy config).
   Rotating is zero edits.
 
 ## How dev actually runs
@@ -63,9 +61,5 @@ Needs 1Password CLI ≥ `2.33` (`op environment` is beta).
 
 ## Deploys
 
-`.kamal/secrets` resolves `credentials.app.*` (which point at `openv://`) with
-`--set stage=production` — so deploys read the **production** Environment, on
-the machine running kamal, at deploy time. That machine can be headless: a
-1Password **service account** (`OP_SERVICE_ACCOUNT_TOKEN`) can read
-Environments too, provided the CLI is a beta that ships `op environment`
-(≥ 2.35.0-beta.01 — CI pins one; see `.github/workflows/deploy.yml`).
+Deploy-time secrets are resolved by the infrastructure repo, against the production
+Environment. Nothing in this repo reads it.

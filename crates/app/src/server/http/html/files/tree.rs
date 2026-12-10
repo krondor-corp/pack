@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, HashSet};
 
 use crate::ai_ml::Ai;
 use crate::db::Database;
-use crate::fs::search::search_documents;
+use crate::fs::search::search_chunks;
 use crate::fs::tags::TagDefinition;
 use crate::fs::FsNode;
 use crate::fs::FsPath;
@@ -69,7 +69,7 @@ pub async fn load(
     let q_paths: Option<HashSet<String>> = if q.is_empty() {
         None
     } else {
-        match search_documents(db, ai, q, Some(Q_FILTER_POOL), user_id).await {
+        match search_chunks(db, ai, q, Some(Q_FILTER_POOL), user_id).await {
             Ok(hits) => Some(hits.into_iter().map(|h| h.path).collect()),
             Err(_) => Some(HashSet::new()),
         }

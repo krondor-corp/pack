@@ -37,7 +37,7 @@ env: ## Materialize the dev env profile to .env.dev (one 1Password prompt)
 	@confit export env.dev --reveal --format dotenv -o .env.dev
 	@confit log --ok "wrote .env.dev"
 
-dev: db-setup db-reset-workers env ## Run the app (hot reload) + site, ports from bin/config
+dev: db-setup env ## Run the app (hot reload) + site, ports from bin/config
 	@APP_PORT=$$(bash -c 'source bin/config && echo $$APP_PORT'); \
 	 WEB_PORT=$$(bash -c 'source bin/config && echo $$WEB_PORT'); \
 	 confit log "app:  http://localhost:$$APP_PORT"; \
@@ -47,35 +47,6 @@ dev: db-setup db-reset-workers env ## Run the app (hot reload) + site, ports fro
 	 bash -c 'set -a; source .env.dev; set +a; \
 	   exec cargo watch -w crates -w crates/app/static -w crates/app/templates -x "run --bin pack-app"' & \
 	 wait
-
-.PHONY: db-reset-workers
-db-reset-workers: ## Clear stale apalis worker state (pre-boot safety sweep)
-	@$(DB_SCRIPT) reset-workers
-
-# -- Deploy targets --
-
-.PHONY: deploy
-deploy: ## Deploy every service (or one: make deploy SERVICE=app)
-	@if [ -n "$(SERVICE)" ]; then \
-		./bin/kamal $(SERVICE) deploy; \
-	else \
-		for svc in $$(confit keys services); do \
-			echo "→ deploying $$svc"; \
-			./bin/kamal $$svc deploy; \
-		done; \
-	fi
-
-.PHONY: bootstrap
-bootstrap: ## Provision the server (packages, Docker, users, SSH, firewall)
-	@./bin/playbook bootstrap $(ARGS)
-
-.PHONY: deploy-setup
-deploy-setup: ## Kamal-side setup: server bootstrap + boot the Postgres accessory
-	@./bin/bootstrap
-
-.PHONY: deploy-logs
-deploy-logs: ## Tail the production app logs
-	@./bin/kamal app app logs -f
 
 # -- Database targets (delegate to bin/db.sh) --
 
@@ -126,24 +97,16 @@ install-cli: ## Build and install the pack CLI into ~/.cargo/bin
 	cargo install --path crates/cli --locked
 
 .PHONY: validate
-validate: ## Validate all config values resolve (production stage — tf:// and deploy creds are per-stage)
-	@confit --set stage=production validate
-
-.PHONY: infra
-infra: ## Run terraform (usage: make infra ARGS="plan" or ARGS="apply")
-	@./bin/iac production $(ARGS)
-
-.PHONY: tfc
-tfc: ## Setup Terraform Cloud org and workspaces
-	@./bin/tfc setup
-
-.PHONY: services
-services: ## List configured services
-	@confit keys services
+validate: ## Validate all config values resolve
+	@confit validate
 
 .PHONY: build
 build: ## Build all Rust packages
 	cargo build --all
+
+.PHONY: editor
+editor: ## Rebuild the editor bundle (Crepe + Mermaid) into static/milkdown (needs node + npm)
+	@crates/app/vendor/milkdown/build.sh
 
 .PHONY: wasm
 wasm: ## Build the browser bundle (islands + CRDT) into static/wasm (needs wasm-pack)

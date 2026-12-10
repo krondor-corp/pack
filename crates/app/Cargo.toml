@@ -42,8 +42,6 @@ tracing-appender = { workspace = true }
 tracing-subscriber = { workspace = true }
 
 sqlx = { workspace = true }
-apalis = { workspace = true }
-apalis-postgres = { workspace = true }
 
 pgvector = { workspace = true }
 

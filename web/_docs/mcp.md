@@ -27,18 +27,21 @@ writes (see [Tags](/docs/tags/)).
 | Tool | What it does |
 | --- | --- |
 | `whoami` | The authenticated caller's identity. |
-| `fs_ls` | List a directory's children (paths, kinds, tags). |
-| `fs_cat` | Read a document. |
-| `fs_stat` | Metadata only — kind, size, tags + inherited tags, lock state. |
-| `fs_find_by_tags` | Find documents whose effective tags overlap yours. |
-| `fs_write` | Create or overwrite a document. |
-| `fs_edit` | Replace a unique substring in a document. |
-| `fs_rm` | Delete a document or folder. |
-| `fs_lock` / `fs_unlock` | Freeze a document against writes, edits, and deletion. |
-| `search_documents` | Search (keyword + meaning), optionally tag-filtered (`all`/`any`). |
+| `get_document` | Read a document, by path or id. |
+| `ls` | Browse one folder. |
+| `list_documents` | Page through documents under a folder or carrying tags. |
+| `search_documents` | Find documents (keyword + meaning), optionally tag-filtered (`all`/`any`). |
+| `search_chunks` | The same search, returning the matching passages. |
+| `create_document` | Create a document. A taken path is refused. |
+| `patch_document_content` | Replace a snippet of a document. |
+| `replace_document_section` | Rewrite or delete the section under a heading. |
+| `insert_document_content` | Add text at the start, the end, or below a heading. |
+| `replace_document_content` | Replace a document's whole content. |
+| `update_document` | Set tags (**replaces** the set — read with `get_tags` first to merge) or lock/unlock. |
+| `mkdir` / `mv` / `copy_document` | Create a folder, move or rename, copy. |
+| `rm` | Remove a document or folder. |
 | `list_tags` | List tag definitions. |
 | `get_tags` | A node's own + inherited tags. |
-| `set_tags` | **Replace** a document or folder's tag set (read with `get_tags` first to merge). |
 
 ## Machine-readable setup
 
@@ -86,15 +89,34 @@ Any other MCP-over-HTTP client works the same way: point it at
 
 ## The CLI
 
-The CLI ships as a prebuilt `pack` binary per platform. Public downloads are
-**coming soon**. Once installed:
+The CLI ships as a prebuilt `pack` binary for macOS and Linux:
+
+```
+curl -fsSL https://raw.githubusercontent.com/krondor-corp/pack/main/install.sh | sh
+```
+
+Once installed:
 
 ```
 pack auth login          # device flow, saves an API key
 pack auth whoami
-pack fs ls /notes
-pack fs cat /notes/hello.md
-pack fs write /notes/idea.md "…markdown…"
+pack doc ls /notes
+pack doc get /notes/hello.md
+pack doc create /notes/idea.md "…markdown…"
+pack doc patch /notes/idea.md "old words" "new words"
 pack tags list
 pack search "async cancellation"
 ```
+
+### Search on every message
+
+```
+pack agent install claude      # add the hook to Claude Code's settings
+pack agent uninstall claude    # take it out again
+```
+
+With the hook installed, Claude Code searches your Pack each time you send a
+message and gives the model any matching passages, so it can draw on your
+notes without being told to look. Narrow what it draws on with
+`--tags <tag>`. If Pack can't be reached the hook stays silent; it never
+holds up a prompt.

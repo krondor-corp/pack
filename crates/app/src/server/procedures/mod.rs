@@ -14,7 +14,7 @@
 //! procedures can live behind `dyn` in a registry and be dispatched by name.
 
 pub mod auth;
-pub mod fs;
+pub mod documents;
 pub mod search;
 pub mod tags;
 
@@ -87,10 +87,26 @@ impl From<crate::fs::FsError> for ProcedureError {
             FsError::NotEmpty(m) => format!("not empty: {m}"),
             FsError::AlreadyExists(m) => format!("already exists: {m}"),
             FsError::InvalidPath(m) => format!("invalid path: {m}"),
-            FsError::Locked(m) => format!("locked: {m} — unlock it first (fs_unlock)"),
+            FsError::Locked(m) => {
+                format!("locked: {m} — unlock it first (update_document with locked: false)")
+            }
             other => format!("fs error: {other}"),
         };
         ProcedureError::Failed(msg)
+    }
+}
+
+impl From<crate::fs::sync::SyncError> for ProcedureError {
+    fn from(e: crate::fs::sync::SyncError) -> Self {
+        use crate::fs::sync::SyncError;
+        match e {
+            SyncError::Fs(e) => e.into(),
+            SyncError::Refused(reason) => ProcedureError::Failed(reason),
+            SyncError::Locked(id) => ProcedureError::Failed(format!(
+                "locked: document {id} — unlock it first (update_document with locked: false)"
+            )),
+            other => ProcedureError::Failed(other.to_string()),
+        }
     }
 }
 
@@ -235,20 +251,24 @@ impl ProcedureRegistry {
 pub fn registry() -> ProcedureRegistry {
     ProcedureRegistry::builder()
         .with::<auth::whoami::WhoAmI>()
-        .with::<fs::ls::FsLs>()
-        .with::<fs::cat::FsCat>()
-        .with::<fs::stat::FsStat>()
-        .with::<fs::find_by_tags::FsFindByTags>()
-        .with::<fs::write::FsWrite>()
-        .with::<fs::edit::FsEdit>()
-        .with::<fs::rm::FsRm>()
-        .with::<fs::lock::FsLock>()
-        .with::<fs::unlock::FsUnlock>()
+        .with::<documents::get::GetDocument>()
+        .with::<documents::list::ListDocuments>()
+        .with::<documents::ls::Ls>()
+        .with::<documents::create::CreateDocument>()
+        .with::<documents::update::UpdateDocument>()
+        .with::<documents::mkdir::Mkdir>()
+        .with::<documents::mv::Mv>()
+        .with::<documents::copy::CopyDocument>()
+        .with::<documents::rm::Rm>()
+        .with::<documents::patch::PatchDocumentContent>()
+        .with::<documents::replace::ReplaceDocumentContent>()
+        .with::<documents::insert::InsertDocumentContent>()
+        .with::<documents::section::ReplaceDocumentSection>()
         .with::<search::documents::SearchDocuments>()
+        .with::<search::chunks::SearchChunks>()
         .with::<tags::list::ListTags>()
         .with::<tags::get::GetTags>()
         .with::<tags::create::CreateTag>()
-        .with::<tags::set::SetTags>()
         .build()
 }
 

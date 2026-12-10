@@ -26,7 +26,7 @@ Archived chunks stay around so anything that cited an older passage — an agent
 
 ## Locking
 
-Finished with a document? Lock it (agents: `fs_lock`) and Pack refuses every
+Finished with a document? Lock it (agents: `update_document` with `locked: true`) and Pack refuses every
 mutation — writes, edits, live sync, restores, deletion — until it's unlocked.
 Good for docs an agent should read but never touch.
 

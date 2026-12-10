@@ -23,10 +23,10 @@ Create a draft pull request for the current branch.
    git status --porcelain
    ```
    If there are uncommitted changes (modified, added, or untracked files):
-   a. Run the project's formatter/linter if applicable (check CLAUDE.md or docs/index.md for commands)
+   a. Run `make fmt` and `cargo clippy --workspace --all-targets -- -D warnings`
    b. Stage all changes: `git add -A`
    c. Create a commit with a descriptive message based on the changes
-   d. Use conventional commit format (feat:, fix:, docs:, refactor:, test:, chore:)
+   d. Use a conventional commit subject (`feat:`, `fix:`, `docs:`, `refactor:`, `test:`, `chore:`, `ci:`); it drives the release version and changelog (see `docs/dx/releases.md`)
 
 3. Check if the branch has an upstream:
    ```
@@ -35,10 +35,7 @@ Create a draft pull request for the current branch.
    - If no upstream: `git push -u origin <branch>`
    - If upstream exists: `git push`
 
-4. Determine the base branch. Check in order:
-   - `main` branch exists? Use `main`
-   - `master` branch exists? Use `master`
-   - Fall back to the repo's default branch: `gh repo view --json defaultBranchRef -q .defaultBranchRef.name`
+4. The base branch is `main`. If the current branch is `main`, stop and create a feature branch first. Never push to `main` directly.
 
 5. Gather context — commits unique to this branch:
    ```

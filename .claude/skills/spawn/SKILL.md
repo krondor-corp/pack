@@ -20,7 +20,7 @@ Spawn parallel Claude Code workers to execute a set of tasks.
 
 ## Prerequisites
 
-Before spawning, you should have a clear picture of the work. Run `/issues` first to discover and understand what needs to be done.
+Before spawning, have a clear picture of the work and how it splits into independent pieces.
 
 ## Workflow
 
@@ -53,11 +53,13 @@ Each `--context` value is the worker's entire prompt. Include:
 
 Example:
 ```bash
-jig spawn add-auth-middleware --context "Add JWT auth middleware to the Express API.
-Modify src/middleware/auth.ts. Use jsonwebtoken package (already installed).
-Protect all routes under /api/v1/ except /api/v1/health.
-Return 401 with {error: 'unauthorized'} on invalid/missing token.
-Do NOT modify the health endpoint or add any new packages." --auto
+jig spawn fs-mv-procedure --context "Add an fs_mv procedure that renames or moves a node.
+Wire shapes go in crates/api/src; the procedure goes in crates/app/src/server/procedures/,
+registered in procedures::registry() and added to the MCP allowlist in state.rs.
+Delegate to FsNode::mv, scoped by the caller's user_id. Refuse locked documents.
+Add an integration test covering a cross-user path (must return NotFound).
+Do NOT add a bespoke HTTP endpoint or change FsNode::mv itself.
+Done when cargo clippy --workspace --all-targets -- -D warnings and make test pass." --auto
 ```
 
 ## Rules

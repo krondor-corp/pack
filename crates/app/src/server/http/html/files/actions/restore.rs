@@ -1,5 +1,5 @@
 use crate::fs::FsPath;
-use crate::fs::{Document, DocumentVersion, FsNode};
+use crate::fs::{Document, DocumentVersion};
 use axum::extract::{Path, State};
 use axum::response::{IntoResponse, Redirect};
 use uuid::Uuid;
@@ -27,37 +27,22 @@ pub async fn handler(
     };
     let path: FsPath = node.path().clone();
 
-    let update_bytes = state
+    // Through the live room: an open editor sees the restore, a locked
+    // document refuses it before anything changes, and the save records the
+    // new forward version.
+    if let Err(e) = state
         .sync
-        .swap_text(target.fs_node_id, &target.content_text);
-
-    if let Err(e) = DocumentVersion::create(
-        &state.database,
-        target.fs_node_id,
-        update_bytes,
-        target.content_text.clone(),
-        Some(user.id()),
-    )
-    .await
+        .set_text(
+            target.fs_node_id,
+            user.id(),
+            Some(user.id()),
+            &target.content_text,
+        )
+        .await
     {
-        tracing::error!(
-            version_id = %version_id,
-            error = %e,
-            "failed to record restore as new version"
-        );
-    }
-
-    let content_opt = if target.content_text.is_empty() {
-        None
-    } else {
-        Some(target.content_text.as_str())
-    };
-    if let Err(e) = FsNode::write(&state.database, &path, content_opt, user.id()).await {
-        tracing::error!(path = %path, error = %e, "failed to write fs_node on restore");
+        tracing::error!(version_id = %version_id, error = %e, "restore failed");
         return Redirect::to("/files").into_response();
     }
-
-    state.tasks.enqueue_chunk_embed(target.fs_node_id);
 
     Redirect::to(&format!("/files/versions{path}")).into_response()
 }

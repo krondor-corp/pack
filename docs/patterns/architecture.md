@@ -42,8 +42,8 @@ shutdown receiver, and `ShutdownHandle::wait()` blocks until SIGINT/SIGTERM,
 then gives services 30 seconds to drain. Each service owns its own cleanup —
 select on `shutdown_rx.changed()`.
 
-Current services: **`HttpServer`** (axum router, bound to `LISTEN_ADDRESS`)
-and **`TaskWorker`** (apalis worker over the Postgres-backed queue). The MCP
+Current services: **`HttpServer`** (axum router, bound to `LISTEN_ADDRESS`),
+**`IndexDrainService`** and **`ChunkCleanupService`** (timers, see Tasks). The MCP
 server is not a separate service — it's a route on the HTTP router backed by
 the procedure registry in AppState.
 
@@ -53,8 +53,6 @@ The shared handle passed to every handler and service — cheap to clone,
 everything inside is Arc-shaped. The load-bearing members:
 
 - `database: Database` — the sqlx pool; all pg-fs operations hang off it.
-- `tasks: TaskProducer` — the enqueue side of apalis (plus the chunk-embed
-  debounce map).
 - `events: EventBus` — broadcast channel; the SSE route is its only consumer
   today.
 - `sync: DocSyncManager` — CRDT rooms + the persist loop.
@@ -66,22 +64,17 @@ everything inside is Arc-shaped. The load-bearing members:
 
 ## Tasks
 
-Apalis, Postgres-backed, under `crates/app/src/tasks/` (domain-scoped:
-`chunk_embed`, `chunk_cleanup`, `keepalive`). Each task type implements the
-`Task` trait — `const WORKER_NAME`, `register(monitor, &TaskContext)`,
-`push(db)` — and `TaskWorker` chains the registrations. All task types share
-one jobs table, keyed by `job_type`; adding a type needs no migration.
+Background work lives under `crates/app/src/tasks/` as `runtime::Service`
+implementations on a tokio interval. There is no job queue.
 
-Callers enqueue through `TaskProducer` — never by inserting rows.
-`ChunkAndEmbedTask` gets special treatment: the producer debounces per
-document (~30s after the last edit) so typing bursts coalesce into one
-chunk+embed run.
+- `index_drain` — every 10 seconds, brings documents in the index backlogs up
+  to date ([chunking and embeddings](../product/chunking-and-embeddings.md)).
+- `chunk_cleanup` — hourly, purges archived chunks and old versions past
+  their retention.
 
-> **Apalis job ids are ULIDs, not UUIDs.** `TaskProducer::push` preserves this
-> invariant invisibly. Anything that inserts jobs directly (seed fixtures, ops
-> scripts) must generate a ULID — a UUID-shaped id silently breaks the NOTIFY
-> listener *and* crashes the poll-fetcher on its next scan, wedging the worker
-> until restart.
+Work is found by querying state, never by enqueueing: a write path changes a
+row and a timer notices. A restart loses nothing, because whatever was pending
+still is.
 
 ## Events
 

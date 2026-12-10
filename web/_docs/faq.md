@@ -24,7 +24,7 @@ bring their own and read Pack through MCP.
 
 ## Can I export my documents?
 
-Not through the UI, but the CLI reads everything: `pack fs ls` + `pack fs cat`
+Not through the UI, but the CLI reads everything: `pack doc list` + `pack doc get`
 script a full export. Everything is also plain rows in Postgres.
 
 ## Is there a mobile UI?

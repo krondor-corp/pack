@@ -8,13 +8,16 @@ use crate::server::http::auth::RequireUser;
 use crate::state::AppState;
 
 pub async fn handler(
-    RequireUser(_): RequireUser,
+    RequireUser(user): RequireUser,
     State(state): State<AppState>,
     Path((entity, id)): Path<(String, Uuid)>,
 ) -> impl IntoResponse {
     let entity = RefEntity::parse(&entity);
     let r = Ref::new(entity, id);
-    let resolved = state.refs.resolve(std::slice::from_ref(&r)).await;
+    let resolved = state
+        .refs
+        .resolve(std::slice::from_ref(&r), user.id())
+        .await;
 
     match resolved.get(&r) {
         Some(rr) if rr.status == RefStatus::Ok => Redirect::to(&rr.href).into_response(),

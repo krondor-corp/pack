@@ -5,10 +5,12 @@ use uuid::Uuid;
 
 use super::types::{Ref, RefEntity, ResolvedRef};
 
-/// Resolves a single entity kind's references in batch.
+/// Resolves a single entity kind's references in batch, as seen by
+/// `viewer`: an entity the viewer may not read is left out, exactly like
+/// one that does not exist.
 #[async_trait]
 pub trait RefResolver: Send + Sync {
-    async fn resolve_batch(&self, ids: &[Uuid]) -> HashMap<Uuid, ResolvedRef>;
+    async fn resolve_batch(&self, ids: &[Uuid], viewer: Uuid) -> HashMap<Uuid, ResolvedRef>;
 }
 
 /// Composes per-entity resolvers behind a mixed-entity batch API.
@@ -31,7 +33,7 @@ impl RefRegistry {
         self
     }
 
-    pub async fn resolve(&self, refs: &[Ref]) -> HashMap<Ref, ResolvedRef> {
+    pub async fn resolve(&self, refs: &[Ref], viewer: Uuid) -> HashMap<Ref, ResolvedRef> {
         let mut grouped: HashMap<&RefEntity, Vec<Uuid>> = HashMap::new();
         for r in refs {
             grouped.entry(&r.entity).or_default().push(r.id);
@@ -42,7 +44,7 @@ impl RefRegistry {
             let Some(resolver) = self.resolvers.get(entity) else {
                 continue;
             };
-            let resolved = resolver.resolve_batch(&ids).await;
+            let resolved = resolver.resolve_batch(&ids, viewer).await;
             for (id, rr) in resolved {
                 out.insert(Ref::new(entity.clone(), id), rr);
             }
@@ -60,7 +62,7 @@ mod tests {
 
     #[async_trait]
     impl RefResolver for FakeDoc {
-        async fn resolve_batch(&self, ids: &[Uuid]) -> HashMap<Uuid, ResolvedRef> {
+        async fn resolve_batch(&self, ids: &[Uuid], _viewer: Uuid) -> HashMap<Uuid, ResolvedRef> {
             ids.iter()
                 .map(|id| {
                     (
@@ -85,7 +87,7 @@ mod tests {
         let id1 = Uuid::new_v4();
         let id2 = Uuid::new_v4();
         let refs = vec![Ref::new(RefEntity::Doc, id1), Ref::new(RefEntity::Doc, id2)];
-        let out = reg.resolve(&refs).await;
+        let out = reg.resolve(&refs, Uuid::nil()).await;
         assert_eq!(out.len(), 2);
         assert_eq!(out[&refs[0]].status, RefStatus::Ok);
     }
@@ -94,7 +96,7 @@ mod tests {
     async fn unregistered_entity_skipped() {
         let reg = RefRegistry::new();
         let r = Ref::new(RefEntity::Unknown("note".into()), Uuid::new_v4());
-        let out = reg.resolve(&[r]).await;
+        let out = reg.resolve(&[r], Uuid::nil()).await;
         assert!(out.is_empty());
     }
 }

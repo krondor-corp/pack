@@ -898,3 +898,14 @@
 .tree-item--folder:hover { color: hsl(var(--foreground)); background: hsl(var(--muted)); }
 
 
+
+/* Rendered diagram preview of a `mermaid` code block (vendor/milkdown/entry.js). */
+.pack-diagram { display: flex; justify-content: center; overflow-x: auto; padding: 0.5rem 0; }
+.pack-diagram svg { max-width: 100%; height: auto; }
+.pack-diagram--error {
+    display: block;
+    font-family: ui-monospace, SFMono-Regular, monospace;
+    font-size: 0.8rem;
+    white-space: pre-wrap;
+    color: hsl(var(--destructive, 0 72% 45%));
+}

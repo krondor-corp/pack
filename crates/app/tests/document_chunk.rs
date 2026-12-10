@@ -3,13 +3,32 @@ mod common;
 use chrono::{Duration, Utc};
 use common::TEST_USER_ID as U;
 use pack_app::fs::document::DocumentChunk;
+use pack_app::fs::FsNode;
 use pack_app::fs::FsPath;
-use pack_app::fs::{FsNode, RmOptions};
 
 async fn db() -> pack_app::db::Database {
     let db = common::setup_db().await;
     common::clear_fs_nodes(&db).await;
     db
+}
+
+/// Chunks are orphaned (fs_node_id NULL) only when a node row is really
+/// deleted, as when its owner is. `FsNode::rm` archives and keeps the row.
+async fn hard_delete(db: &pack_app::db::Database, path: &str) {
+    sqlx::query(
+        "UPDATE document_chunk SET archived_at = NOW() \
+         WHERE archived_at IS NULL \
+           AND fs_node_id = (SELECT id FROM fs_node WHERE path = $1)",
+    )
+    .bind(path)
+    .execute(&**db)
+    .await
+    .unwrap();
+    sqlx::query("DELETE FROM fs_node WHERE path = $1")
+        .bind(path)
+        .execute(&**db)
+        .await
+        .unwrap();
 }
 
 async fn insert_chunk_at(
@@ -19,9 +38,8 @@ async fn insert_chunk_at(
 ) {
     sqlx::query(
         "INSERT INTO document_chunk \
-         (fs_node_id, source_fs_node_id, position, heading_path, content, embedding, content_hash, archived_at) \
-         VALUES ($1, $1, 0, ARRAY[]::text[], 'c', array_fill(0::real, ARRAY[1024])::vector, \
-                 digest(E'\\x1F' || 'c', 'sha256'), $2)",
+         (fs_node_id, source_fs_node_id, position, heading_path, content, embedding, archived_at) \
+         VALUES ($1, $1, 0, ARRAY[]::text[], 'c', array_fill(0::real, ARRAY[1024])::vector, $2)",
     )
     .bind(fs_node_id)
     .bind(archived_at)
@@ -85,14 +103,7 @@ async fn sweep_orphaned_deletes_only_detached_rows() {
     // gone: one archived 10m ago — orphan but fresher than cutoff
     insert_chunk_at(&db, gone_id, Some(now - Duration::minutes(10))).await;
 
-    FsNode::rm(
-        &db,
-        &FsPath::new("/g.md").unwrap(),
-        &RmOptions::default(),
-        U,
-    )
-    .await
-    .unwrap();
+    hard_delete(&db, "/g.md").await;
 
     let cutoff = now - Duration::hours(24);
     let removed = DocumentChunk::sweep_orphaned(&db, cutoff).await.unwrap();
@@ -172,15 +183,8 @@ async fn prune_fs_node_history_ignores_orphans() {
     insert_chunk_at(&db, node_id, Some(now - Duration::minutes(1))).await;
     insert_chunk_at(&db, node_id, Some(now - Duration::minutes(2))).await;
 
-    // Delete the node → its chunks become orphans (fs_node_id NULL).
-    FsNode::rm(
-        &db,
-        &FsPath::new("/p.md").unwrap(),
-        &RmOptions::default(),
-        U,
-    )
-    .await
-    .unwrap();
+    // Hard-delete the node → its chunks become orphans (fs_node_id NULL).
+    hard_delete(&db, "/p.md").await;
 
     let removed = DocumentChunk::prune_fs_node_history(&db, 1).await.unwrap();
     assert_eq!(removed, 0, "orphans are not touched by history prune");
@@ -213,14 +217,7 @@ async fn count_reports_live_archived_orphaned() {
     assert_eq!(before.archived, 1);
     assert_eq!(before.orphaned, 0);
 
-    FsNode::rm(
-        &db,
-        &FsPath::new("/b.md").unwrap(),
-        &RmOptions::default(),
-        U,
-    )
-    .await
-    .unwrap();
+    hard_delete(&db, "/b.md").await;
 
     let after = DocumentChunk::count(&db).await.unwrap();
     assert_eq!(after.live, 1, "a's live chunk remains");

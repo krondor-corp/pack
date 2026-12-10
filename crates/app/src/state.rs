@@ -12,7 +12,6 @@ use crate::fs::sync::DocSyncManager;
 use crate::server::http::auth::device::DeviceStore;
 use crate::server::http::mcp::McpServer;
 use crate::server::procedures::{self, ProcedureRegistry};
-use crate::tasks::TaskProducer;
 
 #[derive(Clone)]
 pub struct AppState {
@@ -24,7 +23,6 @@ pub struct AppState {
     pub service_secret: String,
     pub docs_url: Option<String>,
     pub events: EventBus,
-    pub tasks: TaskProducer,
     pub sync: DocSyncManager,
     pub ai: Ai,
     pub mcp: McpServer,
@@ -47,8 +45,7 @@ impl AppState {
         let database = Database::connect(&config.database_url).await?;
         database.migrate().await?;
         let events = EventBus::new(256);
-        let tasks = TaskProducer::new(database.clone());
-        let sync = DocSyncManager::new(database.clone(), events.clone(), tasks.clone());
+        let sync = DocSyncManager::new(database.clone(), events.clone());
         let ai = Ai::from_config(config)?;
 
         let mut refs = RefRegistry::new();
@@ -65,22 +62,27 @@ impl AppState {
             procedures.clone(),
             &[
                 pack_api::auth::whoami::NAME,
-                pack_api::fs::ls::NAME,
-                pack_api::fs::cat::NAME,
-                pack_api::fs::stat::NAME,
-                pack_api::fs::find_by_tags::NAME,
-                pack_api::fs::write::NAME,
-                pack_api::fs::edit::NAME,
-                pack_api::fs::rm::NAME,
-                // lock/unlock let agents freeze finalized docs against edits.
-                pack_api::fs::lock::NAME,
-                pack_api::fs::unlock::NAME,
+                pack_api::documents::get::NAME,
+                pack_api::documents::list::NAME,
+                pack_api::documents::ls::NAME,
                 pack_api::search::documents::NAME,
+                pack_api::search::chunks::NAME,
+                pack_api::documents::create::NAME,
+                // update_document carries tags and lock state: agents freeze
+                // finalized docs with `locked: true`.
+                pack_api::documents::update::NAME,
+                pack_api::documents::mkdir::NAME,
+                pack_api::documents::mv::NAME,
+                pack_api::documents::copy::NAME,
+                pack_api::documents::rm::NAME,
+                pack_api::documents::patch::NAME,
+                pack_api::documents::replace::NAME,
+                pack_api::documents::insert::NAME,
+                pack_api::documents::section::NAME,
                 pack_api::tags::list::NAME,
-                // get_tags pairs with replace-semantics set_tags: agents must
-                // read a node's current tags before replacing them.
+                // get_tags pairs with update_document's replace-semantics
+                // `tags`: agents read a node's tags before replacing them.
                 pack_api::tags::get::NAME,
-                pack_api::tags::set::NAME,
             ],
         );
 
@@ -93,7 +95,6 @@ impl AppState {
             service_secret: config.service_secret.clone(),
             docs_url: config.docs_url.clone(),
             events,
-            tasks,
             sync,
             ai,
             mcp,

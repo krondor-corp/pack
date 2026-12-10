@@ -30,13 +30,13 @@ Each chunk knows its position in the document and its heading path. This matters
 
 ## Embedding
 
-Chunks are embedded in batch via Voyage's contextualized-embeddings API (`voyage-context-3` by default). Vectors are written to `document_chunk.embedding` (pgvector column).
+A document's chunks are embedded together via Voyage's contextualized-embeddings API (`voyage-context-3` by default), so each vector carries the rest of the document as context. Vectors are written to `document_chunk.embedding` (pgvector column, NULL until the vector step runs) with the model name beside them in `embedding_model`. At startup, documents whose live vectors came from a different model go back into the embedding backlog.
 
 ## Archival, not replacement
 
-A re-embed doesn't overwrite the prior chunks in place — it writes a new set of rows and stamps the old set with `archived_at`. Reasons:
+A re-cut doesn't overwrite the prior chunks in place — it writes a new set of rows and stamps the old set with `archived_at`, in one transaction. Reasons:
 
-- A read mid-embed never sees a partial doc.
+- A read mid-index never sees a partial doc.
 - History is debuggable: you can inspect what the retriever saw last hour.
 - A late-arriving agent that grabbed an old chunk ID doesn't blow up; it sees archived content.
 
@@ -44,7 +44,7 @@ Orphaned archives (`fs_node_id IS NULL`, source doc deleted) exist for a grace p
 
 ## Retrieval
 
-The ⌘K palette and the `search_documents` procedure hit the same **hybrid** query (`fs/search.rs`): a BM25 lexical arm (pg_search's `|||` match over `content`) and a vector arm (embed the question, `ORDER BY embedding <=>`), fused with reciprocal rank fusion and normalized so 1.0 = top-ranked by both arms. Both arms filter `archived_at IS NULL` and scope by owner. The lexical CTE is the only pg_search-specific SQL — swappable for `ts_rank` if pg_search ever becomes untenable.
+The ⌘K palette and the `search_documents` procedure hit the same **hybrid** query (`fs/search.rs`): a BM25 lexical arm (pg_search's `|||` match over `content`) and a vector arm (embed the question, `ORDER BY embedding <=>`), fused with reciprocal rank fusion and normalized so 1.0 = top-ranked by both arms. Both arms filter `archived_at IS NULL` and scope by owner. Chunks without a vector yet are found by the lexical arm only, and if the question cannot be embedded the search runs lexically instead of failing. The lexical CTE is the only pg_search-specific SQL — swappable for `ts_rank` if pg_search ever becomes untenable.
 
 ## What you see
 
@@ -54,7 +54,7 @@ The ⌘K palette and the `search_documents` procedure hit the same **hybrid** qu
 
 ## Configuration
 
-- **Debounce window** — constant in the task; not yet tunable at runtime.
+- **Quiet period, tick, page size** — constants (`DrainConfig`, `tasks/index_drain`); not yet tunable at runtime.
 - **Embedding model / key** — env (`VOYAGE_EMBEDDING_MODEL`, `VOYAGE_API_KEY` — see `crates/app/src/config.rs`).
 - **Chunk size target** — constant in the chunker.
 

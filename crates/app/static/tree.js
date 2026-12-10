@@ -399,7 +399,7 @@ function initContextMenu(list) {
         const what = isFolder ? `folder ${path} and everything inside it` : path;
         if (!window.confirm(`Delete ${what}?`)) return;
         try {
-            await rpc("fs_rm", { path, recursive: isFolder });
+            await rpc("rm", { document: { path }, recursive: isFolder });
             if (!isFolder && window.location.pathname.startsWith("/files" + path)) {
                 if (window.htmx) {
                     window.htmx.ajax("GET", "/files", { target: "#main-content", swap: "innerHTML" });

@@ -68,12 +68,11 @@ string literal.
 
 ## Tasks
 
-New background work = a domain directory under `tasks/` implementing the
-`Task` trait (`WORKER_NAME`, `register(monitor, &TaskContext)`, `push`), one
-line added to the worker's registration chain, enqueued via
-`state.tasks`. Tasks that touch user data carry `user_id` in their payload —
-an unanchored background job is a smell. Job ids are ULIDs; only
-`TaskProducer` may insert (see [architecture](architecture.md)).
+New background work = a domain directory under `tasks/` implementing
+`runtime::Service` on a timer, spawned in `main.rs`. It finds its work by
+querying state (a backlog predicate with a partial index), not from a queue,
+and write paths never enqueue (see [architecture](architecture.md)). Writes it
+makes on behalf of a row are guarded by the version it loaded.
 
 ## Migrations
 

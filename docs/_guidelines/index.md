@@ -25,12 +25,13 @@ the doc is *about*:
 | [`ui/`](../ui/index.md) | How the **frontend** is built — the askama/htmx shell and the WASM islands. |
 | [`patterns/`](../patterns/index.md) | **Code/architecture** patterns — the runtime model and the conventions changes must follow. |
 | [`dx/`](../dx/index.md) | **Developer experience** — the local dev loop: getting started, ports, secrets, branch DBs, seeding. Working *on* the repo, not the code's design. |
-| [`devops/`](../devops/index.md) | **Deployments & operations** — infrastructure (terraform), provisioning (ansible), deploys (kamal). |
+| [`design/`](../design/index.md) | **Proposals for work not built yet** — the roadmap and its design docs. The one module exempt from "match reality"; a doc leaves when its work ships. |
 | `_guidelines/` | This — how the docs themselves work. |
 
 When unsure, ask what the reader is trying to *do*: understand the product
 (`product`), build UI (`ui`), structure code (`patterns`), run it locally
-(`dx`), or ship and operate it (`devops`).
+(`dx`). Shipping and operating it is documented in krondor's
+infrastructure repo.
 
 ## Conventions
 

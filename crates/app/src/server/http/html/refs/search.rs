@@ -43,14 +43,17 @@ pub struct SearchItem {
 }
 
 pub async fn handler(
-    RequireUser(_): RequireUser,
+    RequireUser(user): RequireUser,
     State(state): State<AppState>,
     Query(q): Query<SearchQuery>,
 ) -> impl IntoResponse {
     let entity = RefEntity::parse(&q.kind);
     let limit = q.limit.clamp(1, 50);
 
-    let hits = state.ref_search.search_one(&entity, &q.q, limit).await;
+    let hits = state
+        .ref_search
+        .search_one(&entity, &q.q, limit, user.id())
+        .await;
 
     let items: Vec<SearchItem> = hits
         .into_iter()

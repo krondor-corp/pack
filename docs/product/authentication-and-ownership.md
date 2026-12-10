@@ -35,8 +35,8 @@ The fundamental invariant: **a user can only see and mutate data they own.**
 - Every `FsNode` method that reads or mutates takes `user_id` and scopes its query. There is no unfiltered accessor.
 - HTTP handlers extract `RequireUser(user)` and thread `user.id()` into model calls.
 - The CRDT sync room for a document rejects connections from users who don't own the underlying `fs_node` — stored as `ActiveDoc.owner_id` and checked at load/apply/get-state.
-- MCP tools (`fs_ls`, `fs_write`, `search`, `list_tags`, …) receive the calling `user: &User` and forward `user.id()` to the same scoped models the HTTP handlers use.
-- `/settings/jobs` filters the apalis job queue: tasks that carry `user_id` in their payload are matched on that column; `ChunkAndEmbedTask` joins `fs_node` and filters `fs.user_id = $1`; unanchored tasks (keepalive) don't appear.
+- MCP tools (`ls`, `create_document`, `search_documents`, `list_tags`, …) receive the calling `user: &User` and forward `user.id()` to the same scoped models the HTTP handlers use.
+- `/settings/jobs` shows index status for the caller's own documents only (`fs_node.user_id = $1`).
 
 ### Cross-user lookups
 Attempts to read another user's node by id or path return `NotFound` (404), not `Forbidden` (403). Hiding existence is cheaper than explaining it and avoids leaking enumeration signals. The `cross_user_paths_are_isolated` integration test is the load-bearing guard for this behavior.

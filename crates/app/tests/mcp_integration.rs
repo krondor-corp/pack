@@ -337,7 +337,7 @@ async fn unauthenticated_request_returns_401_bearer_challenge() {
 }
 
 // ---------------------------------------------------------------------------
-// fs tool tests (T-006)
+// Document tool tests
 // ---------------------------------------------------------------------------
 
 async fn call_tool(
@@ -372,7 +372,7 @@ fn tool_text(body: &Value) -> Value {
 
 #[tokio::test]
 #[ignore]
-async fn tools_list_includes_fs_tools() {
+async fn tools_list_includes_document_tools() {
     let (addr, secret) = spawn_app().await;
     let jwt = forge_jwt(&secret, TEST_EMAIL);
     let client = reqwest::Client::new();
@@ -396,49 +396,60 @@ async fn tools_list_includes_fs_tools() {
         .collect();
     for name in [
         "whoami",
-        "fs_ls",
-        "fs_cat",
-        "fs_stat",
-        "fs_find_by_tags",
-        "fs_write",
-        "fs_edit",
-        "fs_rm",
+        "get_document",
+        "list_documents",
+        "ls",
+        "create_document",
+        "update_document",
+        "mkdir",
+        "mv",
+        "copy_document",
+        "rm",
+        "patch_document_content",
+        "replace_document_content",
+        "insert_document_content",
+        "replace_document_section",
         "search_documents",
+        "search_chunks",
         "list_tags",
-        "set_tags",
+        "get_tags",
     ] {
         assert!(
             names.contains(&name),
             "tools/list missing {name}: {names:?}"
         );
     }
+    // The old filesystem-style names are gone, not aliased.
+    for gone in ["fs_cat", "fs_write", "fs_edit", "set_tags"] {
+        assert!(!names.contains(&gone), "tools/list still has {gone}");
+    }
 }
 
 #[tokio::test]
 #[ignore]
-async fn fs_ls_root_includes_test_dir() {
+async fn ls_root_includes_test_dir() {
     let (addr, secret) = spawn_app().await;
     let jwt = forge_jwt(&secret, TEST_EMAIL);
     let client = reqwest::Client::new();
 
-    let body = call_tool(&client, addr, &jwt, "fs_ls", json!({ "path": "/" })).await;
+    // No path means the root.
+    let body = call_tool(&client, addr, &jwt, "ls", json!({})).await;
     let payload = tool_text(&body);
+    assert_eq!(payload["path"], "/");
 
-    let paths: Vec<&str> = payload["entries"]
+    let dir = payload["entries"]
         .as_array()
         .unwrap()
         .iter()
-        .map(|e| e["path"].as_str().unwrap())
-        .collect();
-    assert!(
-        paths.contains(&TEST_FS_DIR),
-        "fs_ls / missing {TEST_FS_DIR}: {paths:?}"
-    );
+        .find(|e| e["path"] == TEST_FS_DIR)
+        .unwrap_or_else(|| panic!("ls / missing {TEST_FS_DIR}: {payload}"));
+    assert_eq!(dir["kind"], "folder");
+    assert!(dir["id"].is_string());
 }
 
 #[tokio::test]
 #[ignore]
-async fn fs_cat_returns_seeded_content() {
+async fn get_document_returns_seeded_content() {
     let (addr, secret) = spawn_app().await;
     let jwt = forge_jwt(&secret, TEST_EMAIL);
     let client = reqwest::Client::new();
@@ -447,67 +458,63 @@ async fn fs_cat_returns_seeded_content() {
         &client,
         addr,
         &jwt,
-        "fs_cat",
-        json!({ "path": TEST_FS_DOC }),
+        "get_document",
+        json!({ "document": { "path": TEST_FS_DOC } }),
     )
     .await;
     let payload = tool_text(&body);
 
     assert_eq!(payload["path"], TEST_FS_DOC);
+    assert_eq!(payload["name"], "hello.md");
     assert_eq!(payload["content"], TEST_FS_CONTENT);
     assert_eq!(payload["truncated"], false);
+    assert_eq!(payload["locked"], false);
     assert_eq!(payload["size_bytes"], TEST_FS_CONTENT.len());
-}
 
-#[tokio::test]
-#[ignore]
-async fn fs_stat_returns_metadata() {
-    let (addr, secret) = spawn_app().await;
-    let jwt = forge_jwt(&secret, TEST_EMAIL);
-    let client = reqwest::Client::new();
-
-    let body = call_tool(
+    // The id from a path read addresses the same document.
+    let id = payload["id"].as_str().expect("id").to_string();
+    let by_id = call_tool(
         &client,
         addr,
         &jwt,
-        "fs_stat",
-        json!({ "path": TEST_FS_DOC }),
+        "get_document",
+        json!({ "document": { "id": id } }),
     )
     .await;
-    let payload = tool_text(&body);
-
-    assert_eq!(payload["path"], TEST_FS_DOC);
-    assert_eq!(payload["kind"], "document");
-    assert_eq!(payload["size_bytes"], TEST_FS_CONTENT.len());
-    assert!(payload["updated_at"].is_string());
+    assert_eq!(tool_text(&by_id)["path"], TEST_FS_DOC);
 }
 
 #[tokio::test]
 #[ignore]
-async fn fs_cat_missing_path_is_error() {
+async fn get_document_missing_is_error() {
     let (addr, secret) = spawn_app().await;
     let jwt = forge_jwt(&secret, TEST_EMAIL);
     let client = reqwest::Client::new();
 
-    let body = call_tool(
-        &client,
-        addr,
-        &jwt,
-        "fs_cat",
+    for document in [
         json!({ "path": "/does-not-exist-xyz-123/file.md" }),
-    )
-    .await;
-    assert_eq!(body["result"]["isError"], true);
-    let text = body["result"]["content"][0]["text"].as_str().unwrap();
-    assert!(
-        text.contains("not found"),
-        "expected 'not found' message, got: {text}"
-    );
+        json!({ "id": "00000000-0000-4000-8000-000000000000" }),
+    ] {
+        let body = call_tool(
+            &client,
+            addr,
+            &jwt,
+            "get_document",
+            json!({ "document": document }),
+        )
+        .await;
+        assert_eq!(body["result"]["isError"], true, "{body}");
+        let text = body["result"]["content"][0]["text"].as_str().unwrap();
+        assert!(
+            text.contains("not found"),
+            "expected 'not found' message, got: {text}"
+        );
+    }
 }
 
 #[tokio::test]
 #[ignore]
-async fn fs_find_by_tags_empty_match_returns_empty_entries() {
+async fn get_document_refuses_a_folder() {
     let (addr, secret) = spawn_app().await;
     let jwt = forge_jwt(&secret, TEST_EMAIL);
     let client = reqwest::Client::new();
@@ -516,23 +523,123 @@ async fn fs_find_by_tags_empty_match_returns_empty_entries() {
         &client,
         addr,
         &jwt,
-        "fs_find_by_tags",
+        "get_document",
+        json!({ "document": { "path": TEST_FS_DIR } }),
+    )
+    .await;
+    assert_eq!(body["result"]["isError"], true, "{body}");
+}
+
+#[tokio::test]
+#[ignore]
+async fn document_ref_needs_exactly_an_id_or_a_path() {
+    let (addr, secret) = spawn_app().await;
+    let jwt = forge_jwt(&secret, TEST_EMAIL);
+    let client = reqwest::Client::new();
+
+    for arguments in [
+        json!({}),
+        json!({ "document": {} }),
+        json!({ "document": TEST_FS_DOC }),
+    ] {
+        let body = call_tool(&client, addr, &jwt, "get_document", arguments.clone()).await;
+        assert_eq!(body["error"]["code"], -32602, "{arguments}: {body}");
+    }
+}
+
+#[tokio::test]
+#[ignore]
+async fn list_documents_pages_under_a_folder() {
+    let (addr, secret) = spawn_app().await;
+    let jwt = forge_jwt(&secret, TEST_EMAIL);
+    let client = reqwest::Client::new();
+
+    let dir = "/mcp-itest/list";
+    let _ = call_tool(
+        &client,
+        addr,
+        &jwt,
+        "rm",
+        json!({ "document": { "path": dir }, "recursive": true }),
+    )
+    .await;
+    for name in ["a.md", "b.md", "sub/c.md"] {
+        let body = call_tool(
+            &client,
+            addr,
+            &jwt,
+            "create_document",
+            json!({ "path": format!("{dir}/{name}"), "content": name }),
+        )
+        .await;
+        assert!(!tool_is_error(&body), "create {name}: {body}");
+    }
+
+    let first = tool_text(
+        &call_tool(
+            &client,
+            addr,
+            &jwt,
+            "list_documents",
+            json!({ "path": dir, "limit": 2 }),
+        )
+        .await,
+    );
+    assert_eq!(first["total"], 3, "{first}");
+    let paths: Vec<&str> = first["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|i| i["path"].as_str().unwrap())
+        .collect();
+    assert_eq!(paths, vec!["/mcp-itest/list/a.md", "/mcp-itest/list/b.md"]);
+    // Items carry no content.
+    assert!(first["items"][0]["content"].is_null());
+
+    let cursor = first["next_cursor"].as_str().expect("a second page");
+    let second = tool_text(
+        &call_tool(
+            &client,
+            addr,
+            &jwt,
+            "list_documents",
+            json!({ "path": dir, "limit": 2, "cursor": cursor }),
+        )
+        .await,
+    );
+    // Folders are never listed: the last item is the nested document.
+    assert_eq!(second["items"].as_array().unwrap().len(), 1, "{second}");
+    assert_eq!(second["items"][0]["path"], "/mcp-itest/list/sub/c.md");
+    assert!(second["next_cursor"].is_null());
+
+    let _ = call_tool(
+        &client,
+        addr,
+        &jwt,
+        "rm",
+        json!({ "document": { "path": dir }, "recursive": true }),
+    )
+    .await;
+}
+
+#[tokio::test]
+#[ignore]
+async fn list_documents_unmatched_tag_is_empty() {
+    let (addr, secret) = spawn_app().await;
+    let jwt = forge_jwt(&secret, TEST_EMAIL);
+    let client = reqwest::Client::new();
+
+    let body = call_tool(
+        &client,
+        addr,
+        &jwt,
+        "list_documents",
         json!({ "tags": ["definitely-not-a-real-tag-xyz"] }),
     )
     .await;
     let payload = tool_text(&body);
-    assert_eq!(payload["entries"].as_array().unwrap().len(), 0);
-}
-
-#[tokio::test]
-#[ignore]
-async fn fs_ls_missing_path_returns_32602() {
-    let (addr, secret) = spawn_app().await;
-    let jwt = forge_jwt(&secret, TEST_EMAIL);
-    let client = reqwest::Client::new();
-
-    let body = call_tool(&client, addr, &jwt, "fs_ls", json!({})).await;
-    assert_eq!(body["error"]["code"], -32602);
+    assert_eq!(payload["items"].as_array().unwrap().len(), 0);
+    assert_eq!(payload["total"], 0);
 }
 
 // ---------------------------------------------------------------------------
@@ -877,111 +984,121 @@ fn tool_is_error(body: &Value) -> bool {
     body["result"]["isError"].as_bool().unwrap_or(false)
 }
 
+/// Remove whatever a prior run left at `path`; missing is fine.
+async fn clean(client: &reqwest::Client, addr: SocketAddr, jwt: &str, path: &str) {
+    let _ = call_tool(
+        client,
+        addr,
+        jwt,
+        "rm",
+        json!({ "document": { "path": path }, "recursive": true }),
+    )
+    .await;
+}
+
+/// Create a document, asserting success; returns its summary.
+async fn create(
+    client: &reqwest::Client,
+    addr: SocketAddr,
+    jwt: &str,
+    path: &str,
+    content: &str,
+) -> Value {
+    clean(client, addr, jwt, path).await;
+    let body = call_tool(
+        client,
+        addr,
+        jwt,
+        "create_document",
+        json!({ "path": path, "content": content }),
+    )
+    .await;
+    assert!(!tool_is_error(&body), "create {path}: {body}");
+    tool_text(&body)
+}
+
+async fn content_of(client: &reqwest::Client, addr: SocketAddr, jwt: &str, path: &str) -> String {
+    let body = call_tool(
+        client,
+        addr,
+        jwt,
+        "get_document",
+        json!({ "document": { "path": path } }),
+    )
+    .await;
+    assert!(!tool_is_error(&body), "get {path}: {body}");
+    tool_text(&body)["content"].as_str().unwrap().to_string()
+}
+
 #[tokio::test]
 #[ignore]
-async fn fs_write_creates_then_overwrite_guard_blocks_clobber() {
+async fn create_document_refuses_a_taken_path() {
     let (addr, secret) = spawn_app().await;
     let jwt = forge_jwt(&secret, TEST_EMAIL);
     let client = reqwest::Client::new();
 
-    let path = "/mcp-itest/fs_write_create.md";
-    // Pre-clean from any prior run.
-    let _ = call_tool(&client, addr, &jwt, "fs_rm", json!({ "path": path })).await;
+    let path = "/mcp-itest/create_taken.md";
+    let created = create(&client, addr, &jwt, path, "v1").await;
+    assert_eq!(created["path"], path);
+    assert_eq!(created["name"], "create_taken.md");
+    assert!(created["id"].is_string());
 
-    // First write succeeds.
+    // A second create never overwrites.
     let body = call_tool(
         &client,
         addr,
         &jwt,
-        "fs_write",
-        json!({ "path": path, "content": "v1" }),
-    )
-    .await;
-    assert!(!tool_is_error(&body), "first write should succeed: {body}");
-    let payload = tool_text(&body);
-    assert_eq!(payload["path"], path);
-    assert_eq!(payload["indexing"], "queued");
-
-    // Second write without overwrite is blocked.
-    let body = call_tool(
-        &client,
-        addr,
-        &jwt,
-        "fs_write",
+        "create_document",
         json!({ "path": path, "content": "v2" }),
     )
     .await;
-    assert!(
-        tool_is_error(&body),
-        "overwrite without flag must be an error: {body}"
-    );
+    assert!(tool_is_error(&body), "taken path must be refused: {body}");
+    assert_eq!(content_of(&client, addr, &jwt, path).await, "v1");
 
-    // Cleanup.
-    let _ = call_tool(&client, addr, &jwt, "fs_rm", json!({ "path": path })).await;
+    clean(&client, addr, &jwt, path).await;
 }
 
 #[tokio::test]
 #[ignore]
-async fn fs_write_with_overwrite_replaces_content() {
+async fn create_document_makes_parent_folders() {
     let (addr, secret) = spawn_app().await;
     let jwt = forge_jwt(&secret, TEST_EMAIL);
     let client = reqwest::Client::new();
 
-    let path = "/mcp-itest/fs_write_overwrite.md";
-    let _ = call_tool(&client, addr, &jwt, "fs_rm", json!({ "path": path })).await;
+    let dir = "/mcp-itest/create_parents";
+    clean(&client, addr, &jwt, dir).await;
+    create(&client, addr, &jwt, &format!("{dir}/deep/note.md"), "x").await;
 
-    let _ = call_tool(
-        &client,
-        addr,
-        &jwt,
-        "fs_write",
-        json!({ "path": path, "content": "old" }),
-    )
-    .await;
+    let ls = tool_text(&call_tool(&client, addr, &jwt, "ls", json!({ "path": dir })).await);
+    assert_eq!(ls["entries"][0]["path"], format!("{dir}/deep"));
+    assert_eq!(ls["entries"][0]["kind"], "folder");
 
-    let body = call_tool(
-        &client,
-        addr,
-        &jwt,
-        "fs_write",
-        json!({ "path": path, "content": "new", "overwrite": true }),
-    )
-    .await;
-    assert!(
-        !tool_is_error(&body),
-        "overwrite=true should succeed: {body}"
-    );
-
-    let cat = call_tool(&client, addr, &jwt, "fs_cat", json!({ "path": path })).await;
-    let payload = tool_text(&cat);
-    assert_eq!(payload["content"], "new");
-
-    let _ = call_tool(&client, addr, &jwt, "fs_rm", json!({ "path": path })).await;
+    clean(&client, addr, &jwt, dir).await;
 }
 
 #[tokio::test]
 #[ignore]
-async fn fs_write_with_tags_applies_them_atomically() {
+async fn create_document_with_tags_applies_them() {
     let (addr, secret) = spawn_app().await;
     let jwt = forge_jwt(&secret, TEST_EMAIL);
     let client = reqwest::Client::new();
 
-    // Seed a tag definition (set_tags rejects unknown tag names).
+    // Seed a tag definition (unknown tag names are rejected).
     let tag_name = "mcp-itest-write-tag";
     seed_tag(&seeded_db().await, tag_name, "#888", None).await;
 
-    let path = "/mcp-itest/fs_write_tags.md";
-    let _ = call_tool(&client, addr, &jwt, "fs_rm", json!({ "path": path })).await;
+    let path = "/mcp-itest/create_tags.md";
+    clean(&client, addr, &jwt, path).await;
 
     let body = call_tool(
         &client,
         addr,
         &jwt,
-        "fs_write",
+        "create_document",
         json!({ "path": path, "content": "tagged", "tags": [tag_name] }),
     )
     .await;
-    assert!(!tool_is_error(&body), "write with tags failed: {body}");
+    assert!(!tool_is_error(&body), "create with tags failed: {body}");
     let payload = tool_text(&body);
     let tags: Vec<&str> = payload["tags"]
         .as_array()
@@ -991,40 +1108,155 @@ async fn fs_write_with_tags_applies_them_atomically() {
         .collect();
     assert!(tags.contains(&tag_name), "tag not applied: {tags:?}");
 
-    let _ = call_tool(&client, addr, &jwt, "fs_rm", json!({ "path": path })).await;
+    clean(&client, addr, &jwt, path).await;
 }
 
 #[tokio::test]
 #[ignore]
-async fn fs_rm_removes_document() {
+async fn rm_removes_document_and_guards_folders() {
     let (addr, secret) = spawn_app().await;
     let jwt = forge_jwt(&secret, TEST_EMAIL);
     let client = reqwest::Client::new();
 
-    let path = "/mcp-itest/fs_rm_doc.md";
-    let _ = call_tool(
+    let dir = "/mcp-itest/rm_dir";
+    let path = "/mcp-itest/rm_dir/doc.md";
+    create(&client, addr, &jwt, path, "bye").await;
+
+    // A folder with something in it needs `recursive`.
+    let body = call_tool(
         &client,
         addr,
         &jwt,
-        "fs_write",
-        json!({ "path": path, "content": "bye" }),
+        "rm",
+        json!({ "document": { "path": dir } }),
     )
     .await;
+    assert!(tool_is_error(&body), "non-empty folder: {body}");
 
-    let body = call_tool(&client, addr, &jwt, "fs_rm", json!({ "path": path })).await;
+    let body = call_tool(
+        &client,
+        addr,
+        &jwt,
+        "rm",
+        json!({ "document": { "path": path } }),
+    )
+    .await;
     assert!(!tool_is_error(&body), "rm should succeed: {body}");
+    assert_eq!(tool_text(&body)["removed"], true);
 
-    // Subsequent stat yields a not-found error envelope.
-    let stat = call_tool(&client, addr, &jwt, "fs_stat", json!({ "path": path })).await;
-    assert!(
-        tool_is_error(&stat),
-        "stat after rm should be error: {stat}"
-    );
+    let get = call_tool(
+        &client,
+        addr,
+        &jwt,
+        "get_document",
+        json!({ "document": { "path": path } }),
+    )
+    .await;
+    assert!(tool_is_error(&get), "get after rm should be error: {get}");
+
+    clean(&client, addr, &jwt, dir).await;
 }
 
 #[tokio::test]
 #[ignore]
-async fn set_tags_replaces_tag_set() {
+async fn mv_keeps_the_id_and_refuses_a_taken_path() {
+    let (addr, secret) = spawn_app().await;
+    let jwt = forge_jwt(&secret, TEST_EMAIL);
+    let client = reqwest::Client::new();
+
+    let (from, to, taken) = (
+        "/mcp-itest/mv_from.md",
+        "/mcp-itest/mv_to/renamed.md",
+        "/mcp-itest/mv_taken.md",
+    );
+    clean(&client, addr, &jwt, "/mcp-itest/mv_to").await;
+    let created = create(&client, addr, &jwt, from, "moving").await;
+    create(&client, addr, &jwt, taken, "here first").await;
+    let id = created["id"].as_str().unwrap().to_string();
+
+    let body = call_tool(
+        &client,
+        addr,
+        &jwt,
+        "mv",
+        json!({ "document": { "path": from }, "new_path": taken }),
+    )
+    .await;
+    assert!(tool_is_error(&body), "mv onto a taken path: {body}");
+
+    // Addressed by id, into a folder that already exists.
+    let made = call_tool(
+        &client,
+        addr,
+        &jwt,
+        "mkdir",
+        json!({ "path": "/mcp-itest/mv_to" }),
+    )
+    .await;
+    assert!(!tool_is_error(&made), "mkdir: {made}");
+    assert_eq!(tool_text(&made)["kind"], "folder");
+
+    let body = call_tool(
+        &client,
+        addr,
+        &jwt,
+        "mv",
+        json!({ "document": { "id": id }, "new_path": to }),
+    )
+    .await;
+    assert!(!tool_is_error(&body), "mv: {body}");
+    let moved = tool_text(&body);
+    assert_eq!(moved["path"], to);
+    assert_eq!(moved["id"], id.as_str());
+    assert_eq!(content_of(&client, addr, &jwt, to).await, "moving");
+
+    clean(&client, addr, &jwt, "/mcp-itest/mv_to").await;
+    clean(&client, addr, &jwt, taken).await;
+}
+
+#[tokio::test]
+#[ignore]
+async fn copy_document_makes_an_independent_copy() {
+    let (addr, secret) = spawn_app().await;
+    let jwt = forge_jwt(&secret, TEST_EMAIL);
+    let client = reqwest::Client::new();
+
+    let (src, dst) = ("/mcp-itest/copy_src.md", "/mcp-itest/copy_dst.md");
+    clean(&client, addr, &jwt, dst).await;
+    let source = create(&client, addr, &jwt, src, "original").await;
+
+    let body = call_tool(
+        &client,
+        addr,
+        &jwt,
+        "copy_document",
+        json!({ "document": { "path": src }, "new_path": dst }),
+    )
+    .await;
+    assert!(!tool_is_error(&body), "copy: {body}");
+    let copy = tool_text(&body);
+    assert_eq!(copy["path"], dst);
+    assert_ne!(copy["id"], source["id"]);
+    assert_eq!(content_of(&client, addr, &jwt, dst).await, "original");
+
+    // A second copy to the same place is refused.
+    let body = call_tool(
+        &client,
+        addr,
+        &jwt,
+        "copy_document",
+        json!({ "document": { "path": src }, "new_path": dst }),
+    )
+    .await;
+    assert!(tool_is_error(&body), "copy onto a taken path: {body}");
+
+    clean(&client, addr, &jwt, src).await;
+    clean(&client, addr, &jwt, dst).await;
+}
+
+#[tokio::test]
+#[ignore]
+async fn update_document_replaces_tag_set() {
     let (addr, secret) = spawn_app().await;
     let jwt = forge_jwt(&secret, TEST_EMAIL);
     let client = reqwest::Client::new();
@@ -1033,13 +1265,13 @@ async fn set_tags_replaces_tag_set() {
     seed_tag(&db, "mcp-itest-set-a", "#888", None).await;
     seed_tag(&db, "mcp-itest-set-b", "#888", None).await;
 
-    let path = "/mcp-itest/set_tags_doc.md";
-    let _ = call_tool(&client, addr, &jwt, "fs_rm", json!({ "path": path })).await;
+    let path = "/mcp-itest/update_tags_doc.md";
+    clean(&client, addr, &jwt, path).await;
     let _ = call_tool(
         &client,
         addr,
         &jwt,
-        "fs_write",
+        "create_document",
         json!({ "path": path, "content": "x", "tags": ["mcp-itest-set-a"] }),
     )
     .await;
@@ -1049,11 +1281,11 @@ async fn set_tags_replaces_tag_set() {
         &client,
         addr,
         &jwt,
-        "set_tags",
-        json!({ "path": path, "tags": ["mcp-itest-set-b"] }),
+        "update_document",
+        json!({ "document": { "path": path }, "tags": ["mcp-itest-set-b"] }),
     )
     .await;
-    assert!(!tool_is_error(&body), "set_tags failed: {body}");
+    assert!(!tool_is_error(&body), "update_document failed: {body}");
     let payload = tool_text(&body);
     let tags: Vec<&str> = payload["tags"]
         .as_array()
@@ -1062,13 +1294,16 @@ async fn set_tags_replaces_tag_set() {
         .map(|v| v.as_str().unwrap())
         .collect();
     assert_eq!(tags, vec!["mcp-itest-set-b"]);
+    // Tags only: the lock state and content are untouched.
+    assert_eq!(payload["locked"], false);
+    assert_eq!(content_of(&client, addr, &jwt, path).await, "x");
 
-    let _ = call_tool(&client, addr, &jwt, "fs_rm", json!({ "path": path })).await;
+    clean(&client, addr, &jwt, path).await;
 }
 
 #[tokio::test]
 #[ignore]
-async fn set_tags_unknown_path_is_error() {
+async fn update_document_unknown_path_is_error() {
     let (addr, secret) = spawn_app().await;
     let jwt = forge_jwt(&secret, TEST_EMAIL);
     let client = reqwest::Client::new();
@@ -1077,100 +1312,210 @@ async fn set_tags_unknown_path_is_error() {
         &client,
         addr,
         &jwt,
-        "set_tags",
-        json!({ "path": "/nope-mcp-itest.md", "tags": [] }),
+        "update_document",
+        json!({ "document": { "path": "/nope-mcp-itest.md" }, "tags": [] }),
     )
     .await;
     assert!(tool_is_error(&body), "missing path should be error: {body}");
 }
 
 // ---------------------------------------------------------------------------
-// fs_edit (T-040)
+// Content edits
 // ---------------------------------------------------------------------------
 
 #[tokio::test]
 #[ignore]
-async fn fs_edit_replaces_unique_substring() {
+async fn patch_replaces_unique_snippet() {
     let (addr, secret) = spawn_app().await;
     let jwt = forge_jwt(&secret, TEST_EMAIL);
     let client = reqwest::Client::new();
 
-    let path = "/mcp-itest/fs_edit_unique.md";
-    let _ = call_tool(&client, addr, &jwt, "fs_rm", json!({ "path": path })).await;
-    let _ = call_tool(
-        &client,
-        addr,
-        &jwt,
-        "fs_write",
-        json!({ "path": path, "content": "alpha bravo charlie" }),
-    )
-    .await;
+    let path = "/mcp-itest/patch_unique.md";
+    create(&client, addr, &jwt, path, "alpha bravo charlie").await;
 
     let body = call_tool(
         &client,
         addr,
         &jwt,
-        "fs_edit",
-        json!({ "path": path, "old_str": "bravo", "new_str": "BRAVO" }),
+        "patch_document_content",
+        json!({ "document": { "path": path }, "find": "bravo", "replace": "BRAVO" }),
     )
     .await;
-    assert!(!tool_is_error(&body), "edit should succeed: {body}");
+    assert!(!tool_is_error(&body), "patch should succeed: {body}");
     let payload = tool_text(&body);
+    assert_eq!(payload["old_size_bytes"], "alpha bravo charlie".len());
     assert_eq!(payload["new_size_bytes"], "alpha BRAVO charlie".len());
+    assert_eq!(payload["indexing"], "queued");
+    assert_eq!(
+        content_of(&client, addr, &jwt, path).await,
+        "alpha BRAVO charlie"
+    );
 
-    let cat = call_tool(&client, addr, &jwt, "fs_cat", json!({ "path": path })).await;
-    let read = tool_text(&cat);
-    assert_eq!(read["content"], "alpha BRAVO charlie");
-
-    let _ = call_tool(&client, addr, &jwt, "fs_rm", json!({ "path": path })).await;
+    clean(&client, addr, &jwt, path).await;
 }
 
 #[tokio::test]
 #[ignore]
-async fn fs_edit_non_unique_old_str_errors() {
+async fn patch_ambiguous_snippet_errors_unless_jump_picks_one() {
     let (addr, secret) = spawn_app().await;
     let jwt = forge_jwt(&secret, TEST_EMAIL);
     let client = reqwest::Client::new();
 
-    let path = "/mcp-itest/fs_edit_dup.md";
-    let _ = call_tool(&client, addr, &jwt, "fs_rm", json!({ "path": path })).await;
-    let _ = call_tool(
-        &client,
-        addr,
-        &jwt,
-        "fs_write",
-        json!({ "path": path, "content": "x x x" }),
-    )
-    .await;
+    let path = "/mcp-itest/patch_dup.md";
+    create(&client, addr, &jwt, path, "one: x\ntwo: x\nthree: x").await;
 
     let body = call_tool(
         &client,
         addr,
         &jwt,
-        "fs_edit",
-        json!({ "path": path, "old_str": "x", "new_str": "y" }),
+        "patch_document_content",
+        json!({ "document": { "path": path }, "find": "x", "replace": "y" }),
     )
     .await;
     assert!(tool_is_error(&body), "non-unique should error: {body}");
 
-    let _ = call_tool(&client, addr, &jwt, "fs_rm", json!({ "path": path })).await;
+    let body = call_tool(
+        &client,
+        addr,
+        &jwt,
+        "patch_document_content",
+        json!({ "document": { "path": path }, "find": "x", "replace": "y", "jump": "two:" }),
+    )
+    .await;
+    assert!(!tool_is_error(&body), "jump should pick a match: {body}");
+    assert_eq!(
+        content_of(&client, addr, &jwt, path).await,
+        "one: x\ntwo: y\nthree: x"
+    );
+
+    clean(&client, addr, &jwt, path).await;
 }
 
 #[tokio::test]
 #[ignore]
-async fn fs_edit_missing_old_str_errors() {
+async fn patch_missing_snippet_errors() {
     let (addr, secret) = spawn_app().await;
     let jwt = forge_jwt(&secret, TEST_EMAIL);
     let client = reqwest::Client::new();
 
-    let path = "/mcp-itest/fs_edit_miss.md";
-    let _ = call_tool(&client, addr, &jwt, "fs_rm", json!({ "path": path })).await;
-    let _ = call_tool(
+    let path = "/mcp-itest/patch_miss.md";
+    create(&client, addr, &jwt, path, "hello").await;
+
+    let body = call_tool(
         &client,
         addr,
         &jwt,
-        "fs_write",
-        json!({ "path": path, "content": "hello" }),
+        "patch_document_content",
+        json!({ "document": { "path": path }, "find": "missing", "replace": "x" }),
+    )
+    .await;
+    assert!(tool_is_error(&body), "missing find should error: {body}");
+    assert_eq!(content_of(&client, addr, &jwt, path).await, "hello");
+
+    clean(&client, addr, &jwt, path).await;
+}
+
+#[tokio::test]
+#[ignore]
+async fn replace_content_rewrites_an_existing_document_only() {
+    let (addr, secret) = spawn_app().await;
+    let jwt = forge_jwt(&secret, TEST_EMAIL);
+    let client = reqwest::Client::new();
+
+    let path = "/mcp-itest/replace_content.md";
+    create(&client, addr, &jwt, path, "old").await;
+
+    let body = call_tool(
+        &client,
+        addr,
+        &jwt,
+        "replace_document_content",
+        json!({ "document": { "path": path }, "content": "new" }),
+    )
+    .await;
+    assert!(!tool_is_error(&body), "replace should succeed: {body}");
+    assert_eq!(content_of(&client, addr, &jwt, path).await, "new");
+
+    // It never creates.
+    let missing = "/mcp-itest/replace_content_missing.md";
+    clean(&client, addr, &jwt, missing).await;
+    let body = call_tool(
+        &client,
+        addr,
+        &jwt,
+        "replace_document_content",
+        json!({ "document": { "path": missing }, "content": "new" }),
+    )
+    .await;
+    assert!(tool_is_error(&body), "replace must not create: {body}");
+
+    clean(&client, addr, &jwt, path).await;
+}
+
+#[tokio::test]
+#[ignore]
+async fn insert_adds_text_at_start_end_and_below_a_heading() {
+    let (addr, secret) = spawn_app().await;
+    let jwt = forge_jwt(&secret, TEST_EMAIL);
+    let client = reqwest::Client::new();
+
+    let path = "/mcp-itest/insert.md";
+    create(
+        &client,
+        addr,
+        &jwt,
+        path,
+        "# Notes\n\nintro\n\n## Later\n\nlater body\n",
+    )
+    .await;
+
+    for arguments in [
+        json!({ "document": { "path": path }, "content": "TOP", "position": "start" }),
+        json!({ "document": { "path": path }, "content": "BOTTOM", "position": "end" }),
+        json!({ "document": { "path": path }, "content": "UNDER", "position": "after_heading", "heading": ["Later"] }),
+    ] {
+        let body = call_tool(&client, addr, &jwt, "insert_document_content", arguments).await;
+        assert!(!tool_is_error(&body), "insert: {body}");
+    }
+
+    let text = content_of(&client, addr, &jwt, path).await;
+    let at = |needle: &str| {
+        text.find(needle)
+            .unwrap_or_else(|| panic!("{needle} missing from {text:?}"))
+    };
+    assert!(at("TOP") < at("# Notes"), "{text:?}");
+    assert!(at("## Later") < at("UNDER"), "{text:?}");
+    assert!(at("UNDER") < at("later body"), "{text:?}");
+    assert!(at("later body") < at("BOTTOM"), "{text:?}");
+
+    // `after_heading` without a heading is a bad call, not a silent append.
+    let body = call_tool(
+        &client,
+        addr,
+        &jwt,
+        "insert_document_content",
+        json!({ "document": { "path": path }, "content": "X", "position": "after_heading" }),
+    )
+    .await;
+    assert_eq!(body["error"]["code"], -32602, "{body}");
+
+    clean(&client, addr, &jwt, path).await;
+}
+
+#[tokio::test]
+#[ignore]
+async fn replace_section_rewrites_and_deletes_one_section() {
+    let (addr, secret) = spawn_app().await;
+    let jwt = forge_jwt(&secret, TEST_EMAIL);
+    let client = reqwest::Client::new();
+
+    let path = "/mcp-itest/section.md";
+    create(
+        &client,
+        addr,
+        &jwt,
+        path,
+        "# Doc\n\nintro\n\n## Keep\n\nkept\n\n## Change\n\nold body\n\n### Sub\n\nold sub\n\n## Drop\n\ndropped\n",
     )
     .await;
 
@@ -1178,13 +1523,50 @@ async fn fs_edit_missing_old_str_errors() {
         &client,
         addr,
         &jwt,
-        "fs_edit",
-        json!({ "path": path, "old_str": "missing", "new_str": "x" }),
+        "replace_document_section",
+        json!({ "document": { "path": path }, "heading": ["Doc", "Change"], "content": "new body" }),
     )
     .await;
-    assert!(tool_is_error(&body), "missing old_str should error: {body}");
+    assert!(!tool_is_error(&body), "rewrite section: {body}");
 
-    let _ = call_tool(&client, addr, &jwt, "fs_rm", json!({ "path": path })).await;
+    let body = call_tool(
+        &client,
+        addr,
+        &jwt,
+        "replace_document_section",
+        json!({ "document": { "path": path }, "heading": ["Drop"] }),
+    )
+    .await;
+    assert!(!tool_is_error(&body), "delete section: {body}");
+
+    let text = content_of(&client, addr, &jwt, path).await;
+    assert!(text.contains("## Change"), "{text:?}");
+    assert!(text.contains("new body"), "{text:?}");
+    // The section's subsections go with its body.
+    assert!(
+        !text.contains("old body") && !text.contains("old sub"),
+        "{text:?}"
+    );
+    assert!(
+        !text.contains("## Drop") && !text.contains("dropped"),
+        "{text:?}"
+    );
+    assert!(
+        text.contains("## Keep") && text.contains("kept"),
+        "{text:?}"
+    );
+
+    let body = call_tool(
+        &client,
+        addr,
+        &jwt,
+        "replace_document_section",
+        json!({ "document": { "path": path }, "heading": ["Nowhere"], "content": "x" }),
+    )
+    .await;
+    assert!(tool_is_error(&body), "unknown heading: {body}");
+
+    clean(&client, addr, &jwt, path).await;
 }
 
 // ---------------------------------------------------------------------------
@@ -1209,10 +1591,10 @@ async fn rpc_whoami_returns_raw_result() {
     assert!(body["result"]["structuredContent"].is_null());
 }
 
-/// A real data procedure (`fs_cat`) over `/rpc` returns its typed JSON directly.
+/// A real data procedure (`get_document`) over `/rpc` returns its typed JSON directly.
 #[tokio::test]
 #[ignore]
-async fn rpc_fs_cat_returns_document() {
+async fn rpc_get_document_returns_document() {
     let (addr, secret) = spawn_app().await;
     let jwt = forge_jwt(&secret, TEST_EMAIL);
     let client = reqwest::Client::new();
@@ -1221,8 +1603,8 @@ async fn rpc_fs_cat_returns_document() {
         &client,
         addr,
         &jwt,
-        "fs_cat",
-        json!({ "path": TEST_FS_DOC }),
+        "get_document",
+        json!({ "document": { "path": TEST_FS_DOC } }),
     )
     .await;
     assert_eq!(body["result"]["path"], TEST_FS_DOC);
@@ -1245,7 +1627,7 @@ async fn rpc_unknown_method_returns_32601() {
 /// (`-32000`), where `/mcp` would instead return an `isError` result.
 #[tokio::test]
 #[ignore]
-async fn rpc_fs_cat_missing_path_is_jsonrpc_error() {
+async fn rpc_get_document_missing_path_is_jsonrpc_error() {
     let (addr, secret) = spawn_app().await;
     let jwt = forge_jwt(&secret, TEST_EMAIL);
     let client = reqwest::Client::new();
@@ -1254,8 +1636,8 @@ async fn rpc_fs_cat_missing_path_is_jsonrpc_error() {
         &client,
         addr,
         &jwt,
-        "fs_cat",
-        json!({ "path": "/does-not-exist-rpc-xyz/file.md" }),
+        "get_document",
+        json!({ "document": { "path": "/does-not-exist-rpc-xyz/file.md" } }),
     )
     .await;
     assert_eq!(body["error"]["code"], -32000);
@@ -1274,114 +1656,158 @@ async fn rpc_missing_required_param_returns_32602() {
     let jwt = forge_jwt(&secret, TEST_EMAIL);
     let client = reqwest::Client::new();
 
-    let body = rpc_call(&client, addr, &jwt, "fs_cat", json!({})).await;
+    let body = rpc_call(&client, addr, &jwt, "get_document", json!({})).await;
     assert_eq!(body["error"]["code"], -32602);
 }
 
 #[tokio::test]
 #[ignore]
 async fn lock_flow_freezes_and_releases_a_document() {
+    use pack_api::documents as api;
+
     let (addr, secret) = spawn_app().await;
     let jwt = forge_jwt(&secret, TEST_EMAIL);
     let client = reqwest::Client::new();
     let path = "/mcp-itest/lock-me.md";
+    let doc = json!({ "path": path });
+    clean(&client, addr, &jwt, path).await;
 
     // Create, then lock.
     let res = rpc_call(
         &client,
         addr,
         &jwt,
-        pack_api::fs::write::NAME,
-        json!({"path": path, "content": "final", "overwrite": true}),
+        api::create::NAME,
+        json!({"path": path, "content": "final"}),
     )
     .await;
-    assert!(res["error"].is_null(), "write: {res}");
+    assert!(res["error"].is_null(), "create: {res}");
     let res = rpc_call(
         &client,
         addr,
         &jwt,
-        pack_api::fs::lock::NAME,
-        json!({"path": path}),
+        api::update::NAME,
+        json!({"document": doc, "locked": true}),
     )
     .await;
     assert!(res["error"].is_null(), "lock: {res}");
-    assert!(!res["result"]["locked_at"].as_str().unwrap().is_empty());
+    assert_eq!(res["result"]["locked"], true, "lock: {res}");
 
-    // Writes, edits, and deletion refuse while locked.
-    let res = rpc_call(
-        &client,
-        addr,
-        &jwt,
-        pack_api::fs::write::NAME,
-        json!({"path": path, "content": "sneaky", "overwrite": true}),
-    )
-    .await;
-    assert!(
-        res["error"]["message"].as_str().unwrap().contains("locked"),
-        "write while locked: {res}"
-    );
-    let res = rpc_call(
-        &client,
-        addr,
-        &jwt,
-        pack_api::fs::edit::NAME,
-        json!({"path": path, "old_str": "final", "new_str": "sneaky"}),
-    )
-    .await;
-    assert!(
-        res["error"]["message"].as_str().unwrap().contains("locked"),
-        "edit while locked: {res}"
-    );
-    let res = rpc_call(
-        &client,
-        addr,
-        &jwt,
-        pack_api::fs::rm::NAME,
-        json!({"path": path}),
-    )
-    .await;
-    assert!(
-        res["error"]["message"].as_str().unwrap().contains("locked"),
-        "rm while locked: {res}"
-    );
+    // Every content edit, and removal, refuses while locked.
+    for (name, params) in [
+        (
+            api::replace::NAME,
+            json!({"document": doc, "content": "sneaky"}),
+        ),
+        (
+            api::patch::NAME,
+            json!({"document": doc, "find": "final", "replace": "sneaky"}),
+        ),
+        (
+            api::insert::NAME,
+            json!({"document": doc, "content": "sneaky", "position": "end"}),
+        ),
+        (api::rm::NAME, json!({"document": doc})),
+    ] {
+        let res = rpc_call(&client, addr, &jwt, name, params).await;
+        assert!(
+            res["error"]["message"]
+                .as_str()
+                .unwrap_or("")
+                .contains("locked"),
+            "{name} while locked: {res}"
+        );
+    }
 
-    // fs_stat reports the lock.
+    // A read reports the lock, and the content is what was locked.
     let res = rpc_call(
         &client,
         addr,
         &jwt,
-        pack_api::fs::stat::NAME,
-        json!({"path": path}),
+        api::get::NAME,
+        json!({"document": doc}),
     )
     .await;
-    assert_eq!(res["result"]["locked"], true, "stat: {res}");
+    assert_eq!(res["result"]["locked"], true, "get: {res}");
+    assert_eq!(res["result"]["content"], "final", "get: {res}");
 
     // Unlock releases everything.
     let res = rpc_call(
         &client,
         addr,
         &jwt,
-        pack_api::fs::unlock::NAME,
-        json!({"path": path}),
+        api::update::NAME,
+        json!({"document": doc, "locked": false}),
     )
     .await;
     assert!(res["error"].is_null(), "unlock: {res}");
+    assert_eq!(res["result"]["locked"], false, "unlock: {res}");
     let res = rpc_call(
         &client,
         addr,
         &jwt,
-        pack_api::fs::write::NAME,
-        json!({"path": path, "content": "v2", "overwrite": true}),
+        api::replace::NAME,
+        json!({"document": doc, "content": "v2"}),
     )
     .await;
-    assert!(res["error"].is_null(), "write after unlock: {res}");
-    let res = rpc_call(
-        &client,
-        addr,
-        &jwt,
-        pack_api::fs::rm::NAME,
-        json!({"path": path}),
-    )
-    .await;
+    assert!(res["error"].is_null(), "replace after unlock: {res}");
+    let res = rpc_call(&client, addr, &jwt, api::rm::NAME, json!({"document": doc})).await;
     assert!(res["error"].is_null(), "rm after unlock: {res}");
+}
+
+/// A folder takes tags but has no lock state.
+#[tokio::test]
+#[ignore]
+async fn update_document_refuses_to_lock_a_folder() {
+    let (addr, secret) = spawn_app().await;
+    let jwt = forge_jwt(&secret, TEST_EMAIL);
+    let client = reqwest::Client::new();
+
+    let res = rpc_call(
+        &client,
+        addr,
+        &jwt,
+        pack_api::documents::update::NAME,
+        json!({"document": {"path": TEST_FS_DIR}, "locked": true}),
+    )
+    .await;
+    assert!(!res["error"].is_null(), "locking a folder: {res}");
+
+    let res = rpc_call(
+        &client,
+        addr,
+        &jwt,
+        pack_api::documents::update::NAME,
+        json!({"document": {"path": TEST_FS_DIR}, "tags": []}),
+    )
+    .await;
+    assert!(res["error"].is_null(), "tagging a folder: {res}");
+    assert_eq!(res["result"]["kind"], "folder");
+}
+
+/// Both search entry points take the same query shape.
+#[tokio::test]
+#[ignore]
+async fn search_chunks_validates_like_search_documents() {
+    let (addr, secret) = spawn_app().await;
+    let jwt = forge_jwt(&secret, TEST_EMAIL);
+    let client = reqwest::Client::new();
+
+    let body = call_tool(&client, addr, &jwt, "search_chunks", json!({})).await;
+    assert_eq!(body["error"]["code"], -32602);
+
+    let body = call_tool(&client, addr, &jwt, "search_chunks", json!({ "query": "" })).await;
+    let payload = tool_text(&body);
+    assert_eq!(payload["hits"].as_array().unwrap().len(), 0);
+    assert_eq!(payload["match"], "any");
+
+    let body = call_tool(
+        &client,
+        addr,
+        &jwt,
+        "search_chunks",
+        json!({ "query": "x", "tags": ["definitely-not-a-real-tag-xyz"] }),
+    )
+    .await;
+    assert_eq!(body["result"]["isError"], true, "{body}");
 }

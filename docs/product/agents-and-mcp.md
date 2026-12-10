@@ -32,28 +32,37 @@ create modal; agents use registered tags.
 | Procedure | What it does |
 |---|---|
 | `whoami` | The authenticated user (email, admin) — the auth smoke test. |
-| `fs_ls` | List a directory's children: path, kind, size, tags, updated_at. |
-| `fs_cat` | Read a document (content capped) + metadata + tags. |
-| `fs_stat` | Metadata without content: kind, size, tags + effective_tags, `locked`, timestamps. Works for folders (incl. virtual). |
-| `fs_find_by_tags` | Nodes whose **effective** tags (own ∪ inherited) overlap ANY of the given tags. |
-| `fs_write` | Create/overwrite a document; optional `tags` replaces its tag set; enqueues chunk+embed. `overwrite: true` required to clobber. |
-| `fs_edit` | Targeted unique-substring replacement; records a version; re-embeds. |
-| `fs_rm` | Delete a document/folder (chunks soft-archive). `recursive: true` for non-empty folders. Refused for locked documents. |
-| `fs_lock` / `fs_unlock` | Freeze/unfreeze a document — locked docs refuse writes, edits, restores, CRDT updates, and deletion. Idempotent. |
-| `search_documents` | Hybrid search (BM25 + vector, RRF-fused) over chunks; optional `tags` filter (`match: all\|any`) against effective tags. |
+| `get_document` | Read a document (content capped at 256 KiB) + tags, effective tags, lock state. |
+| `ls` | One folder's children (or the subtree with `deep`): id, path, name, kind, size. Folders first. |
+| `list_documents` | Page through documents (never folders), optionally under a folder or by **effective** tags (`match: all\|any`); `total` + `next_cursor`. |
+| `search_documents` | Hybrid search (BM25 + vector + path, RRF-fused per document); each hit is a document with its best passage as a snippet. |
+| `search_chunks` | The same search ranking passages; each hit is one chunk with its document id, path and heading path. Both take a `tags` filter against effective tags. |
+| `create_document` | Create a document with content and tags; parent folders come with it. A taken path is refused. |
+| `patch_document_content` | Find a snippet (exact, unique; `jump` disambiguates) and replace it. |
+| `replace_document_section` | Rewrite the body under a heading, or delete the section. |
+| `insert_document_content` | Insert a block at the start, the end, or below a heading. |
+| `replace_document_content` | Replace the whole content of an existing document. |
+| `update_document` | `tags` **replaces** a document's or folder's own tag set; `locked` freezes/unfreezes a document — locked docs refuse edits, restores, CRDT updates, and removal. |
+| `mkdir` / `mv` / `copy_document` | Create a folder; move or rename (id kept, taken path refused); copy a document's content. |
+| `rm` | Archive a document/folder (chunks soft-archive). `recursive: true` for non-empty folders. Refused for locked documents. |
 | `list_tags` | The tag registry: name, color, description. `include_archived`, `prefix` filters. |
 | `get_tags` | A node's `tags` (own) and `effective_tags` by path. |
-| `set_tags` | **Replace** a node's own tag set — read with `get_tags` first to merge rather than clobber. |
 | `create_tag` (rpc-only) | Register a new tag (namespaced names allowed; optional hex color). |
 
-Tag semantics that matter to agents: `set_tags` replaces; folder tags are
+Every procedure on an existing node takes `document`: `{"path": …}` or
+`{"id": …}`. Content edits run through the document's live room, so they
+merge with an open editor instead of overwriting it; the index picks the
+change up from `source_version`.
+
+Tag semantics that matter to agents: `update_document`'s `tags` replaces; folder tags are
 inherited by everything inside via `effective_tags`; tags must already exist
 in the registry — unknown names are rejected, there is no auto-create on
 write.
 
 ## Agents as first-class writers
 
-Agents don't just read. `fs_write` / `fs_edit` / `set_tags` let an agent
+Agents don't just read. `create_document`, the content edits and
+`update_document` let an agent
 capture a conversation as a note, tag it, and cross-reference existing docs.
 Two mechanisms keep agent writes well-behaved:
 
@@ -62,6 +71,35 @@ Two mechanisms keep agent writes well-behaved:
   their project. See [tags-and-refs](tags-and-refs.md).
 - **Registry-only tags** — writes may only use registered tags; there's no
   auto-create, so an agent can't fragment the tag space with typos.
+
+## Agent hooks
+
+MCP makes Pack available; a hook makes the agent use it without being asked.
+`pack agent install claude` merges one hook into Claude Code's settings
+(`~/.claude/settings.json`, or under `CLAUDE_CONFIG_DIR`; `--scope local`
+for `.claude/settings.local.json`; `--settings <path>` for any other file).
+Other tools' hooks in the file are left as they are, and
+`pack agent uninstall claude` restores it.
+
+The hook is a `UserPromptSubmit` command, `pack hook prompt`. On every user
+message it reads the event from stdin, runs `search_chunks` on the prompt
+with the CLI's saved key, and prints up to five passages inside a
+`<pack-context>` block, which Claude Code adds to the model's context.
+
+- **It fails open.** No key, server down, a slow search (3s, `--timeout-ms`)
+  or an unreadable event all print nothing and exit 0. The prompt is never
+  blocked.
+- **It skips** slash commands and prompts under 16 characters, searches only
+  the first 1,000 characters of a long prompt, and clips output to 6,000
+  characters (`--max-chars`; Claude Code truncates a hook at 10,000).
+- **Scope** it with `pack agent install claude --tags <tag> --limit <n>`;
+  the flags are baked into the installed command.
+
+Known limit: the lexical half of search matches on any shared word and has
+no relevance floor, so an everyday prompt can pull in loosely related
+passages. The block tells the model they may be unrelated; a tag scope is
+the lever until retrieval has a floor. What comes next is in the
+[design roadmap](../design/index.md#agent-hooks).
 
 ## Authentication
 

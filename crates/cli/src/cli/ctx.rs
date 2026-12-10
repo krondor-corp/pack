@@ -1,6 +1,8 @@
 //! Per-invocation context: the resolved endpoint + API key + a blocking HTTP
 //! client, plus the JSON-RPC call helpers every command uses.
 
+use std::time::Duration;
+
 use reqwest::blocking::Client;
 use serde_json::{json, Value};
 
@@ -45,13 +47,22 @@ impl Ctx {
     }
 
     /// POST a JSON-RPC 2.0 request to `{endpoint}/rpc`, returning `result`.
-    pub fn call(&self, method: &str, params: Value) -> Result<Value, RpcError> {
+    /// Gives up after `timeout` when one is set.
+    fn call_within(
+        &self,
+        method: &str,
+        params: Value,
+        timeout: Option<Duration>,
+    ) -> Result<Value, RpcError> {
         let url = format!("{}/rpc", self.endpoint.trim_end_matches('/'));
         let body = json!({ "jsonrpc": "2.0", "id": 1, "method": method, "params": params });
 
         let mut req = self.http.post(&url).json(&body);
         if let Some(key) = &self.api_key {
             req = req.bearer_auth(key);
+        }
+        if let Some(timeout) = timeout {
+            req = req.timeout(timeout);
         }
 
         let resp = req.send().map_err(RpcError::Transport)?;
@@ -97,8 +108,18 @@ impl Ctx {
     /// output type both come from `M`, so a call can't name one method and
     /// send another's params.
     pub fn call_typed<M: pack_api::Method>(&self, input: &M) -> Result<M::Output, RpcError> {
+        self.call_typed_within(input, None)
+    }
+
+    /// As [`Ctx::call_typed`], giving up after `timeout` when one is set. For
+    /// callers that must not hold their host up, like an agent hook.
+    pub fn call_typed_within<M: pack_api::Method>(
+        &self,
+        input: &M,
+        timeout: Option<Duration>,
+    ) -> Result<M::Output, RpcError> {
         let params = serde_json::to_value(input).map_err(RpcError::Encode)?;
-        let result = self.call(M::NAME, params)?;
+        let result = self.call_within(M::NAME, params, timeout)?;
         serde_json::from_value(result).map_err(RpcError::Decode)
     }
 }

@@ -1,0 +1,70 @@
+{# Index status body, shared by /settings/jobs and /_admin/jobs.
+   Expects `stats`, `pending` and `error` in the including template. #}
+{% match error %}
+{% when Some with (message) %}
+<p class="jobs-empty">{{ message }}</p>
+{% when None %}
+{% endmatch %}
+
+<section class="jobs-section">
+    <header class="jobs-section__header">
+        <h2 class="jobs-section__title">Documents</h2>
+        <span class="jobs-section__count">{{ stats.documents }}</span>
+    </header>
+    <ul class="jobs-list">
+        <li class="job-row">
+            <span class="job-row__status job-row__status--pending">{{ stats.text_pending }}</span>
+            <span class="job-row__type">waiting to be chunked</span>
+            <span class="job-row__meta"><span class="job-row__time">picked up about 30s after the last edit</span></span>
+        </li>
+        <li class="job-row">
+            <span class="job-row__status job-row__status--running">{{ stats.embedding_pending }}</span>
+            <span class="job-row__type">waiting for vectors</span>
+            <span class="job-row__meta"><span class="job-row__time">already found by keyword search</span></span>
+        </li>
+        <li class="job-row">
+            <span class="job-row__status job-row__status--failed">{{ stats.failed }}</span>
+            <span class="job-row__type">embedding failed</span>
+            <span class="job-row__meta"><span class="job-row__time">retried with backoff</span></span>
+        </li>
+    </ul>
+</section>
+
+<section class="jobs-section">
+    <header class="jobs-section__header">
+        <h2 class="jobs-section__title">Not fully indexed</h2>
+        <span class="jobs-section__count">{{ pending.len() }}</span>
+    </header>
+    {% if pending.is_empty() %}
+    <p class="jobs-empty">Every document is indexed.</p>
+    {% else %}
+    <ul class="jobs-list">
+        {% for doc in pending %}
+        <li class="job-row">
+            <span class="job-row__status job-row__status--{{ doc.state }}">{{ doc.label }}</span>
+            <span class="job-row__type">{{ doc.path }}</span>
+            {% match doc.error %}
+            {% when Some with (e) %}
+            <span class="job-row__detail">{{ e }}</span>
+            {% when None %}
+            {% endmatch %}
+            <span class="job-row__meta">
+                {% if doc.attempts > 0 %}
+                <span class="job-row__attempts">{{ doc.attempts }} failed attempt{% if doc.attempts != 1 %}s{% endif %}</span>
+                {% endif %}
+                {% match doc.retry_at %}
+                {% when Some with (t) %}
+                <span class="job-row__time">retries after {{ t }}</span>
+                {% when None %}
+                {% if doc.attempts > 0 %}
+                <span class="job-row__time">waits for the document to change</span>
+                {% else %}
+                <span class="job-row__time">edited {{ doc.updated_at }}</span>
+                {% endif %}
+                {% endmatch %}
+            </span>
+        </li>
+        {% endfor %}
+    </ul>
+    {% endif %}
+</section>

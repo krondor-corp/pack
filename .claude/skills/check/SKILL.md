@@ -2,68 +2,42 @@
 description: Run project checks (build, test, lint, format). Use when validating code quality, preparing for merge, or verifying changes pass CI.
 allowed-tools:
   - Bash(make:*)
-  - Bash(cat:*)
-  - Bash(ls:*)
+  - Bash(cargo:*)
+  - Bash(./bin/db.sh info)
+  - Bash(./bin/db.sh endpoint)
+  - Bash(./bin/postgres status)
   - Read
   - Glob
   - Grep
 ---
 
-Run the full success criteria checks to validate code quality.
+Run the checks CI runs (`.github/workflows/ci.yml`) and report pass/fail for each.
 
-## This Project
+## The gate
 
-This is a dual-workspace project with Python (`py/`) and TypeScript (`ts/`).
+One Cargo workspace (`crates/api`, `crates/app`, `crates/cli`; `crates/app/wasm` is excluded from native builds).
 
-### Quick Commands
+| Check | Local command | CI runs |
+|---|---|---|
+| Format | `make fmt-check` | `cargo fmt --all -- --check` |
+| Lint | `cargo clippy --workspace --all-targets -- -D warnings` | same |
+| Build | `make build` | `cargo build --workspace` |
+| Test | `make test` | `cargo test --workspace -- --test-threads=1` |
 
-```bash
-make check           # Run all checks for both projects
-make check-py        # Check Python only
-make check-ts        # Check TypeScript only
-```
-
-### Individual Checks
-
-**Python (in `py/` directory):**
-- `make fmt-check` — Black formatting
-- `make lint` — Ruff linter
-- `make types` — mypy type checking
-- `make test` — pytest (requires Postgres + Redis)
-
-**TypeScript (in `ts/` directory):**
-- `make fmt-check` — Prettier formatting
-- `make lint` — ESLint
-- `make types` — TypeScript compiler
-- `make test` — Vitest
+`make lint` omits `--all-targets`, so it does not lint test code. Use the full clippy command above to match CI.
 
 ## Steps
 
-1. Determine which workspace(s) have changes:
-   - Check `git status` for modified files
-   - If changes in `py/`, run Python checks
-   - If changes in `ts/`, run TypeScript checks
-   - If both or uncertain, run `make check` from root
-
-2. Run checks for affected workspace(s):
-   ```bash
-   make check        # All projects
-   make check-py     # Python only
-   make check-ts     # TypeScript only
-   ```
-
-3. If formatting checks fail, auto-fix:
-   ```bash
-   make fmt          # Format all
-   make fmt-py       # Python only (Black)
-   make fmt-ts       # TypeScript only (Prettier)
-   ```
-
-4. Report a summary of pass/fail status for each check.
-
-5. If any checks fail that cannot be auto-fixed, report what needs manual attention.
+1. Run format, lint, and build. They need no services.
+2. If the format check fails, run `make fmt` and re-run it.
+3. Run `make test`. Tests need the branch database:
+   - `./bin/postgres status` shows whether the shared podman Postgres (:43000) is up.
+   - `make db-setup` creates and migrates the branch DB (idempotent).
+   - Tests share one DB, so they run single-threaded. One test: `DATABASE_URL=$(./bin/db.sh endpoint) cargo test --all -- --test-threads=1 <name>`.
+4. If anything under `crates/app/wasm/` changed, run `make wasm` (needs `wasm-pack`) to confirm the islands still build. CI does not cover this.
+5. Report each check's status. For failures that can't be auto-fixed, quote the error and the file and line.
 
 ## Notes
 
-- Python tests require local services. Run `make setup-py` first if tests fail on database connection.
-- This is the gate for all PRs — all checks must pass before merge.
+- CI installs `stable` unpinned, so a new Rust release can introduce clippy lints that fail an unchanged tree. If clippy fails on code the branch didn't touch, say so rather than treating it as a regression from the change.
+- Clippy warnings are errors. Fix them. Do not add `#[allow(...)]`.

@@ -2,6 +2,7 @@ mod admin;
 mod chunks;
 mod files;
 mod index;
+mod index_status;
 mod llms_txt;
 mod login;
 mod palette;

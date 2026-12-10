@@ -1,4 +1,5 @@
-//! `pack search <query>` — semantic search over indexed documents.
+//! `pack search <query>` — find documents, or with `--chunks` the passages
+//! that match.
 
 use clap::{Args, ValueEnum};
 use pack_api::search;
@@ -38,24 +39,38 @@ pub struct Search {
     /// How to combine tags
     #[arg(long = "match", value_enum)]
     pub match_mode: Option<MatchArg>,
+
+    /// Return matching passages instead of documents
+    #[arg(long)]
+    pub chunks: bool,
 }
 
 impl Op for Search {
-    type Output = Json<search::SearchOutput>;
+    type Output = Json<serde_json::Value>;
     type Error = RpcError;
 
     fn run(&self, ctx: &Ctx) -> Result<Self::Output, RpcError> {
-        let tags = if self.tags.is_empty() {
-            None
+        let query = self.query.clone();
+        let limit = self.limit;
+        let tags = (!self.tags.is_empty()).then(|| self.tags.clone());
+        let match_mode = self.match_mode.map(Into::into);
+
+        let out = if self.chunks {
+            serde_json::to_value(ctx.call_typed(&search::SearchChunks {
+                query,
+                limit,
+                tags,
+                match_mode,
+            })?)
         } else {
-            Some(self.tags.clone())
+            serde_json::to_value(ctx.call_typed(&search::SearchDocuments {
+                query,
+                limit,
+                tags,
+                match_mode,
+            })?)
         };
-        let out = ctx.call_typed(&search::SearchDocuments {
-            query: self.query.clone(),
-            limit: self.limit,
-            tags,
-            match_mode: self.match_mode.map(Into::into),
-        })?;
-        Ok(Json(out))
+        // Both outputs are plain data; serializing them cannot fail.
+        Ok(Json(out.unwrap_or_default()))
     }
 }

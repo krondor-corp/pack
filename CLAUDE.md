@@ -1,6 +1,6 @@
 # Project Guide
 
-Pack — Rust/Axum web server with PostgreSQL (pgvector), pg-fs, HTMX + WASM islands, struct-patch models, and Apalis background tasks. Config/secrets flow through `confit.toml` (confit CLI).
+Pack — Rust/Axum web server with PostgreSQL (pgvector), pg-fs, HTMX + WASM islands, struct-patch models, and timer-driven background services. Local config/secrets flow through `confit.toml` (confit CLI); infrastructure and deploys live in krondor's infrastructure repo, not here.
 
 ## Quick Reference
 
@@ -24,8 +24,8 @@ queries live with their model files, and domain logic. Subject modules must not
 import `server/` — delivery depends on subjects, never the reverse.
 
 ```
-confit.toml           # Central config: project, vaults, credentials, runtime
-bin/                  # confit-based wrappers: config, db.sh, postgres, kamal, iac, ssh, tfc, bootstrap, deploy
+confit.toml           # Local dev config: project, stage secrets, runtime, ports
+bin/                  # confit-based wrappers: config, db.sh, postgres
 
 crates/api/src/       # pack-api — shared JSON wire shapes (server + CLI + wasm)
 
@@ -33,10 +33,11 @@ crates/app/           # pack-app — the whole application
 ├── migrations/       # SQL migrations (forward-only, globally ordered)
 ├── src/
 │   ├── fs/           # THE knowledge-base subject
-│   │   ├── node.rs   #   FsNode + ops (write/cat/ls/rm/mv/stat/resolve/set_tags)
+│   │   ├── node.rs   #   FsNode + ops (write/ls/mkdir/rm/mv/stat/resolve/set_tags) over a (parent_id, name) tree
 │   │   ├── path.rs   #   FsPath
 │   │   ├── tags/     #   Tag parse/validate + TagDefinition (definition.rs)
 │   │   ├── document/ #   Document typestate + chunk.rs + chunking.rs + version.rs
+│   │   ├── index.rs  #   Indexer: source-version backlogs, text step, vector step
 │   │   ├── search.rs #   Semantic search over chunks (consumes ai_ml)
 │   │   ├── refs/     #   ref:doc:<uuid> resolution + search registries
 │   │   └── sync/     #   CRDT rooms + persist loop
@@ -52,11 +53,11 @@ crates/app/           # pack-app — the whole application
 │   │   │   ├── rpc.rs  #   Raw JSON-RPC transport over all procedures
 │   │   │   └── health/ #   Liveness, readiness, version
 │   │   ├── sse/      #   SSE route (streams crate::events)
-│   │   └── procedures/ # Transport-neutral ops (fs_*, search, tags) — served via /rpc and /mcp
+│   │   └── procedures/ # Transport-neutral ops (documents, search, tags) — served via /rpc and /mcp
 │   ├── events/       # EventBus + event types (subjects publish; server/sse delivers)
-│   ├── tasks/        # Apalis: chunk_embed, chunk_cleanup, keepalive
+│   ├── tasks/        # Timer services: index_drain, chunk_cleanup
 │   ├── runtime/      # Service trait + ShutdownHandle
-│   ├── state.rs      # AppState (Database, EventBus, TaskProducer, McpServer, ProcedureRegistry)
+│   ├── state.rs      # AppState (Database, EventBus, McpServer, ProcedureRegistry)
 │   └── main.rs       # Entry point: config, tracing, service spawning
 ├── templates/        # askama templates (layouts/, pages/, partials/)
 ├── static/           # JS/CSS + wasm/ bundle (make wasm)
@@ -71,8 +72,7 @@ crates/cli/src/       # pack CLI (JSON-RPC client over /rpc)
 - `docs/patterns/conventions.md` — the rules changes must follow (models, handlers, procedures, tasks, CI gate)
 - `docs/patterns/architecture.md` — runtime model: services, AppState, tasks, events
 - `docs/ui/index.md` — web-app posture: askama/htmx shell + WASM islands, `make wasm`
-- `docs/dx/` — local dev: getting started, secrets, dev ports, seeding
-- `docs/devops/` — infrastructure, provisioning, deploys
+- `docs/dx/` — local dev: getting started, secrets, dev ports, seeding, releases
 
 ## Key Patterns
 
@@ -82,13 +82,14 @@ crates/cli/src/       # pack CLI (JSON-RPC client over /rpc)
 - **Handlers** — one file per handler, each exports `pub async fn handler(...)`. Organized under `views/` and `actions/`.
 - **Tags** — junction-normalized (`fs_node_tag`), read through the `fs_node_with_tags` view (`tags` = own, `effective_tags` = own + inherited from ancestor folders). Namespaces are `name:` prefixes, derived not stored.
 - **Events** — scoped (`User(Uuid)` or `Broadcast`), two-level serde tagging. SSE filters by scope.
-- **Tasks** — `TaskProducer` (client in AppState) + `TaskWorker` (Service impl). Domain-scoped under `tasks/`.
-- **pg-fs** — `FsNode` in `fs/node.rs` provides write/ls/mkdir/rm/mv/stat/resolve/set_tags, all scoped by `user_id`. `Document` (fs/document/) is the typestate for reads/locking: `Document::read/by_id/lock/unlock` — locked docs refuse writes, edits, CRDT updates, restore, and rm.
+- **Tasks** — timer-driven `runtime::Service`s under `tasks/`, no job queue. `index_drain` runs `fs/index.rs`: a write changes `fs_node.source_version`, which puts the document in the index backlog; write paths never enqueue.
+- **pg-fs** — `FsNode` in `fs/node.rs` provides write/ls/mkdir/rm/mv/stat/resolve/set_tags, all scoped by `user_id`. A node is stored as `(parent_id, name)`; `path` is derived by trigger and never written by the app. Every folder is a real row, `rm` archives (`archived_at`), and readers go through `fs_node_with_tags`, which shows live rows only — a query on `fs_node` itself must filter `archived_at IS NULL`. `Document` (fs/document/) is the typestate for reads/locking: `Document::read/by_id/lock/unlock` — locked docs refuse writes, edits, CRDT updates, restore, and rm.
 - **Branch DBs** — `bin/db.sh` derives the PostgreSQL database name from the git branch; one shared podman container on :43000 (pack owns the 43000 port band — docs/dx/dev-ports.md).
 
 ## Constraints
 
 1. All CI checks must pass before merging (build, test, clippy, fmt).
+5. Conventional commits (`feat:`, `fix:`, `docs:`, `chore:`, …) — PRs squash-merge, so the PR title is the commit; it drives the release version and changelog (`docs/dx/releases.md`).
 2. Follow existing patterns — match style of existing code.
 3. UUIDs throughout — no string IDs.
 4. PostgreSQL for all storage — no SQLite.

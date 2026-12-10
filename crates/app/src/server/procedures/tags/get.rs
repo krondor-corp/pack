@@ -40,8 +40,8 @@ impl Procedure for GetTags {
         let (tags, effective_tags) = match FsNode::resolve(db, &path, ctx.user.id()).await {
             Ok(res) => match res.node {
                 Some(n) => (n.tags().to_vec(), n.effective_tags().to_vec()),
-                // Virtual folders have no row (no own tags) but their
-                // descendants DO inherit ancestor-folder tags — report them.
+                // Nothing at this path (or the root): no own tags, but
+                // report what a node here would inherit.
                 None => {
                     let inherited = FsNode::inherited_tag_names(db, &path, ctx.user.id())
                         .await

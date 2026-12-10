@@ -7,12 +7,10 @@ use serde::{Deserialize, Serialize};
 pub mod create;
 pub mod get;
 pub mod list;
-pub mod set;
 
 pub use create::{CreateTag, CreateTagOutput};
 pub use get::{GetTags, GetTagsOutput};
 pub use list::{ListTags, ListTagsOutput};
-pub use set::{SetTags, SetTagsOutput};
 
 /// Fallback tag color (slate) used when none is chosen or a value is invalid.
 pub const DEFAULT_COLOR: &str = "#64748b";
