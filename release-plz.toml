@@ -1,0 +1,44 @@
+# Release train (release-plz). Trunk-based: every merge to main
+# refreshes a standing release PR (version bumps + changelogs from
+# conventional commits — fix→patch, feat→minor, breaking→major, 0.x
+# rules respected). Merging that PR IS the release: release-plz tags
+# the released crates.
+#
+# Nothing is published to crates.io (`pack-cli` is someone else's crate
+# there), so this runs in git-only mode: the last released version of a
+# crate is its newest git tag, not a registry entry.
+#
+# Tags are pushed with RELEASE_PAT (see release-plz.yml), so the pack-v*
+# tag natively triggers release-cli.yml (binaries + GitHub Release) and
+# images.yml (GHCR version tag). GitHub Releases stay owned by
+# release-cli.yml, so git_release is off here.
+
+[workspace]
+git_only = true
+git_release_enable = false # release-cli.yml owns the GitHub Release
+dependencies_update = false
+# No crate here is a library anyone else depends on.
+semver_check = false
+
+# The binary crate, tagged pack-v* — the tag the whole release pipeline
+# keys on (release-cli.yml, images.yml, install.sh).
+[[package]]
+name = "pack-cli"
+git_tag_name = "pack-v{{ version }}"
+version_group = "pack"
+
+# The wire shapes the CLI is built on. Versioned with it (tagged
+# pack-api-v*, which triggers nothing), so a change to the RPC surface
+# moves the CLI's version too.
+[[package]]
+name = "pack-api"
+version_group = "pack"
+
+# Deployed continuously via GHCR — never versioned or released here.
+[[package]]
+name = "pack-app"
+release = false
+
+[[package]]
+name = "pack-wasm"
+release = false
