@@ -17,7 +17,7 @@ struct SyncResponse {
     state: Option<String>,
 }
 
-/// GET /files/sync/:node_id — get full CRDT state for initial editor load
+/// GET /_sync/:node_id — get full CRDT state for initial editor load
 pub async fn get_state(
     RequireUser(user): RequireUser,
     State(state): State<AppState>,
@@ -49,7 +49,7 @@ pub async fn get_state(
     }
 }
 
-/// PUT /files/sync/:node_id — apply a CRDT update (binary body)
+/// PUT /_sync/:node_id — apply a CRDT update (binary body)
 pub async fn apply_update(
     RequireUser(user): RequireUser,
     State(state): State<AppState>,

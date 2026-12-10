@@ -17,6 +17,7 @@ pub mod auth;
 pub mod documents;
 pub mod search;
 pub mod tags;
+pub mod workspace;
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -269,6 +270,11 @@ pub fn registry() -> ProcedureRegistry {
         .with::<tags::list::ListTags>()
         .with::<tags::get::GetTags>()
         .with::<tags::create::CreateTag>()
+        .with::<workspace::tree::GetTree>()
+        .with::<workspace::versions::ListDocumentVersions>()
+        .with::<workspace::versions::RestoreDocumentVersion>()
+        .with::<workspace::backlinks::ListDocumentBacklinks>()
+        .with::<workspace::chunks::ListDocumentChunks>()
         .build()
 }
 

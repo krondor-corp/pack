@@ -242,7 +242,10 @@
         }
         const url = entry.item.url;
         close();
-        if (url) window.location.href = url;
+        if (!url) return;
+        // On the workspace page the app opens its own URLs without a reload.
+        if (window.__packNavigate && window.__packNavigate(url)) return;
+        window.location.href = url;
     }
 
     function onKeyDown(e) {

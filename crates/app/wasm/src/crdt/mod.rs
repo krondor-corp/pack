@@ -70,8 +70,3 @@ pub fn apply_update(doc: &Doc, update: &[u8]) -> Result<(), yrs::encoding::read:
         .map_err(|_| yrs::encoding::read::Error::EndOfBuffer(0))?;
     Ok(())
 }
-
-/// Browser bindings (`CrdtDoc`) — only in the islands (wasm) build; the
-/// server consumes the plain functions above natively.
-#[cfg(feature = "islands")]
-pub mod bindings;

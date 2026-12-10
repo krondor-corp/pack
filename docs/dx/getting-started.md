@@ -40,13 +40,13 @@ Pack uses Google OAuth. In dev, the seeded admin (`al@krondor.org`) maps to a st
 
 ## Write your first document
 
-`http://localhost:43050/files` (on `main`; `make dev` prints your worktree's port) is the file browser. Click **+**, enter a path like `/notes/hello.md` (folders in the path are created automatically), type something in the Milkdown editor, wait two seconds. The byline shows "Saved".
+`http://localhost:43050/files` (on `main`; `make dev` prints your worktree's port) is the file browser. Click **New document**, enter a path like `notes/hello.md` (folders in the path are created automatically), type something in the editor, wait a second. The header shows "Saved".
 
 What just happened:
 
-1. The editor autosaved to `PUT /files/save/notes/hello.md`.
-2. The handler wrote a new `FsNode` row and enqueued a `ChunkAndEmbedTask`.
-3. The task ran ~30 seconds after the last edit, split the document into chunks, embedded them, and wrote the results to `document_chunk`.
+1. The editor sent the change to the document's live room (`PUT /_sync/<id>`).
+2. The room wrote the new content to the document's `FsNode` row, which changed its `source_version` and so put it in the index backlog.
+3. The `index_drain` task picked it up ~30 seconds after the last edit, split the document into chunks, wrote them to `document_chunk`, and embedded them.
 
 The **Chunks** tab on the document shows what the retriever will see. The **History** tab shows each flush boundary as a version.
 

@@ -20,7 +20,6 @@ use serde::{Deserialize, Serialize};
 use crate::fs::search::search_chunks;
 use crate::fs::FsNode;
 use crate::server::http::auth::RequireUser;
-use crate::server::http::html::files::tree::filter_query_string;
 use crate::state::AppState;
 
 const SNIPPET_MAX: usize = 160;
@@ -231,4 +230,35 @@ fn truncate(text: &str, max: usize) -> String {
     }
     let cut: String = collapsed.chars().take(max).collect();
     format!("{cut}…")
+}
+
+/// Percent-encode a query-string value (RFC 3986 unreserved set kept).
+fn urlencode(s: &str) -> String {
+    s.chars()
+        .map(|c| match c {
+            'A'..='Z' | 'a'..='z' | '0'..='9' | '-' | '_' | '.' | '~' => c.to_string(),
+            _ => {
+                let mut buf = [0u8; 4];
+                let bytes = c.encode_utf8(&mut buf).as_bytes();
+                bytes.iter().map(|b| format!("%{b:02X}")).collect()
+            }
+        })
+        .collect()
+}
+
+/// The `?tags=…&q=…` suffix that makes a search a tree filter. Empty filter →
+/// empty string.
+fn filter_query_string(tags_csv: &str, q: &str) -> String {
+    let mut parts: Vec<String> = Vec::new();
+    if !tags_csv.is_empty() {
+        parts.push(format!("tags={}", urlencode(tags_csv)));
+    }
+    if !q.is_empty() {
+        parts.push(format!("q={}", urlencode(q)));
+    }
+    if parts.is_empty() {
+        String::new()
+    } else {
+        format!("?{}", parts.join("&"))
+    }
 }

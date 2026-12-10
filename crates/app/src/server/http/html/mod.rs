@@ -1,5 +1,4 @@
 mod admin;
-mod chunks;
 mod files;
 mod index;
 mod index_status;
@@ -28,13 +27,23 @@ pub fn router(state: AppState) -> Router<AppState> {
         .route("/pending-approval", get(pending_approval::handler))
         .route("/static/*path", get(static_files::handler))
         .nest("/files", files::router())
-        .nest("/chunks", chunks::router())
+        .route(
+            "/_sync/:node_id",
+            get(files::sync::get_state).put(files::sync::apply_update),
+        )
+        .route("/chunks/*path", get(chunks_redirect))
         .nest("/refs", refs::router())
         .nest("/palette", palette::router())
         .nest("/settings", settings::router())
         .nest("/tags", tags::router())
         .merge(admin::router())
         .with_state(state)
+}
+
+/// GET /chunks/*path — the chunk view's old address.
+async fn chunks_redirect(uri: axum::http::Uri) -> axum::response::Redirect {
+    let path = uri.path().strip_prefix("/chunks").unwrap_or_default();
+    axum::response::Redirect::permanent(&format!("/files{path}?view=chunks"))
 }
 
 #[derive(Template)]

@@ -1,64 +1,79 @@
-# Frontend: server-rendered shell + WASM islands
+# Frontend: a workspace app inside a server-rendered shell
 
-Pack's web app is **not** a SPA. Pages are rendered server-side (askama
-templates) and navigated with htmx swaps; small interactive widgets are
-**Rust/WASM islands** (Yew) mounted into placeholder divs the templates emit.
-Everything else — layout, file tree, editor chrome, settings pages — is plain
-HTML over the wire.
+Pack's web app has two parts. The **workspace** (`/files`: file tree,
+document editor, history, chunks, backlinks) is one Yew app compiled to WASM
+that talks to `/rpc`. Everything around it — the page shell, settings, admin,
+tags, login — is rendered server-side (askama templates) and navigated with
+htmx.
 
-## The three layers
+## The layers
 
 | Layer | Tech | Lives in |
 |---|---|---|
-| Pages & navigation | askama + htmx (`hx-get` → `#main-content`) | `crates/app/templates/` |
-| Behavior glue | small vanilla-JS modules (editor, tree drag-drop, palette, toasts) | `crates/app/static/*.js` |
-| Interactive widgets | Yew components compiled to WASM ("islands") | `crates/app/wasm/` |
+| Shell, settings, admin, tags, login | askama + htmx | `crates/app/templates/` |
+| The workspace | Yew app compiled to WASM | `crates/app/wasm/src/workspace/` |
+| The editor itself | Milkdown Crepe + Mermaid bundle | `crates/app/vendor/milkdown/` |
+| Page-wide glue | small vanilla-JS modules (palette, key registry, toasts) | `crates/app/static/*.js` |
 
 ## The wasm crate: `crates/app/wasm` (`pack-wasm`)
 
-One crate, two halves split by the `islands` feature:
+One crate, split by the `islands` feature:
 
 - **`crdt`** (always compiled) — a thin `yrs` wrapper shared by BOTH ends of
-  document sync: the server links it natively (`fs/sync/`), and its
-  `crdt::bindings::CrdtDoc` rides in the browser bundle for `editor.js`.
-- **`islands`** (feature-gated, browser-only) — the Yew widgets below plus the
-  `/rpc` client. `make wasm` builds with `--features islands` into ONE bundle
-  serving both halves.
+  document sync: the server links it natively (`fs/sync/`), and the
+  workspace's editor uses the same functions in the browser.
+- **`model`** (always compiled) — the workspace's decisions with no DOM in
+  them: what a URL means (`Route`), which tree rows show, where a rename or
+  a drop lands, and the save queue (`Saver`). `cargo test -p pack-wasm`
+  covers it. Logic that can be stated without the DOM goes here, not in a
+  component.
+- **`islands` + `workspace`** (feature-gated, browser-only) — the Yew code
+  and the `/rpc` client. `make wasm` builds with `--features islands` into
+  ONE bundle.
 
-Current components (all in `src/lib.rs`):
+## The workspace app (`/files`)
 
-- **`TagPicker`** — the shared chip + autocomplete control (browse registered
-  tags on focus, narrow as you type, colored chips, optional "Create …" slot).
-- **`TagEditor`** (`data-island="tag-editor"`) — the picker wired to
-  `get_tags`/`update_document`: edits a document or folder's own tags; shows
-  inherited (ancestor-folder) tags read-only; unknown typed names open a
-  create-tag modal. Mounted in the document editor's metadata slot, and on
-  demand in the tree's folder-tag popover (folders have no page of their
-  own — their tags are edited on the row).
+`/files` and every path under it serve one shell
+(`templates/pages/files/workspace.html`), and the `workspace` module mounts
+into it. The URL is the state:
 
-(Filtering the tree by tags is NOT an island: the ⌘K palette composes the
-filter and the tree renders it server-side as an active-filter strip.)
-
-Shared plumbing: an `rpc()` JSON-RPC client for `/rpc` (the session cookie
-authenticates — same-origin fetch) and a page-lifetime `list_tags` cache.
-
-## The contract with templates
-
-Templates emit placeholders; the islands runtime hydrates them:
-
-```html
-<div data-island="tag-editor" data-path="{{ path }}"
-     data-tags="{{ own_tags }}" data-inherited="{{ inherited_tags }}">
-    {% call tag_filter::skeleton(own_tags, inherited_tags, "add a tag…") %}
-</div>
+```
+/files/<path>?view=chunks|backlinks|history&tags=a,b&q=text
 ```
 
-Placeholders ship a server-rendered skeleton mirroring the mounted DOM (and
-the island's initial state rides in `data-*`), so hydration never shifts
-layout; `mount_all` clears the skeleton before rendering.
+`<path>` is the open document, `view` its face (the editor when absent), and
+`tags`/`q` the tree filter. Navigation inside the workspace is
+`history.pushState`, never a page load; the ⌘K palette calls
+`window.__packNavigate(url)` to do the same from outside.
 
-`layouts/base.html` loads the bundle once and mounts on load **and after every
-htmx swap** (swaps replace `#main-content`, destroying any mounted islands):
+| Module | Owns |
+|--------|------|
+| `workspace/mod.rs` | Route state, tree loading, the row menu, the header breadcrumb and save status (portals into `#header-left` / `#save-status`), shortcuts |
+| `workspace/tree.rs` | Tree rows, collapse, drag-to-move, arrow-key navigation, the folder tag popover |
+| `workspace/document.rs` | Title rename, lock, the edit / chunks / backlinks / history views |
+| `workspace/editor.rs` | Mounting the editor bundle, live sync, autosave |
+| `workspace/dialog.rs` | New document, new folder, rename, delete |
+| `islands.rs` | `mount_all`, the `/rpc` client, `TagPicker` / `TagEditor` |
+
+The exceptions to "everything over `/rpc`" are the endpoints that are not
+request/response data: `/_sync/:node_id` (live document state), `/_events`
+(SSE), the palette's `/palette` and the `@` picker's `/refs/search`.
+
+### Saving
+
+The editor never writes content directly. It keeps a `yrs` document, turns
+each pause in typing (800 ms) into an update, and PUTs it to
+`/_sync/:node_id` — the same room agents' edits go through, so each sees the
+other. `model::Saver` allows one save in flight, sends typing that arrived
+meanwhile in the next one, and keeps failed text for a retry. Remote updates
+arrive on `/_events`; when one changes the text, the editor re-mounts on the
+new text. Hiding or closing the tab saves at once.
+
+## Mounting
+
+Templates emit `<div data-island="…">` placeholders. `layouts/base.html`
+loads the bundle once and calls `mount_all()` on load **and after every htmx
+swap**:
 
 ```html
 <script type="module">
@@ -71,13 +86,15 @@ htmx swap** (swaps replace `#main-content`, destroying any mounted islands):
 ```
 
 `mount_all()` is idempotent — it stamps `data-island-mounted` on each element
-it claims, so repeated calls only hydrate new placeholders.
+it claims. Today the only placeholder is `data-island="workspace"`.
 
 ## Data flow: one contract, three clients
 
-Islands speak the same `/rpc` procedures agents (over `/mcp`) and the CLI use,
-and deserialize the same `pack-api` wire shapes (`GetTagsOutput`,
-`SetTagsOutput`, …). `pack-api` compiles to wasm32 — if a shape change breaks
+The workspace speaks the same `/rpc` procedures agents (over `/mcp`) and the
+CLI use, and deserializes the same `pack-api` wire shapes (`GetDocumentOutput`,
+`GetTreeOutput`, …). What only the browser needs (`get_tree`, version,
+backlink and chunk listings) lives in `pack_api::workspace` and is served on
+`/rpc` but left out of the MCP catalogue. `pack-api` compiles to wasm32 — if a shape change breaks
 the browser, `make wasm` breaks at compile time, not at runtime.
 
 ## Building
@@ -98,7 +115,10 @@ Mermaid, built from `crates/app/vendor/milkdown/` (`entry.js`, pinned in
 make editor  # npm ci + esbuild → crates/app/static/milkdown/
 ```
 
-`editor.js` builds every editor through the bundle's `createCrepe`. A fenced
+The bundle exports one function, `mount(el, markdown, opts)`, which returns
+`{ getMarkdown, setReadOnly, focus, destroy }`. It owns everything that
+touches the editor's DOM — the `@` reference picker, `ref:` link clicks, the
+scroll pin — and the workspace owns loading and saving. A fenced
 `mermaid` code block renders as its diagram; Mermaid and the code grammars
 are split into chunks that load on first use. Rebuild and commit the output
 after changing `entry.js` or a pinned version.
@@ -109,25 +129,27 @@ Rules of thumb:
   bundle with `make wasm` and refresh; no server restart needed.
 - **Release**: assets embed into the binary at compile time — run `make wasm`
   **before** `cargo build --release` (and before Docker builds).
-- **CI posture**: `pack-wasm` builds natively as `pack-app`'s dependency (crdt
-  module only — the islands feature stays off). Lint the browser half
+- **CI posture**: `pack-wasm` builds natively as `pack-app`'s dependency
+  (`crdt` and `model` only — the islands feature stays off). Lint the browser half
   explicitly: `cargo clippy -p pack-wasm --target wasm32-unknown-unknown
   --features islands`.
 
 Toolchain: the `wasm32-unknown-unknown` target plus
 [`wasm-pack`](https://rustwasm.github.io/wasm-pack/).
 
-## Adding a new island
+## Adding to the workspace
 
-1. Write a `#[function_component]` in `crates/app/wasm/src/lib.rs` (or a new
-   module) with a `Properties` struct for its `data-*` attributes.
-2. Register it in `mount_all()`: query `[data-island='your-name']`, claim via
-   `take_unmounted`, render with `yew::Renderer::with_root_and_props`.
-3. Emit `<div data-island="your-name" data-…></div>` from a template.
-4. Talk to the backend through `/rpc` procedures and `pack-api` shapes — don't
-   invent bespoke endpoints.
-5. `make wasm`, then verify `cargo clippy -p pack-wasm --target
-   wasm32-unknown-unknown -- -D warnings` is clean.
+1. State the rule in `model.rs` with a test if it can be stated without the
+   DOM.
+2. Add the component under `workspace/`; read and write through `/rpc`
+   procedures and `pack-api` shapes — a new capability is a new procedure,
+   not a bespoke endpoint.
+3. `make wasm`, then verify `cargo clippy -p pack-wasm --target
+   wasm32-unknown-unknown --features islands -- -D warnings` is clean.
+
+A widget for a server-rendered page is a separate placeholder: a
+`#[function_component]`, a `[data-island='your-name']` branch in
+`mount_all()`, and a `<div data-island="your-name">` in the template.
 
 ## Keybindings
 
@@ -138,8 +160,7 @@ window.packKeys.register("mod+b", "Show or hide the file tree", fn, { inInputs: 
 ```
 
 `mod` = ⌘/ctrl; handlers are suppressed while typing unless `inInputs`;
-re-registering a combo overwrites, which is what makes per-swap re-init
-(htmx) safe. Adding a shortcut is one `register` call — never a bespoke
+re-registering a combo overwrites. Adding a shortcut is one `register` call — never a bespoke
 `keydown` listener. `packKeys.bindings` carries descriptions, so a help
 overlay can enumerate them for free. Current combos: `mod+k` palette,
 `mod+s` save, `mod+b` tree visibility, `mod+shift+e` focus tree (then
@@ -147,11 +168,12 @@ arrows navigate, Enter opens, ←/→ collapse/expand, Esc back to editor).
 
 ## What belongs where
 
-- **A new page or section** → askama template + htmx, not an island.
-- **A stateful widget with server round-trips** (pickers, editors, live
-  controls) → an island.
+- **Anything in the workspace** (tree, editor, document views) → the Yew
+  app, over `/rpc`.
+- **A new page or section outside it** (settings, admin) → askama template +
+  htmx.
 - **A few lines of DOM glue** (copy buttons, toggles) → vanilla JS in
   `static/`.
 
-Keep islands leaf-sized. The moment an island wants to own routing or layout,
-it's trying to become a SPA — stop and use a template.
+A document path is free text under `/files/`, so nothing else may be routed
+there: new endpoints go under `/rpc` or a `/_name` prefix.

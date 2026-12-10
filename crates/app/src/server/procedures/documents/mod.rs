@@ -27,7 +27,7 @@ use crate::fs::{Document, FsError, FsNode};
 use crate::server::procedures::{parse_path, Ctx, ProcedureError};
 
 /// The JSON Schema for a [`DocumentRef`] param.
-fn document_ref_schema(description: &str) -> Value {
+pub(in crate::server::procedures) fn document_ref_schema(description: &str) -> Value {
     json!({
         "description": description,
         "anyOf": [
@@ -74,7 +74,10 @@ async fn resolve_node(ctx: &Ctx<'_>, target: &DocumentRef) -> Result<FsNode, Pro
 }
 
 /// As [`resolve_node`], refusing a folder.
-async fn resolve_document(ctx: &Ctx<'_>, target: &DocumentRef) -> Result<Document, ProcedureError> {
+pub(in crate::server::procedures) async fn resolve_document(
+    ctx: &Ctx<'_>,
+    target: &DocumentRef,
+) -> Result<Document, ProcedureError> {
     Ok(Document::try_from(resolve_node(ctx, target).await?)?)
 }
 

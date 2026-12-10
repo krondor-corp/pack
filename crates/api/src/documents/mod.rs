@@ -35,7 +35,7 @@ pub use section::ReplaceDocumentSection;
 pub use update::{UpdateDocument, UpdateDocumentOutput};
 
 /// How a caller names an existing document or folder.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(untagged)]
 pub enum DocumentRef {
     Id { id: String },
