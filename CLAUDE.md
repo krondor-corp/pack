@@ -1,6 +1,6 @@
 # Project Guide
 
-Pack — Rust/Axum web server with PostgreSQL (pgvector), pg-fs, HTMX + WASM islands, struct-patch models, and timer-driven background services. Local config/secrets flow through `confit.toml` (confit CLI); infrastructure and deploys live in krondor's infrastructure repo, not here.
+Pack — Rust/Axum web server with PostgreSQL (pgvector), pg-fs, a Yew/WASM workspace app in an HTMX shell, struct-patch models, and timer-driven background services. Local config/secrets flow through `confit.toml` (confit CLI); infrastructure and deploys live in krondor's infrastructure repo, not here.
 
 ## Quick Reference
 
@@ -10,7 +10,7 @@ cargo test                     # Test
 cargo clippy -- -D warnings    # Lint (warnings are errors)
 cargo fmt -- --check           # Format check
 make dev                       # DB + app + site (ports from bin/config; see docs/dx/dev-ports.md)
-make wasm                      # Build browser islands → crates/app/static/wasm/
+make wasm                      # Build the browser app → crates/app/static/wasm/
 make db-setup                  # Create branch DB, migrate, seed
 make db-reset                  # Drop and recreate
 make db-info                   # Show current DB info
@@ -48,7 +48,7 @@ crates/app/           # pack-app — the whole application
 │   ├── server/       # Delivery layer
 │   │   ├── http/     #   HTTP entrypoints
 │   │   │   ├── auth/   #   Extractors (RequireUser, Caller), Google OAuth, device flow
-│   │   │   ├── html/   #   HTMX page handlers (files/, settings/, tags/, admin/, palette/, …)
+│   │   │   ├── html/   #   Page handlers: files/ (workspace shell + /_sync), HTMX pages (settings/, tags/, admin/), palette/, …
 │   │   │   ├── mcp/    #   MCP server (opt-in catalogue over procedures)
 │   │   │   ├── rpc.rs  #   Raw JSON-RPC transport over all procedures
 │   │   │   └── health/ #   Liveness, readiness, version
@@ -61,7 +61,7 @@ crates/app/           # pack-app — the whole application
 │   └── main.rs       # Entry point: config, tracing, service spawning
 ├── templates/        # askama templates (layouts/, pages/, partials/)
 ├── static/           # JS/CSS + wasm/ bundle (make wasm)
-└── wasm/             # pack-wasm — Yew islands (`islands` feature) + shared yrs CRDT wrapper (server links it natively)
+└── wasm/             # pack-wasm — the /files workspace app in Yew (`islands` feature), its DOM-free model, + shared yrs CRDT wrapper (server links it natively)
 
 crates/cli/src/       # pack CLI (JSON-RPC client over /rpc)
 ```
@@ -71,7 +71,7 @@ crates/cli/src/       # pack CLI (JSON-RPC client over /rpc)
 - `docs/index.md` — docs map; `docs/_guidelines/` — what goes where (internal docs vs the `web/` site)
 - `docs/patterns/conventions.md` — the rules changes must follow (models, handlers, procedures, tasks, CI gate)
 - `docs/patterns/architecture.md` — runtime model: services, AppState, tasks, events
-- `docs/ui/index.md` — web-app posture: askama/htmx shell + WASM islands, `make wasm`
+- `docs/ui/index.md` — web-app posture: the Yew workspace app at `/files` inside an askama/htmx shell, `make wasm`
 - `docs/dx/` — local dev: getting started, secrets, dev ports, seeding, releases
 
 ## Key Patterns

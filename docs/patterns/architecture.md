@@ -103,10 +103,11 @@ substitute for the persisted state itself. Subjects and tasks publish;
 
 ## Editor and sync
 
-The editor autosaves via `PUT /files/save/*path` — that's the authoritative
-persistence path. Collaborative editing syncs CRDT state through
-`/files/sync/:node_id`, backed by the shared `crdt` module (same yrs code on
-both ends). CRDT exists so a live multi-tab edit isn't clobbered; documents
+The editor saves by sending CRDT updates to `PUT /_sync/:node_id`, the
+document's live room, backed by the shared `crdt` module (same yrs code on
+both ends); the room's persist loop writes content and versions. Agents'
+edits go through the same room, so an open editor and an agent see each
+other and a multi-tab edit isn't clobbered; documents
 also carry `locked_at` — a locked document refuses writes, edits, CRDT
 updates, restores, and deletion end to end.
 

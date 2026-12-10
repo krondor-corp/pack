@@ -1,9 +1,10 @@
-//! Pack browser islands (Yew/WASM).
+//! Browser entry point and the tag widgets.
 //!
-//! This crate is NOT a SPA. It renders small interactive widgets into
-//! placeholder `<div data-island="...">` elements that the server-rendered
-//! askama templates emit. `mount_all()` is exported to JS and called on load
-//! and after every htmx swap; each placeholder is hydrated at most once.
+//! The server-rendered templates emit `<div data-island="...">`
+//! placeholders; `mount_all()` is exported to JS and called on load and
+//! after every htmx swap, mounting each placeholder at most once. Today
+//! there is one: the workspace app at `/files` (see `workspace`). The tag
+//! picker and editor here are components it uses.
 //!
 //! All data flows over the same `/rpc` procedures agents and the CLI use, so
 //! the browser shares `pack-api`'s wire shapes — one contract, three clients.
@@ -74,7 +75,7 @@ async fn rpc(method: &str, params: serde_json::Value) -> Result<serde_json::Valu
 /// Typed RPC call over a `pack_api::Method` contract: the method name,
 /// request serialization, and response parsing all come from the one
 /// definition the server implements — no strings, no hand-parsing.
-async fn call<M: pack_api::Method>(input: &M) -> Result<M::Output, String> {
+pub(crate) async fn call<M: pack_api::Method>(input: &M) -> Result<M::Output, String> {
     let params = serde_json::to_value(input).map_err(|e| e.to_string())?;
     let res = rpc(M::NAME, params).await?;
     serde_json::from_value(res).map_err(|e| e.to_string())
@@ -272,19 +273,19 @@ fn tag_picker(props: &TagPickerProps) -> Html {
 // ---------- tag editor island ----------
 
 #[derive(Properties, PartialEq)]
-struct TagEditorProps {
-    path: String,
-    /// Initial own tags (CSV, server-rendered) — first paint matches the
-    /// skeleton; the get_tags round-trip below reconciles afterwards.
-    tags: String,
-    /// Initial inherited tags (CSV, server-rendered).
-    inherited: String,
+pub(crate) struct TagEditorProps {
+    pub(crate) path: String,
+    /// Initial own tags (CSV); the get_tags round-trip below reconciles
+    /// afterwards.
+    pub(crate) tags: String,
+    /// Initial inherited tags (CSV).
+    pub(crate) inherited: String,
 }
 
 /// Edits a document or folder's own tags via `get_tags`/`update_document`; inherited
 /// tags render read-only. Unknown typed names open a create-tag modal.
 #[function_component(TagEditor)]
-fn tag_editor(props: &TagEditorProps) -> Html {
+pub(crate) fn tag_editor(props: &TagEditorProps) -> Html {
     let own = {
         let init = pack_api::tags::parse_csv(&props.tags);
         use_state(move || init)
@@ -486,8 +487,6 @@ fn tag_editor(props: &TagEditorProps) -> Html {
     }
 }
 
-// ---------- tag filter island ----------
-
 // ---------- island mounting ----------
 
 /// Mount every un-mounted island placeholder. Idempotent (guards on
@@ -499,23 +498,11 @@ pub fn mount_all() {
         return;
     };
 
-    if let Ok(nodes) = doc.query_selector_all("[data-island='tag-editor']") {
+    if let Ok(nodes) = doc.query_selector_all("[data-island='workspace']") {
         for i in 0..nodes.length() {
-            let Some(el) = take_unmounted(&nodes, i) else {
-                continue;
-            };
-            let path = el.get_attribute("data-path").unwrap_or_default();
-            let tags = el.get_attribute("data-tags").unwrap_or_default();
-            let inherited = el.get_attribute("data-inherited").unwrap_or_default();
-            yew::Renderer::<TagEditor>::with_root_and_props(
-                el,
-                TagEditorProps {
-                    path,
-                    tags,
-                    inherited,
-                },
-            )
-            .render();
+            if let Some(el) = take_unmounted(&nodes, i) {
+                yew::Renderer::<crate::workspace::Workspace>::with_root(el).render();
+            }
         }
     }
 }
@@ -528,10 +515,8 @@ fn take_unmounted(nodes: &web_sys::NodeList, i: u32) -> Option<web_sys::Element>
         return None;
     }
     el.set_attribute("data-island-mounted", "1").ok();
-    // Placeholders ship a server-rendered skeleton (see
-    // templates/partials/tag_filter.html) so the layout doesn't jump while
-    // the bundle loads; Yew renders alongside existing children rather than
-    // replacing them, so clear the skeleton before mounting.
+    // Yew renders alongside existing children rather than replacing them,
+    // so clear anything the template put in the placeholder.
     el.set_inner_html("");
     Some(el)
 }

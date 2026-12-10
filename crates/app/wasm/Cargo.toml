@@ -24,6 +24,8 @@ islands = [
     "dep:serde",
     "dep:serde_json",
     "dep:web-sys",
+    "dep:gloo-timers",
+    "dep:base64",
 ]
 
 [dependencies]
@@ -40,7 +42,15 @@ js-sys = { version = "0.3", optional = true }
 gloo-net = { version = "0.6", optional = true }
 serde = { workspace = true, optional = true }
 serde_json = { workspace = true, optional = true }
-web-sys = { version = "0.3", features = ["Document", "Element", "HtmlElement", "HtmlInputElement", "Window", "NodeList", "Location"], optional = true }
+web-sys = { version = "0.3", features = [
+    "Clipboard", "DataTransfer", "Document", "DomTokenList", "DragEvent", "Element", "Event",
+    "EventSource", "EventTarget", "Headers", "History", "HtmlDialogElement", "HtmlElement",
+    "HtmlInputElement", "KeyboardEvent", "Location", "MediaQueryList", "MessageEvent",
+    "MouseEvent", "Navigator", "NodeList", "Request", "RequestInit", "Response", "Storage",
+    "VisibilityState", "Window",
+], optional = true }
+gloo-timers = { version = "0.3", optional = true }
+base64 = { workspace = true, optional = true }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 getrandom = { version = "0.3", features = ["wasm_js"] }

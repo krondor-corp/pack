@@ -10,6 +10,7 @@ pub mod auth;
 pub mod documents;
 pub mod search;
 pub mod tags;
+pub mod workspace;
 
 use schemars::JsonSchema;
 use serde::{de::DeserializeOwned, Serialize};

@@ -1811,3 +1811,205 @@ async fn search_chunks_validates_like_search_documents() {
     .await;
     assert_eq!(body["result"]["isError"], true, "{body}");
 }
+
+// ---------------------------------------------------------------------------
+// Workspace procedures: the browser app's tree and document side views.
+// ---------------------------------------------------------------------------
+
+/// The tree lists a folder directly before its contents, and a tag filter
+/// keeps only matching documents plus the folders that hold them.
+#[tokio::test]
+#[ignore]
+async fn workspace_tree_orders_rows_and_honours_a_tag_filter() {
+    let (addr, secret) = spawn_app().await;
+    let jwt = forge_jwt(&secret, TEST_EMAIL);
+    let client = reqwest::Client::new();
+
+    // Already there on a re-run, which is fine.
+    let _ = rpc_call(
+        &client,
+        addr,
+        &jwt,
+        "create_tag",
+        json!({ "name": "ws-tree-tag" }),
+    )
+    .await;
+
+    for (path, tags) in [
+        ("/ws-tree/a/inner.md", json!(["ws-tree-tag"])),
+        ("/ws-tree/a.md", json!([])),
+    ] {
+        let _ = rpc_call(
+            &client,
+            addr,
+            &jwt,
+            "rm",
+            json!({ "document": { "path": path } }),
+        )
+        .await;
+        let created = rpc_call(
+            &client,
+            addr,
+            &jwt,
+            "create_document",
+            json!({ "path": path, "content": "x", "tags": tags }),
+        )
+        .await;
+        assert!(created["error"].is_null(), "create {path}: {created}");
+    }
+
+    let tree = rpc_call(&client, addr, &jwt, "get_tree", json!({})).await;
+    let paths: Vec<&str> = tree["result"]["rows"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|r| r["path"].as_str().unwrap())
+        .filter(|p| p.starts_with("/ws-tree"))
+        .collect();
+    assert_eq!(
+        paths,
+        [
+            "/ws-tree",
+            "/ws-tree/a",
+            "/ws-tree/a/inner.md",
+            "/ws-tree/a.md"
+        ]
+    );
+
+    let filtered = rpc_call(
+        &client,
+        addr,
+        &jwt,
+        "get_tree",
+        json!({ "tags": ["ws-tree-tag", "no-such-tag"] }),
+    )
+    .await;
+    let rows = filtered["result"]["rows"].as_array().unwrap();
+    assert!(rows.iter().any(|r| r["path"] == "/ws-tree/a/inner.md"));
+    assert!(rows
+        .iter()
+        .any(|r| r["path"] == "/ws-tree/a" && r["is_folder"] == true));
+    assert!(!rows.iter().any(|r| r["path"] == "/ws-tree/a.md"));
+    let applied = filtered["result"]["filter_tags"].as_array().unwrap();
+    assert_eq!(applied.len(), 1, "the unknown tag is dropped: {applied:?}");
+}
+
+/// An edit is a version; restoring an older one brings its content back, and backlinks find the referencing document.
+#[tokio::test]
+#[ignore]
+async fn workspace_versions_restore_and_backlinks() {
+    let (addr, secret) = spawn_app().await;
+    let jwt = forge_jwt(&secret, TEST_EMAIL);
+    let client = reqwest::Client::new();
+
+    for path in ["/ws-doc/target.md", "/ws-doc/linker.md"] {
+        let _ = rpc_call(
+            &client,
+            addr,
+            &jwt,
+            "rm",
+            json!({ "document": { "path": path } }),
+        )
+        .await;
+    }
+    let target = rpc_call(
+        &client,
+        addr,
+        &jwt,
+        "create_document",
+        json!({ "path": "/ws-doc/target.md", "content": "first" }),
+    )
+    .await;
+    let target_id = target["result"]["id"].as_str().unwrap().to_string();
+    // Creating records no version; each edit through the room does.
+    for content in ["second\nline", "third"] {
+        let replaced = rpc_call(
+            &client,
+            addr,
+            &jwt,
+            "replace_document_content",
+            json!({ "document": { "id": target_id }, "content": content }),
+        )
+        .await;
+        assert!(replaced["error"].is_null(), "{replaced}");
+    }
+
+    let listed = rpc_call(
+        &client,
+        addr,
+        &jwt,
+        "list_document_versions",
+        json!({ "document": { "id": target_id } }),
+    )
+    .await;
+    let versions = listed["result"]["versions"].as_array().unwrap().clone();
+    assert!(versions.len() >= 2, "{listed}");
+    assert!(
+        versions[0]["seq"].as_i64() > versions[1]["seq"].as_i64(),
+        "newest first"
+    );
+    let oldest = versions.last().unwrap()["id"].as_str().unwrap().to_string();
+
+    let restored = rpc_call(
+        &client,
+        addr,
+        &jwt,
+        "restore_document_version",
+        json!({ "version_id": oldest }),
+    )
+    .await;
+    assert_eq!(
+        restored["result"]["path"], "/ws-doc/target.md",
+        "{restored}"
+    );
+    let now = rpc_call(
+        &client,
+        addr,
+        &jwt,
+        "get_document",
+        json!({ "document": { "id": target_id } }),
+    )
+    .await;
+    assert_eq!(now["result"]["content"], "second\nline");
+
+    let missing = rpc_call(
+        &client,
+        addr,
+        &jwt,
+        "restore_document_version",
+        json!({ "version_id": "00000000-0000-0000-0000-000000000001" }),
+    )
+    .await;
+    assert_eq!(missing["error"]["code"], -32000);
+
+    rpc_call(
+        &client,
+        addr,
+        &jwt,
+        "create_document",
+        json!({ "path": "/ws-doc/linker.md", "content": format!("see [t](ref:doc:{target_id})") }),
+    )
+    .await;
+    let backlinks = rpc_call(
+        &client,
+        addr,
+        &jwt,
+        "list_document_backlinks",
+        json!({ "document": { "path": "/ws-doc/target.md" } }),
+    )
+    .await;
+    assert_eq!(
+        backlinks["result"]["backlinks"][0]["path"],
+        "/ws-doc/linker.md"
+    );
+
+    let chunks = rpc_call(
+        &client,
+        addr,
+        &jwt,
+        "list_document_chunks",
+        json!({ "document": { "path": "/ws-doc/target.md" } }),
+    )
+    .await;
+    assert!(chunks["result"]["chunks"].is_array(), "{chunks}");
+}

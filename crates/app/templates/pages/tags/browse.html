@@ -34,9 +34,6 @@
         {% for doc in docs %}
         <li class="tags-browse__doc">
             <a href="/files{{ doc.path }}"
-               hx-get="/files{{ doc.path }}"
-               hx-target="#main-content"
-               hx-push-url="true"
                class="tags-browse__doc-link">
                 <span class="tags-browse__doc-name">{{ doc.name }}</span>
                 <span class="tags-browse__doc-path">{{ doc.path }}</span>

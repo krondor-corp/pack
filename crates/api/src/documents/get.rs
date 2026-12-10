@@ -18,7 +18,7 @@ impl crate::Method for GetDocument {
     type Output = GetDocumentOutput;
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema, PartialEq)]
 pub struct GetDocumentOutput {
     pub id: String,
     pub path: String,
