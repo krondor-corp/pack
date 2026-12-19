@@ -123,6 +123,31 @@ impl ApiKey {
         Ok((row, raw_token))
     }
 
+    /// Make sure a key with this exact token exists for `user_id`, with no
+    /// profile. For the local dev seed only, which needs a token that is
+    /// known ahead of time; every real key comes from [`ApiKey::mint`].
+    /// Does nothing if the token is already there (revoked or not).
+    pub async fn ensure(
+        db: &Database,
+        user_id: Uuid,
+        name: &str,
+        raw_token: &str,
+    ) -> Result<(), sqlx::Error> {
+        let hash = Sha256::digest(raw_token.as_bytes()).to_vec();
+        let prefix: String = raw_token.chars().take(DISPLAY_PREFIX_LEN).collect();
+        sqlx::query(
+            "INSERT INTO api_keys (user_id, name, token_hash, prefix) \
+             VALUES ($1, $2, $3, $4) ON CONFLICT (token_hash) DO NOTHING",
+        )
+        .bind(user_id)
+        .bind(name)
+        .bind(&hash)
+        .bind(&prefix)
+        .execute(&**db)
+        .await?;
+        Ok(())
+    }
+
     /// Verify a raw bearer token. Returns the owning user and the (tag-hydrated)
     /// key if valid + not revoked. Updates `last_used_at` best-effort.
     pub async fn verify(

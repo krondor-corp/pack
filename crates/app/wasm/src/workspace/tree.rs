@@ -2,6 +2,7 @@
 //! in-place folder tag editor. The parent owns the data and the dialogs;
 //! this draws rows and reports what the user asked for.
 
+use pack_api::skills;
 use pack_api::workspace::{GetTreeOutput, TreeRow};
 use wasm_bindgen::JsCast;
 use yew::prelude::*;
@@ -264,8 +265,15 @@ pub fn tree(props: &TreeProps) -> Html {
                            draggable="true" tabindex="-1"
                            data-path={row.path.clone()} data-kind="file"
                            {style} {onclick}>
-                            { icon_class("file-text", "0.6", "tree-item__icon") }
-                            <span class="tree-item__name">{ &row.name }</span>
+                            // A skill has its own icon, and shows its name
+                            // without the extension that makes it one.
+                            if let Some(stem) = skills::file_stem(&row.path) {
+                                { icon_class("zap", "0.6", "tree-item__icon") }
+                                <span class="tree-item__name">{ stem }</span>
+                            } else {
+                                { icon_class("file-text", "0.6", "tree-item__icon") }
+                                <span class="tree-item__name">{ &row.name }</span>
+                            }
                         </a>
                     }
                 }

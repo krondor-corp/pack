@@ -62,6 +62,7 @@ impl Procedure for ListDocuments {
             ctx.user.id(),
             &ListDocumentsQuery {
                 under: under.as_ref(),
+                name_suffix: None,
                 tags: &tags,
                 match_all: self.match_mode == Some(TagMatch::All),
                 sort_by: match self.sort_by.unwrap_or(SortBy::Path) {

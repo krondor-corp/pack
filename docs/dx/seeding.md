@@ -72,11 +72,24 @@ index backlog; chunks and embeddings are produced by the drain the next time
 the server runs (`make dev`), and vectors need a valid `VOYAGE_API_KEY`. A
 freshly-seeded database has documents and tags but no chunks until then.
 
+## The dev API key
+
+`bin/db.sh` passes `PACK_DEV_API_KEY` (the fixed `DEV_API_KEY` from
+`bin/config`) to the seed, which gives the admin an API key with exactly that
+token. It is what `make mcp-dev` hands to Claude Code, so a local agent can
+call the dev app's `/mcp` without a login. The token is public on purpose:
+it exists only in databases seeded through `bin/db.sh`. Run without the
+variable, the seed makes no key.
+
+The corpus also holds one user skill, `/reading-log.skill.md`, so the
+dev app has a skill of the user's own to serve beside the built-ins.
+
 ## Idempotency
 
 - **Users** — matched by email; name/admin drift is patched, admins re-approved.
 - **Tags** — matched by name; existing tags are left untouched (color edits in
   `TAGS` won't overwrite a tag that already exists).
+- **Dev API key** — matched by token; an existing one is left alone.
 - **Documents** — `FsNode::write` upserts by path, so re-seeding rewrites
   content (bumping `document_version` history) rather than duplicating.
   A document whose content is unchanged keeps its `source_version` and is not

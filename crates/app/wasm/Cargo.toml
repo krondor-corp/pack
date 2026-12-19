@@ -45,7 +45,7 @@ serde_json = { workspace = true, optional = true }
 web-sys = { version = "0.3", features = [
     "Clipboard", "DataTransfer", "Document", "DomTokenList", "DragEvent", "Element", "Event",
     "EventSource", "EventTarget", "Headers", "History", "HtmlDialogElement", "HtmlElement",
-    "HtmlInputElement", "KeyboardEvent", "Location", "MediaQueryList", "MessageEvent",
+    "HtmlInputElement", "HtmlTextAreaElement", "KeyboardEvent", "Location", "MediaQueryList", "MessageEvent",
     "MouseEvent", "Navigator", "NodeList", "Request", "RequestInit", "Response", "Storage",
     "VisibilityState", "Window",
 ], optional = true }

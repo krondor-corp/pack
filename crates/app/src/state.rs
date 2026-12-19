@@ -5,7 +5,7 @@ use crate::fs::refs::{DocResolver, DocSearch, RefEntity, RefRegistry, RefSearchR
 use axum::extract::FromRef;
 
 use crate::ai_ml::{Ai, AiSetupError};
-use crate::config::Config;
+use crate::config::{AuthConfig, Config};
 use crate::db::Database;
 use crate::events::EventBus;
 use crate::fs::sync::DocSyncManager;
@@ -18,8 +18,7 @@ pub struct AppState {
     pub database: Database,
     pub listen_address: SocketAddr,
     pub host_name: String,
-    pub google_client_id: String,
-    pub google_client_secret: String,
+    pub auth: AuthConfig,
     pub service_secret: String,
     pub docs_url: Option<String>,
     pub events: EventBus,
@@ -79,6 +78,10 @@ impl AppState {
                 pack_api::documents::replace::NAME,
                 pack_api::documents::insert::NAME,
                 pack_api::documents::section::NAME,
+                // list_skills tells an agent what skills exist and whether
+                // each is served; set_skill publishes one.
+                pack_api::skills::list::NAME,
+                pack_api::skills::set::NAME,
                 pack_api::tags::list::NAME,
                 // get_tags pairs with update_document's replace-semantics
                 // `tags`: agents read a node's tags before replacing them.
@@ -90,8 +93,7 @@ impl AppState {
             database,
             listen_address: config.listen_address,
             host_name: config.host_name.clone(),
-            google_client_id: config.google_client_id.clone(),
-            google_client_secret: config.google_client_secret.clone(),
+            auth: config.auth.clone(),
             service_secret: config.service_secret.clone(),
             docs_url: config.docs_url.clone(),
             events,

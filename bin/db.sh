@@ -120,7 +120,7 @@ setup)
     ensure_database "$DB_NAME"
     run_migrations "$DB_URL"
     echo "Running seed..."
-    DATABASE_URL="$DB_URL" \
+    DATABASE_URL="$DB_URL" PACK_DEV_API_KEY="$DEV_API_KEY" \
         cargo run --bin seed --manifest-path "$PROJECT_DIR/Cargo.toml" -- all
     echo -e "${GREEN}Setup complete: $DB_NAME${NC}"
     ;;
@@ -141,7 +141,7 @@ seed)
     ensure_server
     ensure_database "$DB_NAME"
     run_migrations "$DB_URL"
-    DATABASE_URL="$DB_URL" \
+    DATABASE_URL="$DB_URL" PACK_DEV_API_KEY="$DEV_API_KEY" \
         cargo run --bin seed --manifest-path "$PROJECT_DIR/Cargo.toml" -- all
     echo -e "${GREEN}Seeding complete${NC}"
     ;;
@@ -155,7 +155,7 @@ reset)
     ensure_database "$DB_NAME"
     run_migrations "$DB_URL"
     echo "Running seed..."
-    DATABASE_URL="$DB_URL" \
+    DATABASE_URL="$DB_URL" PACK_DEV_API_KEY="$DEV_API_KEY" \
         cargo run --bin seed --manifest-path "$PROJECT_DIR/Cargo.toml" -- all
     echo -e "${GREEN}Reset complete${NC}"
     ;;

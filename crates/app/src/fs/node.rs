@@ -226,7 +226,6 @@ impl FsNode {
         if path.as_str() == "/" {
             return Err(FsError::InvalidPath("cannot write to root".into()));
         }
-
         let mut tx = db.begin().await?;
 
         let parent_id = match path.parent() {
@@ -296,7 +295,6 @@ impl FsNode {
                 "cannot create a document at root".into(),
             ));
         }
-
         let mut tx = db.begin().await?;
 
         let parent_id = match path.parent() {
@@ -347,7 +345,12 @@ impl FsNode {
         const FILTER: &str = "user_id = $1 AND type = 'document' \
              AND ($2::text IS NULL OR path LIKE $2) \
              AND (cardinality($3::text[]) = 0 \
-                  OR (CASE WHEN $4 THEN effective_tags @> $3 ELSE effective_tags && $3 END))";
+                  OR (CASE WHEN $4 THEN effective_tags @> $3 ELSE effective_tags && $3 END)) \
+             AND ($5::text IS NULL OR name LIKE $5)";
+
+        let suffix = query
+            .name_suffix
+            .map(|suffix| format!("%{}", escape_like(suffix)));
 
         let total: i64 = sqlx::query_scalar(&format!(
             "SELECT COUNT(*) FROM fs_node_with_tags WHERE {FILTER}"
@@ -356,16 +359,18 @@ impl FsNode {
         .bind(&prefix)
         .bind(query.tags)
         .bind(query.match_all)
+        .bind(&suffix)
         .fetch_one(&**db)
         .await?;
 
         let rows = sqlx::query_as::<_, FsNode>(&format!(
-            "SELECT * FROM fs_node_with_tags WHERE {FILTER} ORDER BY {order} LIMIT $5 OFFSET $6"
+            "SELECT * FROM fs_node_with_tags WHERE {FILTER} ORDER BY {order} LIMIT $6 OFFSET $7"
         ))
         .bind(user_id)
         .bind(&prefix)
         .bind(query.tags)
         .bind(query.match_all)
+        .bind(&suffix)
         .bind(query.limit)
         .bind(query.offset)
         .fetch_all(&**db)
@@ -508,7 +513,6 @@ impl FsNode {
         if path.as_str() == "/" {
             return Err(FsError::InvalidPath("cannot remove root".into()));
         }
-
         let mut tx = db.begin().await?;
 
         let node = Self::resolve_with(&mut *tx, path, user_id)
@@ -567,7 +571,6 @@ impl FsNode {
         if src.as_str() == "/" || dst.as_str() == "/" {
             return Err(FsError::InvalidPath("cannot move root".into()));
         }
-
         if dst.starts_with(&format!("{src}/")) {
             return Err(FsError::InvalidPath(
                 "cannot move into a subdirectory of itself".into(),
@@ -588,7 +591,6 @@ impl FsNode {
         {
             return Err(FsError::AlreadyExists(dst.to_string()));
         }
-
         let parent_id = match dst.parent() {
             Some(parent) => Self::ensure_folder(&mut tx, &parent, user_id).await?,
             None => None,
@@ -1029,6 +1031,8 @@ pub enum DocumentSort {
 #[derive(Debug, Clone, Copy)]
 pub struct ListDocumentsQuery<'a> {
     pub under: Option<&'a FsPath>,
+    /// Only documents whose name ends with this, such as an extension.
+    pub name_suffix: Option<&'a str>,
     pub tags: &'a [String],
     pub match_all: bool,
     pub sort_by: DocumentSort,

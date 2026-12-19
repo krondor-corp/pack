@@ -87,8 +87,16 @@ renames; paths don't.
 - **Don't fabricate taxonomy.** Use existing tags (your key's profile stamp
   handles provenance); humans curate the registry.
 
-## Skill
+## Skills
 
+- Skills are served over MCP as prompts (`prompts/list`, `prompts/get`):
+  Pack's built-in ones, plus the user's own published ones. A user's skill
+  is a document named `<name>.skill.md`, anywhere in their pack, whose
+  frontmatter holds
+  `name`, `description` and `published: true`; `list_skills` gives each
+  one's state and `set_skill` changes it.
+- The built-in skills are also listed at
+  `{{ host_name }}/.well-known/agent-skills/index.json`.
 - A pullable Agent Skills file (Claude Code and compatible):
   `curl -fsSL {{ host_name }}/skill.md -o ~/.claude/skills/pack/SKILL.md`
   (create the directory first; then the `pack` skill loads on demand).

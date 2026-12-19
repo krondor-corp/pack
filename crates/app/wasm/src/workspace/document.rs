@@ -2,6 +2,7 @@
 //! backlinks, history) and the tag editor.
 
 use pack_api::documents::{DocumentRef, GetDocument, GetDocumentOutput, Mv, UpdateDocument};
+use pack_api::skills::{self, ListSkills, SetSkill, SkillEntry, SkillStatus};
 use pack_api::workspace::{
     Backlink, ChunkRow, ListDocumentBacklinks, ListDocumentChunks, ListDocumentVersions,
     RestoreDocumentVersion, VersionRow,
@@ -38,6 +39,13 @@ pub fn document_pane(props: &DocumentProps) -> Html {
     let loaded = use_state(|| Loaded::Loading);
     // Bumped to re-read the document (after a restore).
     let reload = use_state(|| 0u32);
+    // Counts changes to the frontmatter made elsewhere (an agent, another
+    // tab), so the fields that show it are read again.
+    let frontmatter_changes = use_state(|| 0u32);
+    let on_frontmatter = {
+        let changes = frontmatter_changes.clone();
+        Callback::from(move |_| changes.set(*changes + 1))
+    };
 
     // The path the pane wants, so a slow answer for a document the user
     // has already left is dropped.
@@ -206,6 +214,10 @@ pub fn document_pane(props: &DocumentProps) -> Html {
                 { tab(View::History, "history", "History", "Version history") }
             </nav>
         </div>
+        if skills::is_skill_path(&doc.path) {
+            <SkillFields key={doc.path.clone()} path={doc.path.clone()} locked={doc.locked}
+                         epoch={(*reload, *frontmatter_changes)} />
+        }
         {
             match view {
                 View::Edit => html! {
@@ -218,7 +230,8 @@ pub fn document_pane(props: &DocumentProps) -> Html {
                                        .cloned().collect::<Vec<_>>().join(",")} />
                     </div>
                     <Editor key={doc.id.clone()} id={doc.id.clone()} content={doc.content.clone()}
-                            locked={doc.locked} on_status={props.on_status.clone()} {on_open_doc} />
+                            locked={doc.locked} on_status={props.on_status.clone()} {on_open_doc}
+                            fields_shown={skills::is_skill_path(&doc.path)} {on_frontmatter} />
                     </>
                 },
                 View::Chunks => html! { <Chunks id={doc.id.clone()} /> },
@@ -232,6 +245,193 @@ pub fn document_pane(props: &DocumentProps) -> Html {
             }
         }
         </>
+    }
+}
+
+// ---------- skill ----------
+
+#[derive(Properties, PartialEq)]
+struct SkillFieldsProps {
+    /// The skill's document.
+    path: String,
+    locked: bool,
+    /// Changes when the frontmatter may have changed underneath (a version
+    /// restored, an edit made elsewhere): the fields are read again.
+    epoch: (u32, u32),
+}
+
+/// Over a skill's document: the name and description its
+/// frontmatter holds, and whether it is published. The editor below shows
+/// the rest of the document.
+#[function_component(SkillFields)]
+fn skill_fields(props: &SkillFieldsProps) -> Html {
+    let entry = use_state(|| Option::<SkillEntry>::None);
+    // What the inputs hold, which is the entry's until the user types.
+    let name = use_state(String::new);
+    let description = use_state(String::new);
+    let error = use_state(|| Option::<String>::None);
+    // A field the user has typed in and not yet committed keeps what they
+    // typed when the skill is read again.
+    let name_typed = use_mut_ref(|| false);
+    let description_typed = use_mut_ref(|| false);
+
+    let show = {
+        let (entry, name, description) = (entry.clone(), name.clone(), description.clone());
+        let (name_typed, description_typed) = (name_typed.clone(), description_typed.clone());
+        Callback::from(move |skill: SkillEntry| {
+            if !*name_typed.borrow() {
+                name.set(skill.name.clone());
+            }
+            if !*description_typed.borrow() {
+                description.set(skill.description.clone());
+            }
+            entry.set(Some(skill));
+        })
+    };
+    {
+        let show = show.clone();
+        use_effect_with((props.path.clone(), props.epoch), move |(path, _)| {
+            let path = path.clone();
+            spawn_local(async move {
+                if let Ok(out) = call(&ListSkills {}).await {
+                    let found = out
+                        .skills
+                        .into_iter()
+                        .find(|s| s.path.as_deref() == Some(path.as_str()));
+                    if let Some(skill) = found {
+                        show.emit(skill);
+                    }
+                }
+            });
+        });
+    }
+    let set = {
+        let (path, show, error) = (props.path.clone(), show.clone(), error.clone());
+        Callback::from(move |change: SetSkill| {
+            let (show, error) = (show.clone(), error.clone());
+            let change = SetSkill {
+                path: path.clone(),
+                ..change
+            };
+            spawn_local(async move {
+                match call(&change).await {
+                    Ok(skill) => {
+                        error.set(None);
+                        show.emit(skill);
+                    }
+                    Err(e) => error.set(Some(e)),
+                }
+            });
+        })
+    };
+
+    let Some(skill) = &*entry else {
+        return html! {};
+    };
+    let name_ok = skills::is_valid_name(&name);
+    let description_ok = !description.trim().is_empty()
+        && description.trim().chars().count() <= skills::MAX_DESCRIPTION_CHARS;
+    let name_taken = skill.status == SkillStatus::NameTaken && *name == skill.name;
+    // Something the two fields do not show, such as frontmatter that is
+    // not YAML.
+    let other_problem = (skill.status == SkillStatus::Incomplete && name_ok && description_ok)
+        .then(|| skill.problem.clone())
+        .flatten();
+    let can_publish =
+        matches!(skill.status, SkillStatus::Published | SkillStatus::Draft) || skill.published;
+
+    let on_name_input = {
+        let (name, typed) = (name.clone(), name_typed.clone());
+        Callback::from(move |e: InputEvent| {
+            if let Some(input) = e.target_dyn_into::<web_sys::HtmlInputElement>() {
+                *typed.borrow_mut() = true;
+                name.set(input.value());
+            }
+        })
+    };
+    let on_name_change = {
+        let (name, set, saved) = (name.clone(), set.clone(), skill.name.clone());
+        let typed = name_typed.clone();
+        Callback::from(move |_: Event| {
+            if *name == saved {
+                *typed.borrow_mut() = false;
+            } else if skills::is_valid_name(&name) {
+                // Committed: the answer is what the field shows from here.
+                *typed.borrow_mut() = false;
+                set.emit(SetSkill {
+                    name: Some((*name).clone()),
+                    ..Default::default()
+                });
+            }
+        })
+    };
+    let on_description_input = {
+        let (description, typed) = (description.clone(), description_typed.clone());
+        Callback::from(move |e: InputEvent| {
+            if let Some(input) = e.target_dyn_into::<web_sys::HtmlTextAreaElement>() {
+                *typed.borrow_mut() = true;
+                description.set(input.value());
+            }
+        })
+    };
+    let on_description_change = {
+        let (description, set, saved) =
+            (description.clone(), set.clone(), skill.description.clone());
+        let typed = description_typed.clone();
+        Callback::from(move |_: Event| {
+            let text = description.trim();
+            if text == saved {
+                *typed.borrow_mut() = false;
+            } else if text.chars().count() <= skills::MAX_DESCRIPTION_CHARS {
+                *typed.borrow_mut() = false;
+                set.emit(SetSkill {
+                    description: Some(text.to_string()),
+                    ..Default::default()
+                });
+            }
+        })
+    };
+    let on_publish = {
+        let (set, published) = (set.clone(), skill.published);
+        Callback::from(move |_: Event| {
+            set.emit(SetSkill {
+                published: Some(!published),
+                ..Default::default()
+            });
+        })
+    };
+
+    html! {
+        <section class="skill" aria-label="Skill">
+            <label class="skill__label" for="skill-name">{ "Name" }</label>
+            <input id="skill-name" class="skill__input skill__input--name" type="text"
+                   autocomplete="off" spellcheck="false" placeholder="trip-note"
+                   value={(*name).clone()} disabled={props.locked}
+                   aria-invalid={(!name_ok || name_taken).to_string()}
+                   oninput={on_name_input} onchange={on_name_change} />
+            <label class="skill__publish">
+                <input type="checkbox" role="switch" checked={skill.published}
+                       disabled={props.locked || !can_publish} onchange={on_publish} />
+                { "Published" }
+            </label>
+            <label class="skill__label skill__label--top" for="skill-description">
+                { "Description" }
+            </label>
+            <textarea id="skill-description" class="skill__input skill__input--description"
+                      rows="2" placeholder="What it does, and when to use it"
+                      value={(*description).clone()} disabled={props.locked}
+                      aria-invalid={(!description_ok).to_string()}
+                      oninput={on_description_input} onchange={on_description_change} />
+            if name_taken {
+                <p class="skill__problem">{ "Another skill has this name" }</p>
+            }
+            if let Some(problem) = other_problem {
+                <p class="skill__problem">{ problem }</p>
+            }
+            if let Some(message) = &*error {
+                <p class="skill__problem">{ message }</p>
+            }
+        </section>
     }
 }
 

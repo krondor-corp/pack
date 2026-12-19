@@ -14,7 +14,8 @@ A procedure is a transport-neutral `params -> result` operation
   islands (session cookie) and the CLI (API key).
 - **`POST /mcp`** — an opt-in catalogue of procedures wrapped as MCP tools
   (`initialize` / `tools/list` / `tools/call`, envelope with
-  `content`/`structuredContent`/`isError`). Consumed by Claude Desktop,
+  `content`/`structuredContent`/`isError`), plus skills as prompts
+  (`prompts/list` / `prompts/get`, see [Skills](#skills)). Consumed by Claude Desktop,
   Cursor, and other agents.
 
 Wire shapes live in the `pack-api` crate, shared by server, CLI, and
@@ -58,6 +59,36 @@ Tag semantics that matter to agents: `update_document`'s `tags` replaces; folder
 inherited by everything inside via `effective_tags`; tags must already exist
 in the registry — unknown names are rejected, there is no auto-create on
 write.
+
+## Skills
+
+A skill is a guide in the [Agent Skills](https://agentskills.io)
+format: frontmatter with a kebab-case `name` and a `description`, then the
+instructions. `crates/app/src/skills/` owns them. There are two kinds:
+
+- **Built-in** — Pack's own, in the repo's root `skills/<name>/SKILL.md`,
+  compiled into the binary (add the folder and a line in `BUILTIN_FILES`).
+- **User** — a document in the user's pack named `<name>.skill.md`, in any
+  folder. The extension is reserved: a document with it is a skill. It is
+  served once its frontmatter has a `name`, a `description` and
+  `published: true`. `list_skills` gives each skill document's state
+  (`published`, `draft`, `incomplete`, `name_taken`) and `set_skill` sets
+  the three fields without touching the text. In the app the file tree
+  gives a skill its own icon, its document pane shows the fields with a Published
+  switch, and the editor shows the text after the frontmatter.
+
+`/mcp` serves both as **prompts** (`prompts/list`, `prompts/get`), which
+clients show as slash commands (`/mcp__pack__<name>` in Claude Code). A
+prompt takes no arguments and is the instructions alone, as one user
+message. The list is per caller: the built-ins plus that user's own skills;
+a name is one skill, so a user skill named like a built-in, or like one
+earlier by path, is left out. There is no `listChanged`
+notification (the transport is POST-only), so a client sees a new skill the
+next time it lists prompts, usually on reconnect.
+
+Only the built-ins are public: they are listed on
+`/.well-known/agent-skills/index.json` (see [dx/mcp](../dx/mcp.md)). A
+user's skills never leave `/mcp`.
 
 ## Agents as first-class writers
 

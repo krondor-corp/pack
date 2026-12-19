@@ -9,6 +9,7 @@
 pub mod auth;
 pub mod documents;
 pub mod search;
+pub mod skills;
 pub mod tags;
 pub mod workspace;
 

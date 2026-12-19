@@ -428,10 +428,17 @@ fn row_menu(props: &RowMenuProps) -> Html {
         })
     };
 
+    let new_skill = |folder: &str| {
+        MenuChoice::Dialog(DialogKind::NewSkill {
+            folder: folder.to_string(),
+        })
+    };
+
     let items = match &props.menu.row {
         None => html! {
             <>
             { item("file-plus", "New document", new_document("/")) }
+            { item("file-plus", "New skill", new_skill("/")) }
             { item("folder-plus", "New folder", new_folder("/")) }
             </>
         },
@@ -442,6 +449,7 @@ fn row_menu(props: &RowMenuProps) -> Html {
                 if row.is_folder {
                     { item("tag", "Edit tags", MenuChoice::EditTags(path.clone())) }
                     { item("file-plus", "New document inside", new_document(&path)) }
+                    { item("file-plus", "New skill inside", new_skill(&path)) }
                     { item("folder-plus", "New folder inside", new_folder(&path)) }
                 }
                 { item("pencil", "Rename", MenuChoice::Dialog(DialogKind::Rename { path: path.clone() })) }

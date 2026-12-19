@@ -4,7 +4,7 @@
 
 use std::collections::HashMap;
 
-use pack_app::auth::{User, UserPatch};
+use pack_app::auth::{ApiKey, User, UserPatch};
 use pack_app::db::types::Email;
 use pack_app::db::Database;
 use pack_app::fs::tags::{parse as parse_tag, TagDefinition};
@@ -94,6 +94,12 @@ struct DocSeed {
 /// Cross-references are encoded in the source as `{{REF:/path/to/doc.md}}`
 /// sentinels and substituted with `ref:doc:<uuid>` after first-pass writes.
 const CORPUS: &[DocSeed] = &[
+    // A published user skill: the app serves it to agents as an MCP prompt.
+    DocSeed {
+        path: "/reading-log.skill.md",
+        content: include_str!("../../../fixtures/seed/notes/reading-log.skill.md"),
+        tags: &[],
+    },
     DocSeed {
         path: "/intro.md",
         content: include_str!("../../../fixtures/seed/notes/intro.md"),
@@ -209,6 +215,26 @@ async fn run(db: &Database) -> anyhow::Result<()> {
         .id();
     seed_tags(db, user_id).await?;
     seed_corpus(db, user_id).await?;
+    seed_dev_api_key(db, user_id).await?;
+    Ok(())
+}
+
+/// The variable `bin/db.sh` passes the dev API key in.
+const DEV_API_KEY_VAR: &str = "PACK_DEV_API_KEY";
+
+/// Give the admin the API key named by `PACK_DEV_API_KEY`, so a local agent
+/// can reach this database's app over `/mcp` without a login (`make
+/// mcp-dev`). Only `bin/db.sh` sets the variable; without it no key is made.
+async fn seed_dev_api_key(db: &Database, user_id: uuid::Uuid) -> anyhow::Result<()> {
+    let Ok(token) = std::env::var(DEV_API_KEY_VAR) else {
+        return Ok(());
+    };
+    anyhow::ensure!(
+        token.starts_with("pk_"),
+        "{DEV_API_KEY_VAR} must start with pk_"
+    );
+    ApiKey::ensure(db, user_id, "local dev (seed)", &token).await?;
+    tracing::info!("dev api key ready");
     Ok(())
 }
 

@@ -2,6 +2,7 @@
 //! Each does its own request and reports what changed.
 
 use pack_api::documents::{CreateDocument, DocumentRef, Mkdir, Mv, Rm};
+use pack_api::skills;
 use wasm_bindgen::JsCast;
 use wasm_bindgen_futures::spawn_local;
 use yew::prelude::*;
@@ -16,6 +17,10 @@ pub enum DialogKind {
         folder: String,
     },
     NewFolder {
+        folder: String,
+    },
+    /// A new skill, offered inside `folder`.
+    NewSkill {
         folder: String,
     },
     Rename {
@@ -49,8 +54,24 @@ fn prefill(folder: &str) -> String {
     }
 }
 
-async fn run(kind: DialogKind, value: String) -> Result<Outcome, String> {
+async fn run(kind: DialogKind, value: String, extra: String) -> Result<Outcome, String> {
     match kind {
+        DialogKind::NewSkill { .. } => {
+            let (path, name) = skills::place(&value)?;
+            if extra.trim().chars().count() > skills::MAX_DESCRIPTION_CHARS {
+                return Err(format!(
+                    "At most {} characters",
+                    skills::MAX_DESCRIPTION_CHARS
+                ));
+            }
+            let created = call(&CreateDocument {
+                path,
+                content: Some(skills::template(&name, &extra)),
+                tags: None,
+            })
+            .await?;
+            Ok(Outcome::Created(created.path))
+        }
         DialogKind::NewDocument { .. } => {
             let path = model::normalize_new_path(&value, "Document")?;
             let created = call(&CreateDocument {
@@ -101,11 +122,21 @@ pub struct DialogProps {
 pub fn dialog(props: &DialogProps) -> Html {
     let node = use_node_ref();
     let input = use_node_ref();
+    // The second field, for the one dialog that has two.
+    let extra = use_node_ref();
     let primary = use_node_ref();
     let error = use_state(|| Option::<String>::None);
     let busy = use_state(|| false);
 
+    let placeholder = match &props.kind {
+        DialogKind::NewSkill { .. } => "trip-note",
+        DialogKind::Rename { .. } => "",
+        _ => "folder/name.md",
+    };
     let (title, label, initial, note, submit_label) = match &props.kind {
+        DialogKind::NewSkill { folder } => {
+            ("New skill", Some("Name"), prefill(folder), None, "Create")
+        }
         DialogKind::NewDocument { folder } => (
             "New document",
             Some("Path"),
@@ -139,11 +170,16 @@ pub fn dialog(props: &DialogProps) -> Html {
     // A <dialog> only becomes modal through its own method.
     {
         let (node, input, primary) = (node.clone(), input.clone(), primary.clone());
+        // The input starts with `initial` and is the user's from then on: a
+        // `value` attribute would put it back on every render, wiping what
+        // they typed when a refusal is shown.
+        let initial = initial.clone();
         use_effect_with((), move |_| {
             if let Some(dialog) = node.cast::<web_sys::HtmlDialogElement>() {
                 let _ = dialog.show_modal();
             }
             if let Some(input) = input.cast::<web_sys::HtmlInputElement>() {
+                input.set_value(&initial);
                 let _ = input.focus();
                 let end = input.value().len() as u32;
                 let _ = input.set_selection_range(end, end);
@@ -156,6 +192,7 @@ pub fn dialog(props: &DialogProps) -> Html {
 
     let submit = {
         let (kind, on_done, input) = (props.kind.clone(), props.on_done.clone(), input.clone());
+        let extra = extra.clone();
         let (error, busy) = (error.clone(), busy.clone());
         Callback::from(move |_: ()| {
             if *busy {
@@ -165,11 +202,15 @@ pub fn dialog(props: &DialogProps) -> Html {
                 .cast::<web_sys::HtmlInputElement>()
                 .map(|i| i.value())
                 .unwrap_or_default();
+            let extra_value = extra
+                .cast::<web_sys::HtmlTextAreaElement>()
+                .map(|t| t.value())
+                .unwrap_or_default();
             busy.set(true);
             let (kind, on_done, error, busy) =
                 (kind.clone(), on_done.clone(), error.clone(), busy.clone());
             spawn_local(async move {
-                match run(kind, value).await {
+                match run(kind, value, extra_value).await {
                     Ok(outcome) => on_done.emit(outcome),
                     Err(message) => {
                         error.set(Some(message));
@@ -210,8 +251,14 @@ pub fn dialog(props: &DialogProps) -> Html {
                 if let Some(label) = label {
                     <label class="dialog__label" for="workspace-dialog-input">{ label }</label>
                     <input id="workspace-dialog-input" class="dialog__input" type="text"
-                           autocomplete="off" ref={input} value={initial}
-                           placeholder={if title == "Rename" { "" } else { "folder/name.md" }} />
+                           autocomplete="off" ref={input}
+                           {placeholder} />
+                }
+                if matches!(props.kind, DialogKind::NewSkill { .. }) {
+                    <label class="dialog__label" for="workspace-dialog-extra">{ "Description" }</label>
+                    <textarea id="workspace-dialog-extra" class="dialog__input dialog__textarea"
+                              rows="3" ref={extra}
+                              placeholder="What it does, and when to use it"></textarea>
                 }
                 if let Some(note) = note {
                     <p class="dialog__note">{ note }</p>

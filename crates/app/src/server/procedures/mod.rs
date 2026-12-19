@@ -16,6 +16,7 @@
 pub mod auth;
 pub mod documents;
 pub mod search;
+pub mod skills;
 pub mod tags;
 pub mod workspace;
 
@@ -267,6 +268,8 @@ pub fn registry() -> ProcedureRegistry {
         .with::<documents::section::ReplaceDocumentSection>()
         .with::<search::documents::SearchDocuments>()
         .with::<search::chunks::SearchChunks>()
+        .with::<skills::list::ListSkills>()
+        .with::<skills::set::SetSkill>()
         .with::<tags::list::ListTags>()
         .with::<tags::get::GetTags>()
         .with::<tags::create::CreateTag>()

@@ -61,6 +61,12 @@ Note the global entry bakes the key in at `add` time — `${VAR}` expansion
 is a `.mcp.json`-only feature — so rotating the default key means
 re-running the `claude mcp add`.
 
+## The local dev server
+
+Everything above is about the production pack. For the app running from
+this checkout, `make dev` registers a second server, `pack-dev`, with a
+seeded dev key — see [local](./local.md#the-local-mcp-server-in-claude-code).
+
 ## Adding a new project
 
 1. Create the profile + mint a key in pack (`/settings/api-keys`).
@@ -76,9 +82,14 @@ The app codifies its own agent story (templated with the instance's
 
 - `GET /llms.txt` — llmstxt.org-shaped: connect info, tool sharp edges,
   agent conventions.
-- `GET /skill.md` — pullable Agent Skills file; install with
-  `curl -fsSL <host>/skill.md -o ~/.claude/skills/pack/SKILL.md`. Doctrine
-  ships with the product so it can't drift from the tools.
+- `GET /.well-known/agent-skills/index.json` — the Agent Skills discovery
+  index: every built-in skill with the URL and sha256 digest of its
+  `SKILL.md` (`/.well-known/agent-skills/<name>/SKILL.md`). Built-ins are
+  the repo's root `skills/<name>/SKILL.md`, compiled into the binary, so
+  `npx skills add krondor-corp/pack --skill <name>` reads the same files.
+- `GET /skill.md` — the built-in `pack` skill at its first address; install
+  with `curl -fsSL <host>/skill.md -o ~/.claude/skills/pack/SKILL.md`.
+  Doctrine ships with the product so it can't drift from the tools.
 
 ## Gotchas
 
