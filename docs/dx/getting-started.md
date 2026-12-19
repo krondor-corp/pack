@@ -36,7 +36,7 @@ cargo watch -w crates -w crates/app/static -w crates/app/templates -x 'run --bin
 
 ## Sign in
 
-Pack uses Google OAuth. In dev, the seeded admin (`al@krondor.org`) maps to a stable UUID. If you want to bypass OAuth entirely for local testing, forge a JWT against `SERVICE_SECRET` — see `.claude/skills/e2e/SKILL.md` for the exact payload.
+Locally, `make dev` turns on the dev login: open the app, keep the offered email (`al@krondor.org`, the seeded admin who owns the demo notes) or type any other, and you are in — see [local](./local.md#signing-in-locally). Production signs in with Google OAuth. For tests that should skip the login page entirely, forge a JWT against `SERVICE_SECRET` — see `.claude/skills/e2e/SKILL.md` for the exact payload.
 
 ## Write your first document
 

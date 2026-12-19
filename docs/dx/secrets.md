@@ -7,7 +7,9 @@ re-materialized on every `make dev`.
 
 ## Where secrets live
 
-App secrets (`VOYAGE_API_KEY`, `GOOGLE_O_AUTH_CLIENT_ID/SECRET`) live in a
+App secrets (`VOYAGE_API_KEY`; in production also
+`GOOGLE_O_AUTH_CLIENT_ID/SECRET` — local dev signs in with the dev login and
+needs no OAuth client) live in a
 **1Password Environment** per stage (`pack-development`, `pack-production`)
 and are referenced as `openv://NAME`. The `openv://` source runs
 `op environment read <id>` **once**, gets the whole Environment as dotenv,
@@ -51,12 +53,13 @@ Needs 1Password CLI ≥ `2.33` (`op environment` is beta).
 
 1. In the 1Password app: Developer → View Environments → **New environment** →
    `pack-<stage>`.
-2. Add the variables (names = env-var names): `VOYAGE_API_KEY`,
-   `GOOGLE_O_AUTH_CLIENT_ID`, `GOOGLE_O_AUTH_CLIENT_SECRET`.
+2. Add the variables (names = env-var names): `VOYAGE_API_KEY`, and for a
+   stage that signs in with Google, `GOOGLE_O_AUTH_CLIENT_ID` and
+   `GOOGLE_O_AUTH_CLIENT_SECRET`.
 3. Manage environment → **Copy environment ID** → paste into
    `[op.environments]` in `confit.toml` (replacing the `REVIEW_…`
    placeholder for that stage).
-4. Verify: `confit resolve env.dev.GOOGLE_O_AUTH_CLIENT_ID --reveal`, then
+4. Verify: `confit resolve env.dev.VOYAGE_API_KEY --reveal`, then
    `make dev`.
 
 ## Deploys

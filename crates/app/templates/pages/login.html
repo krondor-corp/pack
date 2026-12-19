@@ -14,10 +14,12 @@
         </div>
         <div class="space-y-1.5 text-center">
             <h1 class="uk-h4">Welcome back.</h1>
+            {% if google %}
             <p>
                 Don't have an account?
                 <a class="uk-link" href="/auth/google/login">Sign up</a>
             </p>
+            {% endif %}
         </div>
 
         <div class="mt-6 space-y-6">
@@ -28,6 +30,13 @@
             </div>
 
             <div class="grid gap-4">
+                {% if dev_trust %}
+                <a href="/auth/dev/login"
+                   class="uk-button uk-button-default uk-width-1-1 flex items-center justify-center">
+                    <span>Dev login</span>
+                </a>
+                {% endif %}
+                {% if google %}
                 <a href="/auth/google/login"
                    class="uk-button uk-button-default uk-width-1-1 flex items-center justify-center">
                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" class="w-5 h-5 mr-2">
@@ -35,6 +44,7 @@
                     </svg>
                     <span>Continue with Google</span>
                 </a>
+                {% endif %}
             </div>
 
             {% match docs_url %}

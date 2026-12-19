@@ -1,0 +1,45 @@
+{% extends "layouts/base.html" %}
+
+{% block title %}Dev login - Pack{% endblock %}
+
+{% block body %}
+<div class="flex min-h-screen items-center justify-center p-4 md:p-10">
+    <div class="w-full max-w-sm">
+        <div class="mb-6 flex justify-center">
+            <a href="/"
+               class="flex items-center gap-2 hover:opacity-80 transition-opacity">
+                <img src="/static/icon.svg" alt="Pack" class="h-12" />
+                <span class="text-2xl font-bold">pack</span>
+            </a>
+        </div>
+        <div class="space-y-1.5 text-center">
+            <h1 class="uk-h4">Dev login</h1>
+            <p class="text-destructive uk-text-sm">
+                Development only. If you see this in production, something is
+                wrong: fix it immediately.
+            </p>
+        </div>
+
+        <form method="post" action="/auth/dev/login" class="mt-6 space-y-4">
+            <div class="space-y-2">
+                <label class="uk-form-label" for="email">Email</label>
+                <input class="uk-input" id="email" type="email" name="email"
+                       value="{{ email }}" required autofocus />
+                <p class="text-muted-foreground uk-text-sm">
+                    Any email signs in as an admin. <code>{{ email }}</code>
+                    owns the seeded notes.
+                </p>
+            </div>
+            <button type="submit" class="uk-button uk-button-primary uk-width-1-1">
+                Sign in
+            </button>
+        </form>
+
+        {% if other_options %}
+        <div class="text-center mt-4">
+            <a href="/login" class="uk-link text-sm">Other sign-in options</a>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

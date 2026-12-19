@@ -5,6 +5,10 @@ use crate::state::AppState;
 
 /// Redirect the user to Google's OAuth consent screen.
 pub async fn handler(State(state): State<AppState>) -> impl IntoResponse {
+    // The routes are only mounted when Google is on.
+    let Some(google) = state.auth.google() else {
+        return Redirect::to("/login");
+    };
     let redirect_uri = format!("{}/auth/google/callback", state.host_name);
 
     let url = format!(
@@ -14,7 +18,7 @@ pub async fn handler(State(state): State<AppState>) -> impl IntoResponse {
          response_type=code&\
          scope=openid%20email%20profile&\
          access_type=offline",
-        state.google_client_id,
+        google.client_id,
         urlencoding::encode(&redirect_uri),
     );
 
