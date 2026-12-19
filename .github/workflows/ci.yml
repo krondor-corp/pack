@@ -43,6 +43,10 @@ jobs:
       - name: Run clippy
         run: cargo clippy --workspace --all-targets -- -D warnings
 
+      # The dev-trust login only exists behind this feature.
+      - name: Run clippy (dev-login)
+        run: cargo clippy -p pack-app --all-targets --features dev-login -- -D warnings
+
   build:
     name: Build
     runs-on: ubuntu-latest
@@ -99,6 +103,9 @@ jobs:
 
       - name: Run tests
         run: cargo test --workspace -- --test-threads=1
+
+      - name: Run tests (dev-login)
+        run: cargo test -p pack-app --features dev-login -- --test-threads=1
 
   docker-build:
     name: Docker Build Check

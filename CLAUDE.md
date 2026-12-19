@@ -42,6 +42,7 @@ crates/app/           # pack-app — the whole application
 │   │   ├── refs/     #   ref:doc:<uuid> resolution + search registries
 │   │   └── sync/     #   CRDT rooms + persist loop
 │   ├── profiles/     # Tag bundles attached to API keys (write-stamp)
+│   ├── skills/       # Agent skills: built-in (repo `skills/`, compiled in) + user (`*.skill.md` documents)
 │   ├── auth/         # User + ApiKey models (boundary wiring lives in server/auth)
 │   ├── ai_ml/        # AI/ML infra: Ai handle + embeddings/providers/voyage
 │   ├── db/           # Postgres pool + migrate
@@ -49,7 +50,8 @@ crates/app/           # pack-app — the whole application
 │   │   ├── http/     #   HTTP entrypoints
 │   │   │   ├── auth/   #   Extractors (RequireUser, Caller), Google OAuth, device flow
 │   │   │   ├── html/   #   Page handlers: files/ (workspace shell + /_sync), HTMX pages (settings/, tags/, admin/), palette/, …
-│   │   │   ├── mcp/    #   MCP server (opt-in catalogue over procedures)
+│   │   │   ├── mcp/    #   MCP server (opt-in catalogue over procedures; skills as prompts)
+│   │   │   ├── skills/ #   /.well-known/agent-skills: discovery index over built-in skills
 │   │   │   ├── rpc.rs  #   Raw JSON-RPC transport over all procedures
 │   │   │   └── health/ #   Liveness, readiness, version
 │   │   ├── sse/      #   SSE route (streams crate::events)
@@ -64,6 +66,8 @@ crates/app/           # pack-app — the whole application
 └── wasm/             # pack-wasm — the /files workspace app in Yew (`islands` feature), its DOM-free model, + shared yrs CRDT wrapper (server links it natively)
 
 crates/cli/src/       # pack CLI (JSON-RPC client over /rpc)
+
+skills/               # Pack's built-in skills, one `<name>/SKILL.md` each (compiled into pack-app)
 ```
 
 ## Documentation

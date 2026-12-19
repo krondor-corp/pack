@@ -4,7 +4,9 @@ Pack is multi-user but not collaborative: every account sees only its own files,
 
 ## Identity
 
-- **Google OAuth.** `/auth/google/login` → Google → `/auth/google/callback`. On first login Pack provisions a row in `users` keyed by email. No password, no local signup.
+- **Login providers.** `PACK_AUTH` lists the ones an instance offers (unset means `google`); with more than one, `/login` is a chooser. Each asserts an email its own way and then starts the same session.
+  - **Google OAuth** (`google`). `/auth/google/login` → Google → `/auth/google/callback`. On first login Pack provisions a row in `users` keyed by email. No password, no local signup.
+  - **Dev login** (`dev-trust`). `/auth/dev/login`: type an email, get a session as an approved admin. For local development only: compiled in only with the `dev-login` cargo feature, and refused at startup unless `HOST_NAME` is loopback or a `.local` name. See [dx/local](../dx/local.md#signing-in-locally).
 - **Session.** A signed JWT (HS256, `SERVICE_SECRET`) in the `session` cookie. Decoded on every request by the `RequireUser` extractor.
 - **Bearer tokens.** For MCP clients that can't send cookies. `/settings/api-keys` mints a token (shown once); clients send `Authorization: Bearer <token>`. Verified by SHA-256 lookup into `api_keys`, gated by `revoked_at IS NULL`. A key can attach a **profile** — a named bundle of the user's tags — and every document the key writes (`fs_write`, `fs_edit`, `set_tags`) is stamped with the profile's tags.
 - **Device-code flow.** The `pack` CLI logs in via RFC 8628: `POST /auth/device/code`, the user approves in a browser (reusing their Google session), and the CLI polls `/auth/device/token` to receive a freshly minted API key.
@@ -18,7 +20,7 @@ New Google signups are not auto-admitted. `users.approved_at` starts `NULL`; `Re
 - Browser flow → redirect to `/pending-approval`, a public page with `mailto:al@krondor.org`.
 - API flow (`/mcp`, `/rpc`) → `403` with a JSON body flagging the account as pending.
 
-Unauthenticated requests split the same way: browser routes redirect to `/auth/google/login`, while `/mcp` and `/rpc` return a `401` with a `WWW-Authenticate: Bearer` header — agents get status codes, never redirects.
+Unauthenticated requests split the same way: browser routes redirect to the login provider (or to `/login` when there are several), while `/mcp` and `/rpc` return a `401` with a `WWW-Authenticate: Bearer` header — agents get status codes, never redirects.
 
 Admins approve pending users from `/admin`. Admins are auto-approved so the seeded bootstrap admin never locks themselves out.
 

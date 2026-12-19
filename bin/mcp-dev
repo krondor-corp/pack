@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# Register this checkout's dev app with Claude Code as the MCP server
+# `pack-dev`, so a session started here can call the local /mcp (tools, and
+# skills as slash commands) beside the production `pack` server.
+#
+# Local scope: the entry belongs to this directory alone and lives in Claude
+# Code's own config, not the repo, so each worktree points at its own port.
+# Run by `make dev`; safe to run again. A session already open picks the
+# server up on restart (or `/mcp` → reconnect).
+set -e
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "$SCRIPT_DIR/config"
+
+SERVER_NAME="pack-dev"
+URL="http://localhost:${APP_PORT}/mcp"
+
+if ! command -v claude >/dev/null 2>&1; then
+    print_info "claude not found; skipping the $SERVER_NAME MCP server"
+    exit 0
+fi
+
+cd "$PROJECT_ROOT"
+# `add` refuses a name that exists, so replace it.
+claude mcp remove --scope local "$SERVER_NAME" >/dev/null 2>&1 || true
+if claude mcp add --scope local --transport http "$SERVER_NAME" "$URL" \
+    --header "Authorization: Bearer ${DEV_API_KEY}" >/dev/null; then
+    print_success "Claude Code: MCP server $SERVER_NAME → $URL"
+else
+    # Never block `make dev` on this.
+    print_warning "could not register the $SERVER_NAME MCP server with Claude Code"
+fi

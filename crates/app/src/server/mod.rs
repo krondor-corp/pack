@@ -47,9 +47,10 @@ pub fn build_router(state: AppState) -> Router {
 
     let non_sse = Router::new()
         .nest("/_status", http::health::router(state.clone()))
-        .nest("/auth", http::auth::router())
+        .nest("/auth", http::auth::router(&state))
         .nest("/mcp", http::mcp::router())
         .nest("/rpc", http::rpc::router())
+        .nest(http::skills::DISCOVERY_PATH, http::skills::router())
         .merge(http::html::router(state.clone()))
         .layer(timeout);
 

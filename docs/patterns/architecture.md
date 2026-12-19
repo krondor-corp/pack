@@ -95,7 +95,8 @@ substitute for the persisted state itself. Subjects and tasks publish;
   served raw over `POST /rpc` and as an MCP tool catalogue over `POST /mcp`.
   New agent/browser capability = new procedure, not a bespoke endpoint. See
   [agents and MCP](../product/agents-and-mcp.md).
-- **Auth** — Google OAuth; session JWT (`SERVICE_SECRET`) for the browser,
+- **Auth** — login providers from `PACK_AUTH` (Google OAuth; `dev-trust`
+  in `dev-login` builds, local only); session JWT (`SERVICE_SECRET`) for the browser,
   bearer API keys for agents/CLI. `RequireUser` on HTML routes; `Caller`
   (user + optional API key) on `/rpc` and `/mcp`. API transports return
   status codes, never login redirects.

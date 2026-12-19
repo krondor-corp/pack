@@ -12,6 +12,8 @@ RUN apt-get update && apt-get install -y pkg-config libssl-dev && rm -rf /var/li
 # fingerprints, and cargo skipped rebuilding them. Correctness > speed here.)
 COPY Cargo.toml Cargo.lock ./
 COPY crates crates
+# Built-in skills are compiled into the binary (crates/app/src/skills).
+COPY skills skills
 
 RUN cargo build --release --bin pack-app
 

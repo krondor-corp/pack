@@ -126,7 +126,7 @@ async fn stamp(ctx: &Ctx<'_>, node_id: Uuid) -> Result<(), ProcedureError> {
 /// Run a content edit through the document's live room. `change` gets the
 /// current text, including anything an open editor has not saved yet, and
 /// returns the new text or the reason to refuse.
-async fn change_content(
+pub(in crate::server::procedures) async fn change_content(
     ctx: &Ctx<'_>,
     target: &DocumentRef,
     change: impl FnOnce(&str) -> Result<String, String>,

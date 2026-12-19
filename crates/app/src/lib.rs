@@ -2,6 +2,7 @@
 pub mod auth;
 pub mod fs;
 pub mod profiles;
+pub mod skills;
 
 // Infrastructure.
 pub mod ai_ml;

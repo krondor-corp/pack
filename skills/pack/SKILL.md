@@ -5,8 +5,8 @@ description: Use the pack knowledge base (MCP server "pack") well — search it 
 
 # Using pack
 
-Pack ({{ host_name }}) is the user's personal knowledge base, connected as
-the MCP server `pack`. It is the durable memory across projects and
+Pack is the user's personal knowledge base, connected as the MCP server
+`pack`. It is the durable memory across projects and
 sessions: search it early, write to it deliberately.
 
 ## Reading

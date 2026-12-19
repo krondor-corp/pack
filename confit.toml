@@ -50,8 +50,10 @@ DOCS_URL = "http://localhost:{worktree.web_port}/docs"
 SERVICE_SECRET = "dev-secret-change-in-prod"
 LOG_LEVEL = "info"
 VOYAGE_API_KEY = "openv://VOYAGE_API_KEY"
-GOOGLE_O_AUTH_CLIENT_ID = "openv://GOOGLE_O_AUTH_CLIENT_ID"
-GOOGLE_O_AUTH_CLIENT_SECRET = "openv://GOOGLE_O_AUTH_CLIENT_SECRET"
+# Local sign-in is the dev-trust form (type an email), so dev needs no Google
+# OAuth client. To exercise Google too: PACK_AUTH = "dev-trust,google" plus
+# GOOGLE_O_AUTH_CLIENT_ID / GOOGLE_O_AUTH_CLIENT_SECRET = "openv://…".
+PACK_AUTH = "dev-trust"
 
 # Co-located Postgres. ParadeDB's image is stock PG17 + pgvector + pg_search
 # (BM25) — pack's startup migrations CREATE EXTENSION both, so the image must

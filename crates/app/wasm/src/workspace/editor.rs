@@ -53,6 +53,34 @@ extern "C" {
     fn destroy(this: &Handle) -> js_sys::Promise;
 }
 
+/// A document's text as the editor takes it. With `fields_shown` (the
+/// document's frontmatter is shown as fields above the editor), that is the
+/// frontmatter block it opens with, which the editor would rewrite as a
+/// rule and a heading, and the rest, which the editor shows. Otherwise the
+/// editor shows all of it.
+fn split(text: &str, fields_shown: bool) -> (String, String) {
+    let parts = fields_shown
+        .then(|| pack_api::skills::split_frontmatter(text))
+        .flatten();
+    match parts {
+        Some((front, body)) => (
+            front.to_string(),
+            body.trim_start_matches(['\n', '\r']).to_string(),
+        ),
+        None => (String::new(), text.to_string()),
+    }
+}
+
+/// The document's text again, from its frontmatter and what the editor
+/// holds.
+fn join(front: &str, body: &str) -> String {
+    if front.is_empty() {
+        return body.to_string();
+    }
+    let gap = if front.ends_with('\n') { "\n" } else { "\n\n" };
+    format!("{front}{gap}{body}")
+}
+
 /// What the header's save indicator shows.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub enum SaveStatus {
@@ -94,6 +122,11 @@ pub fn save_now() {
 struct Session {
     id: String,
     doc: crdt::Doc,
+    /// The document's frontmatter is shown as fields elsewhere, so it is
+    /// kept out of the editor.
+    fields_shown: bool,
+    /// That frontmatter block. The saver tracks the text after it.
+    front: String,
     saver: Saver,
     handle: Option<Handle>,
     /// Bumped on every mount, so a mount that finishes late knows it lost.
@@ -105,6 +138,7 @@ struct Session {
     locked: bool,
     closed: bool,
     on_status: Callback<SaveStatus>,
+    on_frontmatter: Callback<()>,
     on_change: Option<Closure<dyn FnMut(String)>>,
     on_open_ref: Option<OpenRef>,
 }
@@ -134,7 +168,7 @@ fn flush(session: &Shared, keepalive: bool) {
         let Some(text) = s.saver.start() else {
             return;
         };
-        let diff = crdt::set_text(&s.doc, &text);
+        let diff = crdt::set_text(&s.doc, &join(&s.front, &text));
         let bytes = if s.resend_all {
             crdt::encode_state(&s.doc)
         } else {
@@ -204,8 +238,10 @@ fn schedule(session: &Shared, ms: u32) {
 /// Mount (or re-mount) the editor showing `text`. What the editor reports
 /// right after mounting becomes the saver's baseline.
 fn mount(session: &Shared, el: web_sys::Element, text: String) {
-    let (seq, opts, old) = {
+    let (seq, opts, old, text) = {
         let mut s = session.borrow_mut();
+        let (front, text) = split(&text, s.fields_shown);
+        s.front = front;
         s.mount_seq += 1;
         let opts = js_sys::Object::new();
         if let Some(cb) = &s.on_change {
@@ -215,7 +251,7 @@ fn mount(session: &Shared, el: web_sys::Element, text: String) {
             let _ = js_sys::Reflect::set(&opts, &"onOpenRef".into(), cb.as_ref());
         }
         let _ = js_sys::Reflect::set(&opts, &"readOnly".into(), &s.locked.into());
-        (s.mount_seq, opts, s.handle.take())
+        (s.mount_seq, opts, s.handle.take(), text)
     };
 
     let session = session.clone();
@@ -267,17 +303,29 @@ fn on_server_event(session: &Shared, el: &web_sys::Element, data: &str) {
         return;
     };
 
-    let text = {
-        let s = session.borrow();
+    let (text, front_changed) = {
+        let mut s = session.borrow_mut();
+        let (_, body_before) = split(&crdt::get_text(&s.doc), s.fields_shown);
         if crdt::apply_update(&s.doc, &bytes).is_err() {
             return;
         }
         let text = crdt::get_text(&s.doc);
-        // Our own save coming back, or text the editor already holds.
-        if s.saver.shows(&text) {
-            return;
-        }
-        text
+        let (front, body) = split(&text, s.fields_shown);
+        // The frontmatter is not in the editor: take it as it now is.
+        let front_changed = s.front != front;
+        s.front = front;
+        // Only the frontmatter changed, our own save came back, or the
+        // editor already holds this text: what it shows, and any typing
+        // not yet saved, stays.
+        let keep = body == body_before || s.saver.shows(&body);
+        ((!keep).then_some(text), front_changed)
+    };
+    if front_changed {
+        let on_frontmatter = session.borrow().on_frontmatter.clone();
+        on_frontmatter.emit(());
+    }
+    let Some(text) = text else {
+        return;
     };
     mount(session, el.clone(), text);
 }
@@ -290,6 +338,12 @@ pub struct EditorProps {
     pub content: AttrValue,
     pub locked: bool,
     pub on_status: Callback<SaveStatus>,
+    /// The document's frontmatter is shown as fields above the editor: keep
+    /// it out of the editor, and report when it changes underneath.
+    #[prop_or_default]
+    pub fields_shown: bool,
+    #[prop_or_default]
+    pub on_frontmatter: Callback<()>,
     /// A `ref:doc:<id>` link was clicked: (document id, open in a new tab).
     pub on_open_doc: Callback<(String, bool)>,
 }
@@ -306,146 +360,155 @@ pub fn editor(props: &EditorProps) -> Html {
         let locked = props.locked;
         let on_status = props.on_status.clone();
         let on_open_doc = props.on_open_doc.clone();
-        use_effect_with(props.id.clone(), move |id| {
-            let session: Shared = Rc::new(RefCell::new(Session {
-                id: id.to_string(),
-                doc: crdt::new_doc(None),
-                saver: Saver::new(String::new()),
-                handle: None,
-                mount_seq: 0,
-                timer: None,
-                resend_all: false,
-                locked,
-                closed: false,
-                on_status: on_status.clone(),
-                on_change: None,
-                on_open_ref: None,
-            }));
-            *current.borrow_mut() = Some(session.clone());
-            on_status.emit(if locked {
-                SaveStatus::Locked
-            } else {
-                SaveStatus::Idle
-            });
-
-            // The editor reports text; typing arms the debounce.
-            let on_change = {
-                let session = session.clone();
-                Closure::<dyn FnMut(String)>::new(move |markdown: String| {
-                    let dirty = {
-                        let mut s = session.borrow_mut();
-                        if s.closed || s.locked {
-                            return;
-                        }
-                        s.saver.edit(markdown)
-                    };
-                    if dirty {
-                        session.borrow().on_status.emit(SaveStatus::Editing);
-                        schedule(&session, SAVE_DEBOUNCE_MS);
-                    }
-                })
-            };
-            let on_open_ref = Closure::<dyn FnMut(String, String, bool)>::new(
-                move |entity: String, id: String, new_tab: bool| {
-                    if entity == "doc" {
-                        on_open_doc.emit((id, new_tab));
-                    }
-                },
-            );
-            {
-                let mut s = session.borrow_mut();
-                s.on_change = Some(on_change);
-                s.on_open_ref = Some(on_open_ref);
-            }
-
-            // Load the live state, then mount. The stored content is the
-            // fallback when the room can't be reached.
-            let el = root.cast::<web_sys::Element>();
-            if let Some(el) = el.clone() {
-                let session = session.clone();
-                let fallback = content.to_string();
-                spawn_local(async move {
-                    let url = sync_url(&session.borrow().id);
-                    let state = dom::get_json(&url).await.ok().and_then(|json| {
-                        let b64 = json["state"].as_str()?.to_string();
-                        base64::engine::general_purpose::STANDARD.decode(b64).ok()
-                    });
-                    let text = {
-                        let mut s = session.borrow_mut();
-                        if s.closed {
-                            return;
-                        }
-                        match state {
-                            Some(bytes) if crdt::apply_update(&s.doc, &bytes).is_ok() => {
-                                crdt::get_text(&s.doc)
-                            }
-                            _ => {
-                                s.doc = crdt::new_doc(Some(&fallback));
-                                // This document was built here, not loaded:
-                                // the first save must carry all of it.
-                                s.resend_all = true;
-                                fallback
-                            }
-                        }
-                    };
-                    mount(&session, el, text);
+        let on_frontmatter = props.on_frontmatter.clone();
+        use_effect_with(
+            (props.id.clone(), props.fields_shown),
+            move |(id, fields_shown)| {
+                let fields_shown = *fields_shown;
+                let session: Shared = Rc::new(RefCell::new(Session {
+                    id: id.to_string(),
+                    doc: crdt::new_doc(None),
+                    fields_shown,
+                    front: String::new(),
+                    saver: Saver::new(String::new()),
+                    handle: None,
+                    mount_seq: 0,
+                    timer: None,
+                    resend_all: false,
+                    locked,
+                    closed: false,
+                    on_status: on_status.clone(),
+                    on_frontmatter,
+                    on_change: None,
+                    on_open_ref: None,
+                }));
+                *current.borrow_mut() = Some(session.clone());
+                on_status.emit(if locked {
+                    SaveStatus::Locked
+                } else {
+                    SaveStatus::Idle
                 });
-            }
 
-            // Remote changes arrive on the page's event stream.
-            let events = web_sys::EventSource::new("/_events").ok();
-            let on_message = events.as_ref().zip(el).map(|(source, el)| {
-                let session = session.clone();
-                Listener::new(source, "message", false, move |e| {
-                    let data = e
-                        .dyn_ref::<web_sys::MessageEvent>()
-                        .and_then(|m| m.data().as_string());
-                    if let Some(data) = data {
-                        on_server_event(&session, &el, &data);
-                    }
-                })
-            });
-
-            // Hiding or closing the tab saves at once; the request is
-            // marked to outlive the page.
-            let on_hide = {
-                let session = session.clone();
-                Listener::new(&dom::window(), "pagehide", false, move |_| {
-                    flush(&session, true)
-                })
-            };
-            let on_visibility = {
-                let session = session.clone();
-                Listener::new(&dom::document(), "visibilitychange", false, move |_| {
-                    if dom::document().visibility_state() == web_sys::VisibilityState::Hidden {
-                        flush(&session, true);
-                    }
-                })
-            };
-
-            {
-                let session = session.clone();
-                SAVE_NOW.with(|s| *s.borrow_mut() = Some(Rc::new(move || flush(&session, false))));
-            }
-
-            move || {
-                SAVE_NOW.with(|s| *s.borrow_mut() = None);
-                drop((on_message, on_hide, on_visibility));
-                if let Some(source) = events {
-                    source.close();
+                // The editor reports text; typing arms the debounce.
+                let on_change = {
+                    let session = session.clone();
+                    Closure::<dyn FnMut(String)>::new(move |markdown: String| {
+                        let dirty = {
+                            let mut s = session.borrow_mut();
+                            if s.closed || s.locked {
+                                return;
+                            }
+                            s.saver.edit(markdown)
+                        };
+                        if dirty {
+                            session.borrow().on_status.emit(SaveStatus::Editing);
+                            schedule(&session, SAVE_DEBOUNCE_MS);
+                        }
+                    })
+                };
+                let on_open_ref = Closure::<dyn FnMut(String, String, bool)>::new(
+                    move |entity: String, id: String, new_tab: bool| {
+                        if entity == "doc" {
+                            on_open_doc.emit((id, new_tab));
+                        }
+                    },
+                );
+                {
+                    let mut s = session.borrow_mut();
+                    s.on_change = Some(on_change);
+                    s.on_open_ref = Some(on_open_ref);
                 }
-                // Leaving the document saves what is unsaved, then stops.
-                // The page lives on, so this is an ordinary request.
-                flush(&session, false);
-                let mut s = session.borrow_mut();
-                s.closed = true;
-                s.timer = None;
-                if let Some(handle) = s.handle.take() {
-                    let _ = handle.destroy();
+
+                // Load the live state, then mount. The stored content is the
+                // fallback when the room can't be reached.
+                let el = root.cast::<web_sys::Element>();
+                if let Some(el) = el.clone() {
+                    let session = session.clone();
+                    let fallback = content.to_string();
+                    spawn_local(async move {
+                        let url = sync_url(&session.borrow().id);
+                        let state = dom::get_json(&url).await.ok().and_then(|json| {
+                            let b64 = json["state"].as_str()?.to_string();
+                            base64::engine::general_purpose::STANDARD.decode(b64).ok()
+                        });
+                        let text = {
+                            let mut s = session.borrow_mut();
+                            if s.closed {
+                                return;
+                            }
+                            match state {
+                                Some(bytes) if crdt::apply_update(&s.doc, &bytes).is_ok() => {
+                                    crdt::get_text(&s.doc)
+                                }
+                                _ => {
+                                    s.doc = crdt::new_doc(Some(&fallback));
+                                    // This document was built here, not loaded:
+                                    // the first save must carry all of it.
+                                    s.resend_all = true;
+                                    fallback
+                                }
+                            }
+                        };
+                        mount(&session, el, text);
+                    });
                 }
-                *current.borrow_mut() = None;
-            }
-        });
+
+                // Remote changes arrive on the page's event stream.
+                let events = web_sys::EventSource::new("/_events").ok();
+                let on_message = events.as_ref().zip(el).map(|(source, el)| {
+                    let session = session.clone();
+                    Listener::new(source, "message", false, move |e| {
+                        let data = e
+                            .dyn_ref::<web_sys::MessageEvent>()
+                            .and_then(|m| m.data().as_string());
+                        if let Some(data) = data {
+                            on_server_event(&session, &el, &data);
+                        }
+                    })
+                });
+
+                // Hiding or closing the tab saves at once; the request is
+                // marked to outlive the page.
+                let on_hide = {
+                    let session = session.clone();
+                    Listener::new(&dom::window(), "pagehide", false, move |_| {
+                        flush(&session, true)
+                    })
+                };
+                let on_visibility = {
+                    let session = session.clone();
+                    Listener::new(&dom::document(), "visibilitychange", false, move |_| {
+                        if dom::document().visibility_state() == web_sys::VisibilityState::Hidden {
+                            flush(&session, true);
+                        }
+                    })
+                };
+
+                {
+                    let session = session.clone();
+                    SAVE_NOW
+                        .with(|s| *s.borrow_mut() = Some(Rc::new(move || flush(&session, false))));
+                }
+
+                move || {
+                    SAVE_NOW.with(|s| *s.borrow_mut() = None);
+                    drop((on_message, on_hide, on_visibility));
+                    if let Some(source) = events {
+                        source.close();
+                    }
+                    // Leaving the document saves what is unsaved, then stops.
+                    // The page lives on, so this is an ordinary request.
+                    flush(&session, false);
+                    let mut s = session.borrow_mut();
+                    s.closed = true;
+                    s.timer = None;
+                    if let Some(handle) = s.handle.take() {
+                        let _ = handle.destroy();
+                    }
+                    *current.borrow_mut() = None;
+                }
+            },
+        );
     }
 
     // Locking and unlocking flips the mounted editor in place.

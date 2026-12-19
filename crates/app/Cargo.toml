@@ -17,6 +17,12 @@ path = "src/main.rs"
 name = "seed"
 path = "bin/seed.rs"
 
+[features]
+# Compiles in the `dev-trust` login provider (type an email, get an admin
+# session). Local development only: `make dev` turns it on; release and
+# Docker builds don't, and refuse to start if `PACK_AUTH` asks for it.
+dev-login = []
+
 [dependencies]
 pack-wasm = { workspace = true }
 pack-api = { workspace = true }
@@ -55,6 +61,7 @@ anyhow = { workspace = true }
 thiserror = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
+serde_yaml = { workspace = true }
 schemars = { workspace = true }
 url = { workspace = true }
 uuid = { workspace = true }

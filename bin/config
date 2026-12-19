@@ -45,6 +45,11 @@ POSTGRES_PORT=$(( PORT_BASE + 0 ))        # 43000
 APP_PORT=$(( PORT_BASE + 50 + PORT_SLOT ))    # 4305x  the app (axum)
 WEB_PORT=$(( PORT_BASE + 70 + PORT_SLOT ))    # 4307x  Jekyll site (front page + /docs)
 
+# The API key the seed gives the admin in every local dev database, and the
+# one `bin/mcp-dev` hands to Claude Code. Public on purpose: it only exists in
+# databases seeded through bin/db.sh, which are local.
+DEV_API_KEY="pk_dev_local_only_seeded_by_bin_db_sh"
+
 # Container runtime — configured in confit.toml [runtime].
 CONTAINER_RUNTIME="$(confit resolve runtime.container 2>/dev/null || echo docker)"
 

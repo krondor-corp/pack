@@ -1,9 +1,16 @@
-//! The auth HTTP boundary: session/bearer extractors, the Google OAuth and
-//! device-code login flows, and logout. Models live in `crate::auth`.
+//! The auth HTTP boundary: session/bearer extractors, the login providers
+//! (Google OAuth; with the `dev-login` feature, the [`dev`] trust-mode
+//! form), the device-code flow, and logout. Which providers are on comes
+//! from `PACK_AUTH` (`config::AuthConfig`); each mounts its own routes, and
+//! all of them start a session through [`session`]. Models live in
+//! `crate::auth`.
 
+#[cfg(feature = "dev-login")]
+mod dev;
 pub mod device;
 mod google;
 mod logout;
+mod session;
 
 use axum::async_trait;
 use axum::extract::{FromRequestParts, OriginalUri};
@@ -16,15 +23,24 @@ use jsonwebtoken::{decode, DecodingKey, Validation};
 use serde::{Deserialize, Serialize};
 
 use crate::auth::{ApiKey, User};
+use crate::config::AuthProvider;
 use crate::db::types::Email;
 use crate::db::Database;
 use crate::state::AppState;
 
-pub fn router() -> Router<AppState> {
-    Router::new()
-        .nest("/google", google::router())
+pub fn router(state: &AppState) -> Router<AppState> {
+    let mut router = Router::new()
         .nest("/device", device::router())
-        .route("/logout", get(logout::handler))
+        .route("/logout", get(logout::handler));
+    // Each enabled provider mounts its own routes; a disabled one is a 404.
+    for provider in state.auth.providers() {
+        router = match provider {
+            AuthProvider::Google(_) => router.nest("/google", google::router()),
+            #[cfg(feature = "dev-login")]
+            AuthProvider::DevTrust => router.nest("/dev", dev::router()),
+        };
+    }
+    router
 }
 
 /// JWT claims stored in the session cookie.
@@ -67,7 +83,7 @@ impl FromRequestParts<crate::state::AppState> for Caller {
                 Ok(Caller { user, api_key })
             }
             Some(_) => Err(pending_approval_response(parts)),
-            None => Err(unauthorized_response(parts)),
+            None => Err(unauthorized_response(parts, state)),
         }
     }
 }
@@ -96,7 +112,7 @@ impl FromRequestParts<crate::state::AppState> for RequireUser {
         match resolve_user(parts, &state.database, &state.service_secret).await {
             Some(user) if user.is_approved() || user.is_admin() => Ok(RequireUser(user)),
             Some(_) => Err(pending_approval_response(parts)),
-            None => Err(unauthorized_response(parts)),
+            None => Err(unauthorized_response(parts, state)),
         }
     }
 }
@@ -112,7 +128,7 @@ impl FromRequestParts<crate::state::AppState> for RequireAdmin {
         match resolve_user(parts, &state.database, &state.service_secret).await {
             Some(user) if user.is_admin() => Ok(RequireAdmin(user)),
             Some(_) => Err(StatusCode::FORBIDDEN.into_response()),
-            None => Err(unauthorized_response(parts)),
+            None => Err(unauthorized_response(parts, state)),
         }
     }
 }
@@ -134,7 +150,7 @@ fn is_api_request(parts: &Parts) -> bool {
 
 /// API clients hitting `/mcp` or `/rpc` get a 401 + WWW-Authenticate. Browser
 /// flows on every other route get the redirect (preserving session-based UX).
-fn unauthorized_response(parts: &Parts) -> axum::response::Response {
+fn unauthorized_response(parts: &Parts, state: &AppState) -> axum::response::Response {
     if is_api_request(parts) {
         (
             StatusCode::UNAUTHORIZED,
@@ -142,7 +158,7 @@ fn unauthorized_response(parts: &Parts) -> axum::response::Response {
         )
             .into_response()
     } else {
-        Redirect::to("/auth/google/login").into_response()
+        Redirect::to(state.auth.login_path()).into_response()
     }
 }
 

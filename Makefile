@@ -9,6 +9,7 @@ help: ## Show this help message
 	@echo ''
 	@echo 'Available targets:'
 	@echo '  dev:        Run the dev server with hot reload (confit secrets)'
+	@echo '  mcp-dev:    Register the local app with Claude Code as `pack-dev`'
 	@echo '  check:      Check all Rust code'
 	@echo '  install:    Install dependencies'
 	@echo '  install-cli: Build + install the pack CLI (~/.cargo/bin/pack)'
@@ -27,7 +28,7 @@ help: ## Show this help message
 	@echo '  db-migrate: Create a new migration (e.g. make db-migrate NAME=add_foo)'
 	@echo '  clean:      Clean build artifacts'
 
-.PHONY: dev web env
+.PHONY: dev web env mcp-dev
 
 web: ## Serve the Jekyll site (front page + docs) locally with live reload
 	@WEB_PORT=$$(bash -c 'source bin/config && echo $$WEB_PORT'); \
@@ -37,7 +38,10 @@ env: ## Materialize the dev env profile to .env.dev (one 1Password prompt)
 	@confit export env.dev --reveal --format dotenv -o .env.dev
 	@confit log --ok "wrote .env.dev"
 
-dev: db-setup env ## Run the app (hot reload) + site, ports from bin/config
+mcp-dev: ## Register this checkout's app with Claude Code as the `pack-dev` MCP server
+	@./bin/mcp-dev
+
+dev: db-setup env mcp-dev ## Run the app (hot reload) + site, ports from bin/config
 	@APP_PORT=$$(bash -c 'source bin/config && echo $$APP_PORT'); \
 	 WEB_PORT=$$(bash -c 'source bin/config && echo $$WEB_PORT'); \
 	 confit log "app:  http://localhost:$$APP_PORT"; \
@@ -45,7 +49,7 @@ dev: db-setup env ## Run the app (hot reload) + site, ports from bin/config
 	 trap 'kill 0' EXIT INT TERM; \
 	 $(MAKE) -C web serve PORT=$$WEB_PORT & \
 	 bash -c 'set -a; source .env.dev; set +a; \
-	   exec cargo watch -w crates -w crates/app/static -w crates/app/templates -x "run --bin pack-app"' & \
+	   exec cargo watch -w crates -w crates/app/static -w crates/app/templates -w skills -x "run -p pack-app --features dev-login --bin pack-app"' & \
 	 wait
 
 # -- Database targets (delegate to bin/db.sh) --
@@ -122,6 +126,7 @@ test: ## Run all tests (unit + integration)
 .PHONY: lint
 lint: ## Run clippy linter
 	cargo clippy --all -- -D warnings
+	cargo clippy -p pack-app --features dev-login -- -D warnings
 
 .PHONY: fmt
 fmt: ## Format code

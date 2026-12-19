@@ -54,6 +54,34 @@ mkdir -p ~/.claude/skills/pack
 curl -fsSL https://app.pack.krondor.org/skill.md -o ~/.claude/skills/pack/SKILL.md
 ```
 
+## Skills as slash commands
+
+A skill is a short guide that teaches an agent one kind
+of task. Pack hands skills to your agent as MCP prompts, which show up as
+slash commands (`/mcp__pack__<name>` in Claude Code). You get Pack's
+built-in skills and your own.
+
+Your own skills are the documents in your pack named `<name>.skill.md`, in
+whatever folder suits them. In the app, choose **New skill** from a folder's
+menu, give the skill a name (lowercase letters, digits and hyphens) and a
+description, write its instructions, and turn on **Published**. An agent can
+do the same by writing a `.skill.md` document with this frontmatter:
+
+```markdown
+---
+name: <name>
+description: <what it does, and when to use it>
+published: true
+---
+
+<the instructions>
+```
+
+A skill is served only while it is published and has both a name and a
+description. Your agent picks up a new skill the next time it connects. Your skills are
+private to you; only Pack's built-in ones are public, at
+`/.well-known/agent-skills/index.json`.
+
 ## Client setup
 
 All of these read the key from your environment — put

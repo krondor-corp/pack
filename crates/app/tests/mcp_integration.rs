@@ -2013,3 +2013,481 @@ async fn workspace_versions_restore_and_backlinks() {
     .await;
     assert!(chunks["result"]["chunks"].is_array(), "{chunks}");
 }
+
+// --- Skills: MCP prompts and the discovery index ---
+
+const USER_SKILL: &str = "---\nname: itest-picker\ndescription: Build a picker. Use when asked for one.\npublished: true\n---\n\n# itest-picker\n\nPick the thing.\n";
+
+/// Every skill document `seed_skills` writes, by path: one served, and the
+/// rest not (unpublished ones, no frontmatter, no description, a name a
+/// published one has first, one named like the built-in `pack`, and one
+/// whose file name is the extension alone).
+fn skill_files() -> Vec<(&'static str, String)> {
+    let skill = |name: &str, published: bool| {
+        format!("---\nname: {name}\ndescription: Does {name}.\npublished: {published}\n---\n\nBODY OF {name}\n")
+    };
+    vec![
+        // Earlier by path than the published one of the same name.
+        (
+            "/mcp-itest/skills/a-draft-picker.skill.md",
+            USER_SKILL.replace("published: true", "published: false"),
+        ),
+        ("/mcp-itest/skills/picker.skill.md", USER_SKILL.to_string()),
+        // The extension with nothing before it is not a skill.
+        ("/mcp-itest/skills/.skill.md", skill("itest-nameless", true)),
+        (
+            "/mcp-itest/skills/draft.skill.md",
+            skill("itest-draft", false),
+        ),
+        (
+            "/mcp-itest/skills/plain.skill.md",
+            "# no frontmatter\n".to_string(),
+        ),
+        (
+            "/mcp-itest/skills/nodesc.skill.md",
+            "---\nname: itest-nodesc\npublished: true\n---\n\nbody\n".to_string(),
+        ),
+        ("/mcp-itest/skills/zz-copy.skill.md", USER_SKILL.to_string()),
+        ("/mcp-itest/skills/pack.skill.md", skill("pack", true)),
+    ]
+}
+
+async fn seed_skills(db: &Database) {
+    let email = Email::parse(TEST_EMAIL).expect("valid test email");
+    let user_id = User::find_by_email(&email, db)
+        .await
+        .expect("find test user")
+        .expect("test user exists")
+        .id();
+    for (path, content) in skill_files() {
+        let path = FsPath::new(path).expect("valid path");
+        FsNode::write(db, &path, Some(&content), user_id)
+            .await
+            .expect("seed skill");
+    }
+}
+
+async fn mcp(client: &reqwest::Client, addr: SocketAddr, jwt: &str, body: Value) -> Value {
+    post(client, addr, Some(jwt), body)
+        .await
+        .json()
+        .await
+        .expect("json")
+}
+
+#[tokio::test]
+#[ignore]
+async fn initialize_advertises_prompts() {
+    let (addr, secret) = spawn_app().await;
+    let jwt = forge_jwt(&secret, TEST_EMAIL);
+    let client = reqwest::Client::new();
+
+    let body = mcp(
+        &client,
+        addr,
+        &jwt,
+        json!({"jsonrpc":"2.0","id":1,"method":"initialize"}),
+    )
+    .await;
+    assert!(body["result"]["capabilities"]["prompts"].is_object());
+}
+
+#[tokio::test]
+#[ignore]
+async fn prompts_list_has_builtin_and_user_skills() {
+    let (addr, secret) = spawn_app().await;
+    seed_skills(&seeded_db().await).await;
+    let jwt = forge_jwt(&secret, TEST_EMAIL);
+    let client = reqwest::Client::new();
+
+    let body = mcp(
+        &client,
+        addr,
+        &jwt,
+        json!({"jsonrpc":"2.0","id":2,"method":"prompts/list"}),
+    )
+    .await;
+    let prompts = body["result"]["prompts"].as_array().expect("prompts array");
+    let names: Vec<&str> = prompts
+        .iter()
+        .map(|p| p["name"].as_str().unwrap())
+        .collect();
+
+    assert!(
+        names.contains(&"itest-picker"),
+        "user skill missing: {names:?}"
+    );
+    assert_eq!(
+        names.iter().filter(|n| **n == "pack").count(),
+        1,
+        "the built-in is listed once: {names:?}"
+    );
+    assert_eq!(
+        names.iter().filter(|n| **n == "itest-picker").count(),
+        1,
+        "a name is one skill: {names:?}"
+    );
+    for hidden in ["itest-draft", "itest-nodesc"] {
+        assert!(!names.contains(&hidden), "{hidden} listed: {names:?}");
+    }
+
+    let picker = prompts
+        .iter()
+        .find(|p| p["name"] == "itest-picker")
+        .unwrap();
+    assert_eq!(
+        picker["description"],
+        "Build a picker. Use when asked for one."
+    );
+    let pack = prompts.iter().find(|p| p["name"] == "pack").unwrap();
+    assert_ne!(pack["description"], "Does pack.");
+}
+
+#[tokio::test]
+#[ignore]
+async fn prompts_get_returns_the_instructions() {
+    let (addr, secret) = spawn_app().await;
+    seed_skills(&seeded_db().await).await;
+    let jwt = forge_jwt(&secret, TEST_EMAIL);
+    let client = reqwest::Client::new();
+
+    // A user skill: the body alone, without the frontmatter.
+    let body = mcp(
+        &client,
+        addr,
+        &jwt,
+        json!({"jsonrpc":"2.0","id":3,"method":"prompts/get","params":{"name":"itest-picker"}}),
+    )
+    .await;
+    let messages = body["result"]["messages"].as_array().expect("messages");
+    assert_eq!(messages.len(), 1);
+    assert_eq!(messages[0]["role"], "user");
+    assert_eq!(messages[0]["content"]["type"], "text");
+    assert_eq!(
+        messages[0]["content"]["text"],
+        "# itest-picker\n\nPick the thing."
+    );
+
+    // A built-in wins over a user skill of the same name.
+    let body = mcp(
+        &client,
+        addr,
+        &jwt,
+        json!({"jsonrpc":"2.0","id":4,"method":"prompts/get","params":{"name":"pack"}}),
+    )
+    .await;
+    let text = body["result"]["messages"][0]["content"]["text"]
+        .as_str()
+        .expect("text");
+    assert!(text.starts_with("# Using pack"), "got: {text:.60}");
+
+    // Unknown, invalid and path-shaped names are all unknown prompts.
+    for name in [
+        "itest-nope",
+        "itest-draft",
+        "itest-nodesc",
+        "../itest-picker",
+    ] {
+        let body = mcp(
+            &client,
+            addr,
+            &jwt,
+            json!({"jsonrpc":"2.0","id":5,"method":"prompts/get","params":{"name":name}}),
+        )
+        .await;
+        assert_eq!(body["error"]["code"], -32602, "{name}: {body}");
+    }
+}
+
+#[tokio::test]
+#[ignore]
+async fn discovery_index_lists_builtin_skills_publicly() {
+    use sha2::{Digest, Sha256};
+
+    let (addr, _secret) = spawn_app().await;
+    seed_skills(&seeded_db().await).await;
+    // No session: the index and its files are public.
+    let client = reqwest::Client::new();
+    let base = format!("http://{addr}");
+
+    let resp = client
+        .get(format!("{base}/.well-known/agent-skills/index.json"))
+        .send()
+        .await
+        .expect("index");
+    assert_eq!(resp.status(), 200);
+    let index: Value = resp.json().await.expect("json");
+    assert_eq!(
+        index["$schema"],
+        "https://schemas.agentskills.io/discovery/0.2.0/schema.json"
+    );
+    let skills = index["skills"].as_array().expect("skills");
+    let names: Vec<&str> = skills.iter().map(|s| s["name"].as_str().unwrap()).collect();
+    assert!(names.contains(&"pack"));
+    assert!(
+        !names.contains(&"itest-picker"),
+        "a user's skill is never public: {names:?}"
+    );
+
+    // Every entry's digest is over the bytes its url serves.
+    for skill in skills {
+        assert_eq!(skill["type"], "skill-md");
+        let url = skill["url"].as_str().unwrap();
+        let resp = client
+            .get(format!("{base}{url}"))
+            .send()
+            .await
+            .expect("file");
+        assert_eq!(resp.status(), 200);
+        assert_eq!(
+            resp.headers()["content-type"],
+            "text/markdown; charset=utf-8"
+        );
+        let bytes = resp.bytes().await.expect("bytes");
+        let hex: String = Sha256::digest(&bytes)
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect();
+        assert_eq!(skill["digest"], format!("sha256:{hex}"));
+    }
+
+    // HEAD works on both, as the discovery draft requires.
+    for path in [
+        "/.well-known/agent-skills/index.json",
+        "/.well-known/agent-skills/pack/SKILL.md",
+    ] {
+        let resp = client
+            .head(format!("{base}{path}"))
+            .send()
+            .await
+            .expect("head");
+        assert_eq!(resp.status(), 200, "{path}");
+    }
+
+    // /skill.md is the same file; a user's skill and an unknown one are 404.
+    let well_known = client
+        .get(format!("{base}/.well-known/agent-skills/pack/SKILL.md"))
+        .send()
+        .await
+        .expect("file")
+        .text()
+        .await
+        .expect("text");
+    let legacy = client
+        .get(format!("{base}/skill.md"))
+        .send()
+        .await
+        .expect("legacy")
+        .text()
+        .await
+        .expect("text");
+    assert_eq!(well_known, legacy);
+    assert!(well_known.starts_with("---\nname: pack\n"));
+    for missing in ["itest-picker", "itest-nope"] {
+        let resp = client
+            .get(format!(
+                "{base}/.well-known/agent-skills/{missing}/SKILL.md"
+            ))
+            .send()
+            .await
+            .expect("missing");
+        assert_eq!(resp.status(), 404, "{missing}");
+    }
+}
+
+#[tokio::test]
+#[ignore]
+async fn dev_login_is_not_served_unless_asked_for() {
+    // The suite runs with PACK_AUTH unset: Google only.
+    let (addr, _secret) = spawn_app().await;
+    let resp = reqwest::Client::new()
+        .get(format!("http://{addr}/auth/dev/login"))
+        .send()
+        .await
+        .expect("request");
+    assert_eq!(resp.status(), 404);
+}
+
+#[tokio::test]
+#[ignore]
+async fn list_skills_gives_each_skills_publish_state() {
+    let (addr, secret) = spawn_app().await;
+    seed_skills(&seeded_db().await).await;
+    let jwt = forge_jwt(&secret, TEST_EMAIL);
+    let client = reqwest::Client::new();
+
+    let body = call_tool(&client, addr, &jwt, "list_skills", json!({})).await;
+    let out = tool_text(&body);
+    let skills = out["skills"].as_array().expect("skills");
+
+    assert!(
+        !skills.iter().any(|s| s["name"] == "itest-nameless"),
+        "{out}"
+    );
+
+    let builtin = skills
+        .iter()
+        .find(|s| s["name"] == "pack" && s["source"] == "built_in")
+        .expect("built-in pack");
+    assert_eq!(builtin["status"], "published");
+    assert!(builtin["path"].is_null());
+
+    for (path, status, published, needle) in [
+        (
+            "/mcp-itest/skills/a-draft-picker.skill.md",
+            "draft",
+            false,
+            None,
+        ),
+        ("/mcp-itest/skills/picker.skill.md", "published", true, None),
+        ("/mcp-itest/skills/draft.skill.md", "draft", false, None),
+        (
+            "/mcp-itest/skills/plain.skill.md",
+            "incomplete",
+            false,
+            Some("no frontmatter"),
+        ),
+        (
+            "/mcp-itest/skills/nodesc.skill.md",
+            "incomplete",
+            true,
+            Some("no description"),
+        ),
+        (
+            "/mcp-itest/skills/zz-copy.skill.md",
+            "name_taken",
+            true,
+            Some("name"),
+        ),
+        (
+            "/mcp-itest/skills/pack.skill.md",
+            "name_taken",
+            true,
+            Some("name"),
+        ),
+    ] {
+        let entry = skills
+            .iter()
+            .find(|s| s["path"] == path)
+            .unwrap_or_else(|| panic!("{path} missing: {out}"));
+        assert_eq!(entry["source"], "user", "{path}");
+        assert_eq!(entry["status"], status, "{path}");
+        assert_eq!(entry["published"], published, "{path}");
+        match needle {
+            Some(needle) => {
+                let problem = entry["problem"].as_str().expect("problem");
+                assert!(problem.contains(needle), "{path}: {problem}");
+            }
+            None => assert!(entry["problem"].is_null(), "{path}"),
+        }
+    }
+}
+
+#[tokio::test]
+#[ignore]
+async fn set_skill_turns_a_document_into_a_published_skill() {
+    let (addr, secret) = spawn_app().await;
+    let jwt = forge_jwt(&secret, TEST_EMAIL);
+    let client = reqwest::Client::new();
+    let path = "/mcp-itest/skills/from-notes.skill.md";
+    let prompt_names = || async {
+        let body = mcp(
+            &client,
+            addr,
+            &jwt,
+            json!({"jsonrpc":"2.0","id":2,"method":"prompts/list"}),
+        )
+        .await;
+        body["result"]["prompts"]
+            .as_array()
+            .expect("prompts")
+            .iter()
+            .map(|p| p["name"].as_str().unwrap().to_string())
+            .collect::<Vec<_>>()
+    };
+
+    // Start over: an earlier run may have left the document.
+    call_tool(
+        &client,
+        addr,
+        &jwt,
+        "rm",
+        json!({"document": {"path": path}}),
+    )
+    .await;
+    let body = call_tool(
+        &client,
+        addr,
+        &jwt,
+        "create_document",
+        json!({"path": path, "content": "# Notes\n\nDo this, then that.\n"}),
+    )
+    .await;
+    assert_ne!(body["result"]["isError"], true, "{body}");
+
+    // Naming and describing it makes it a draft, not a prompt.
+    let body = call_tool(
+        &client,
+        addr,
+        &jwt,
+        "set_skill",
+        json!({"path": path, "name": "itest-from-notes", "description": "Use when: asked."}),
+    )
+    .await;
+    let entry = tool_text(&body);
+    assert_eq!(entry["status"], "draft", "{body}");
+    assert_eq!(entry["description"], "Use when: asked.");
+    assert!(!prompt_names()
+        .await
+        .contains(&"itest-from-notes".to_string()));
+
+    // Publishing serves it, with the text it had.
+    let body = call_tool(
+        &client,
+        addr,
+        &jwt,
+        "set_skill",
+        json!({"path": path, "published": true}),
+    )
+    .await;
+    assert_eq!(tool_text(&body)["status"], "published", "{body}");
+    assert!(prompt_names()
+        .await
+        .contains(&"itest-from-notes".to_string()));
+    let body = mcp(
+        &client,
+        addr,
+        &jwt,
+        json!({"jsonrpc":"2.0","id":3,"method":"prompts/get","params":{"name":"itest-from-notes"}}),
+    )
+    .await;
+    assert_eq!(
+        body["result"]["messages"][0]["content"]["text"],
+        "# Notes\n\nDo this, then that."
+    );
+
+    // Unpublishing takes it back.
+    call_tool(
+        &client,
+        addr,
+        &jwt,
+        "set_skill",
+        json!({"path": path, "published": false}),
+    )
+    .await;
+    assert!(!prompt_names()
+        .await
+        .contains(&"itest-from-notes".to_string()));
+
+    // Refused: a name that is not one, and a document that is not a skill.
+    for args in [
+        json!({"path": path, "name": "Not A Name"}),
+        json!({"path": "/mcp-itest/elsewhere.md", "published": true}),
+    ] {
+        let body = call_tool(&client, addr, &jwt, "set_skill", args).await;
+        assert!(
+            body["error"].is_object() || body["result"]["isError"] == true,
+            "{body}"
+        );
+    }
+}

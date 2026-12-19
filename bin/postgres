@@ -12,13 +12,22 @@ RUNTIME="$(confit resolve runtime.container 2>/dev/null || echo docker)"
 CONTAINER_NAME="${PROJECT_NAME}-postgres"
 VOLUME_NAME="${PROJECT_NAME}-postgres-data"
 
+# Is the container listed by `$RUNTIME ps "$@"`? The list is read whole before
+# it is searched: piping it into `grep -q` under pipefail fails at random,
+# because grep exits at the first match and the runtime dies writing the rest.
+container_listed() {
+    local names
+    names="$($RUNTIME ps "$@" --format '{{.Names}}')"
+    grep -qx "$CONTAINER_NAME" <<<"$names"
+}
+
 up() {
-    if $RUNTIME ps --format '{{.Names}}' | grep -q "^${CONTAINER_NAME}$"; then
+    if container_listed; then
         confit log --ok "Postgres is already running on port $PORT"
         return 0
     fi
 
-    if $RUNTIME ps -a --format '{{.Names}}' | grep -q "^${CONTAINER_NAME}$"; then
+    if container_listed -a; then
         confit log "Starting existing Postgres container..."
         $RUNTIME start "$CONTAINER_NAME"
     else
@@ -76,7 +85,7 @@ connect() {
 }
 
 status() {
-    if $RUNTIME ps --format '{{.Names}}' | grep -q "^${CONTAINER_NAME}$"; then
+    if container_listed; then
         confit log --ok "Postgres is running on port $PORT"
     else
         confit log --err "Postgres is not running"

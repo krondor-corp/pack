@@ -383,7 +383,9 @@
     --crepe-color-primary: hsl(var(--foreground)) !important;
     --crepe-color-on-primary: hsl(var(--background)) !important;
     --crepe-color-secondary: hsl(var(--muted)) !important;
-    --crepe-color-inline-code: hsl(var(--muted)) !important;
+    /* Inline code: this is its text colour, and inline-area is behind it. */
+    --crepe-color-inline-code: hsl(var(--foreground)) !important;
+    --crepe-color-inline-area: hsl(var(--muted-foreground) / 0.35) !important;
     --crepe-color-solid: hsl(var(--foreground)) !important;
 }
 
@@ -907,5 +909,54 @@
     font-family: ui-monospace, SFMono-Regular, monospace;
     font-size: 0.8rem;
     white-space: pre-wrap;
+    color: hsl(var(--destructive, 0 72% 45%));
+}
+
+/* ---------- skill ---------- */
+
+/* Over a skill's document: what its frontmatter holds. */
+.skill {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    align-items: center;
+    gap: 0.4rem 0.6rem;
+    margin: 0.25rem 0 0.75rem;
+    padding: 0.6rem 0.7rem;
+    border: 1px solid hsl(var(--border));
+    border-radius: 0.4rem;
+    font-size: 0.8rem;
+}
+.skill__label { color: hsl(var(--muted-foreground)); }
+.skill__label--top { align-self: start; padding-top: 0.3rem; }
+.skill__input {
+    min-width: 0;
+    padding: 0.25rem 0.45rem;
+    background: transparent;
+    border: 1px solid hsl(var(--border));
+    border-radius: 0.3rem;
+    color: hsl(var(--foreground));
+    font: inherit;
+}
+.skill__input:focus { outline: none; border-color: hsl(var(--ring)); }
+.skill__input[aria-invalid="true"] { border-color: hsl(var(--destructive, 0 72% 45%)); }
+.skill__input--name { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+.skill__input--description {
+    grid-column: 2 / -1;
+    resize: vertical;
+    min-height: 3.2rem;
+    line-height: 1.4;
+}
+.skill__publish {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    cursor: pointer;
+    white-space: nowrap;
+}
+.skill__publish input { accent-color: hsl(var(--primary)); cursor: inherit; }
+.skill__publish:has(input:disabled) { cursor: not-allowed; opacity: 0.55; }
+.skill__problem {
+    grid-column: 2 / -1;
+    margin: 0;
     color: hsl(var(--destructive, 0 72% 45%));
 }
