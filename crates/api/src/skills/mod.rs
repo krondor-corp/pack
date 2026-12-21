@@ -10,7 +10,7 @@
 pub mod list;
 pub mod set;
 
-pub use list::{ListSkills, ListSkillsOutput, SkillEntry, SkillSource, SkillStatus};
+pub use list::{ListSkills, ListSkillsOutput, SkillEntry, SkillSource};
 pub use set::SetSkill;
 
 /// The reserved extension: a document named with it is a skill.

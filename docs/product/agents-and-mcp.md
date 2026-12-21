@@ -72,9 +72,11 @@ instructions. `crates/app/src/skills/` owns them. There are two kinds:
   folder. The extension is reserved: a document with it is a skill. It is
   served once its frontmatter has a `name` and a `description`: there is
   no separate publish step, so an agent adds a skill by writing the
-  document. `list_skills` gives each skill document's state (`live`,
-  `incomplete`, `name_taken`) and `set_skill` sets the two fields without
-  touching the text. In the app the file tree gives a skill its own icon,
+  document. A name is one skill: a built-in's, else the oldest
+  document that claims it. `list_skills` gives each skill document with
+  the `problem` that keeps it from being served, if any, and `set_skill`
+  sets the two fields without touching the text. The built-in
+  `write-skill` skill teaches an agent all of this. In the app the file tree gives a skill its own icon,
   its document pane shows the two fields, and the editor shows the text
   after the frontmatter.
 
@@ -82,8 +84,8 @@ instructions. `crates/app/src/skills/` owns them. There are two kinds:
 clients show as slash commands (`/mcp__pack__<name>` in Claude Code). A
 prompt takes no arguments and is the instructions alone, as one user
 message. The list is per caller: the built-ins plus that user's own skills;
-a name is one skill, so a user skill named like a built-in, or like one
-earlier by path, is left out. There is no `listChanged`
+a name is one skill, so a user skill named like a built-in, or like an
+older one of theirs, is left out. There is no `listChanged`
 notification (the transport is POST-only), so a client sees a new skill the
 next time it lists prompts, usually on reconnect.
 

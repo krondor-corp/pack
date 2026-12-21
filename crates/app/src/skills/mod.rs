@@ -14,7 +14,7 @@
 //! clients show as slash commands, and the built-ins on the public
 //! `.well-known` discovery index.
 
-use std::collections::HashSet;
+use std::collections::HashMap;
 use std::sync::LazyLock;
 
 use serde::Deserialize;
@@ -36,8 +36,13 @@ const MAX_USER_SKILLS: i64 = 500;
 
 /// Every built-in skill's file, by folder name. Add a skill by adding its
 /// folder under the repo's `skills/` and a line here.
-const BUILTIN_FILES: &[(&str, &str)] =
-    &[("pack", include_str!("../../../../skills/pack/SKILL.md"))];
+const BUILTIN_FILES: &[(&str, &str)] = &[
+    ("pack", include_str!("../../../../skills/pack/SKILL.md")),
+    (
+        "write-skill",
+        include_str!("../../../../skills/write-skill/SKILL.md"),
+    ),
+];
 
 static BUILTIN: LazyLock<Vec<Skill>> = LazyLock::new(|| {
     BUILTIN_FILES
@@ -195,6 +200,10 @@ impl Skill {
 
     /// Every skill document in the user's pack, by path, with the skill it
     /// parses to or what it lacks.
+    ///
+    /// A name means one skill: a built-in's, else the oldest document that
+    /// claims it, so a new document cannot take the name from a skill that
+    /// is being served.
     pub async fn survey(db: &Database, user_id: Uuid) -> Result<Vec<UserSkill>, FsError> {
         let (documents, _) = FsNode::list_documents(
             db,
@@ -204,7 +213,7 @@ impl Skill {
                 name_suffix: Some(EXTENSION),
                 tags: &[],
                 match_all: false,
-                sort_by: DocumentSort::Path,
+                sort_by: DocumentSort::CreatedAt,
                 descending: false,
                 limit: MAX_USER_SKILLS,
                 offset: 0,
@@ -212,32 +221,44 @@ impl Skill {
         )
         .await?;
 
-        // A name means one skill: a built-in's, else the first by path.
-        let mut taken: HashSet<String> = Self::builtin()
+        // Oldest first, so each name goes to the first document to claim it.
+        let mut holders: HashMap<String, NameHolder> = Self::builtin()
             .iter()
-            .map(|s| s.name().to_string())
+            .map(|s| (s.name().to_string(), NameHolder::BuiltIn))
             .collect();
-        Ok(documents
+        let mut skills: Vec<UserSkill> = documents
             .iter()
             // The query matches on the extension alone; a document named
             // with nothing before it is not a skill.
             .filter(|doc| is_skill_path(doc.path().as_str()))
             .map(|doc| {
                 let raw = doc.content().unwrap_or_default();
+                let path = doc.path().as_str().to_string();
                 let skill = Skill::parse(raw, SkillSource::User);
-                let fields = Frontmatter::read(raw).unwrap_or_default();
-                let name_taken = match &skill {
-                    Ok(skill) => !taken.insert(skill.name().to_string()),
-                    Err(_) => false,
-                };
+                let name_held_by =
+                    skill
+                        .as_ref()
+                        .ok()
+                        .and_then(|skill| match holders.get(skill.name()) {
+                            Some(holder) => Some(holder.clone()),
+                            None => {
+                                holders.insert(
+                                    skill.name().to_string(),
+                                    NameHolder::Document(path.clone()),
+                                );
+                                None
+                            }
+                        });
                 UserSkill {
-                    path: doc.path().as_str().to_string(),
-                    fields,
+                    path,
+                    fields: Frontmatter::read(raw).unwrap_or_default(),
                     skill,
-                    name_taken,
+                    name_held_by,
                 }
             })
-            .collect())
+            .collect();
+        skills.sort_by(|a, b| a.path.cmp(&b.path));
+        Ok(skills)
     }
 
     /// Every skill this user's agents get: the built-ins, then the user's
@@ -277,14 +298,23 @@ pub struct UserSkill {
     pub fields: Frontmatter,
     /// The skill it is, or what it lacks to be one.
     pub skill: Result<Skill, SkillError>,
-    /// A built-in skill, or one earlier by path, already has its name.
-    pub name_taken: bool,
+    /// The skill that already has its name, when one does.
+    pub name_held_by: Option<NameHolder>,
+}
+
+/// What holds a skill name.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum NameHolder {
+    /// One of Pack's built-in skills.
+    BuiltIn,
+    /// An older document in the user's pack, by path.
+    Document(String),
 }
 
 impl UserSkill {
     /// Do the user's agents get it: complete, and its name its own?
     pub fn is_served(&self) -> bool {
-        self.skill.is_ok() && !self.name_taken
+        self.skill.is_ok() && self.name_held_by.is_none()
     }
 }
 

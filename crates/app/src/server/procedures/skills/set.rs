@@ -18,8 +18,8 @@ impl Procedure for SetSkill {
     fn description() -> &'static str {
         "Set what a skill's frontmatter holds: its `name` and its `description`. The skill is \
          a document named `*.skill.md`; a field left out is left alone, the document's text is \
-         untouched, and a document with no frontmatter gets one. Returns the skill with its \
-         new status."
+         untouched, and a document with no frontmatter gets one. Returns the skill, with the \
+         `problem` that keeps it from being served if there is one."
     }
 
     fn input_schema() -> Value {

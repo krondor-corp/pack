@@ -2320,38 +2320,31 @@ async fn list_skills_gives_each_skills_state() {
         .iter()
         .find(|s| s["name"] == "pack" && s["source"] == "built_in")
         .expect("built-in pack");
-    assert_eq!(builtin["status"], "live");
+    assert!(builtin["problem"].is_null());
     assert!(builtin["path"].is_null());
+    assert!(
+        skills
+            .iter()
+            .any(|s| s["name"] == "write-skill" && s["source"] == "built_in"),
+        "{out}"
+    );
 
-    for (path, status, needle) in [
-        ("/mcp-itest/skills/picker.skill.md", "live", None),
-        (
-            "/mcp-itest/skills/plain.skill.md",
-            "incomplete",
-            Some("no frontmatter"),
-        ),
-        (
-            "/mcp-itest/skills/nodesc.skill.md",
-            "incomplete",
-            Some("no description"),
-        ),
+    for (path, needle) in [
+        ("/mcp-itest/skills/picker.skill.md", None),
+        ("/mcp-itest/skills/plain.skill.md", Some("no frontmatter")),
+        ("/mcp-itest/skills/nodesc.skill.md", Some("no description")),
+        // The older document holds the name, whatever the paths.
         (
             "/mcp-itest/skills/zz-copy.skill.md",
-            "name_taken",
-            Some("name"),
+            Some("/mcp-itest/skills/picker.skill.md already has this name"),
         ),
-        (
-            "/mcp-itest/skills/pack.skill.md",
-            "name_taken",
-            Some("name"),
-        ),
+        ("/mcp-itest/skills/pack.skill.md", Some("built-in")),
     ] {
         let entry = skills
             .iter()
             .find(|s| s["path"] == path)
             .unwrap_or_else(|| panic!("{path} missing: {out}"));
         assert_eq!(entry["source"], "user", "{path}");
-        assert_eq!(entry["status"], status, "{path}");
         match needle {
             Some(needle) => {
                 let problem = entry["problem"].as_str().expect("problem");
@@ -2419,11 +2412,42 @@ async fn a_named_and_described_skill_document_is_served() {
     )
     .await;
     let entry = tool_text(&body);
-    assert_eq!(entry["status"], "live", "{body}");
+    assert!(entry["problem"].is_null(), "{body}");
     assert_eq!(entry["description"], "Use when: asked.");
     assert!(prompt_names()
         .await
         .contains(&"itest-from-notes".to_string()));
+    let body = mcp(
+        &client,
+        addr,
+        &jwt,
+        json!({"jsonrpc":"2.0","id":3,"method":"prompts/get","params":{"name":"itest-from-notes"}}),
+    )
+    .await;
+    assert_eq!(
+        body["result"]["messages"][0]["content"]["text"],
+        "# Notes\n\nDo this, then that."
+    );
+
+    // A newer document earlier by path does not take the name from it.
+    let newer = "/mcp-itest/skills/a-newer.skill.md";
+    call_tool(
+        &client,
+        addr,
+        &jwt,
+        "rm",
+        json!({"document": {"path": newer}}),
+    )
+    .await;
+    let body = call_tool(
+        &client,
+        addr,
+        &jwt,
+        "create_document",
+        json!({"path": newer, "content": "---\nname: itest-from-notes\ndescription: The newer one.\n---\n\nNEWER\n"}),
+    )
+    .await;
+    assert_ne!(body["result"]["isError"], true, "{body}");
     let body = mcp(
         &client,
         addr,

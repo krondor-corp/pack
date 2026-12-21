@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 pub const NAME: &str = "list_skills";
 
 /// Every skill the caller has: Pack's built-in ones and their own, with
-/// whether each is being served.
+/// what keeps any of them from being served.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
 pub struct ListSkills {}
 
@@ -22,19 +22,6 @@ pub enum SkillSource {
     User,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
-#[serde(rename_all = "snake_case")]
-pub enum SkillStatus {
-    /// Served to the caller's agents.
-    Live,
-    /// Lacks something a skill requires, so it is not served: `problem`
-    /// says what.
-    Incomplete,
-    /// A built-in skill or an earlier one of the caller's already has its
-    /// name, so it is not served.
-    NameTaken,
-}
-
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct SkillEntry {
     /// The `name` in the skill's frontmatter. Empty when it has none.
@@ -42,8 +29,8 @@ pub struct SkillEntry {
     /// The `description` in the skill's frontmatter. Empty when it has none.
     pub description: String,
     pub source: SkillSource,
-    pub status: SkillStatus,
-    /// What keeps the skill from being served. `None` when nothing does.
+    /// What keeps the skill from being served: something its frontmatter
+    /// lacks, or another skill holding its name. `None` when it is served.
     pub problem: Option<String>,
     /// A user skill's document in their pack. `None` for a built-in.
     pub path: Option<String>,

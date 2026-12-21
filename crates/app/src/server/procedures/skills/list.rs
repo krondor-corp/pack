@@ -1,7 +1,7 @@
 use async_trait::async_trait;
 use serde_json::{json, Value};
 
-use pack_api::skills::{ListSkillsOutput, SkillEntry, SkillSource, SkillStatus};
+use pack_api::skills::{ListSkillsOutput, SkillEntry, SkillSource};
 
 use super::user_entry;
 use crate::server::procedures::{Ctx, Procedure, ProcedureError};
@@ -15,8 +15,9 @@ impl Procedure for ListSkills {
         "List the caller's skills: Pack's built-in ones, then every document in their pack \
          named `*.skill.md`. Such a document is a skill, served to agents as a prompt (a slash \
          command), once its frontmatter holds a `name` (lowercase letters, digits, hyphens) \
-         and a `description`. Each entry's `status` is `live`, `incomplete` (`problem` says \
-         what it lacks) or `name_taken`. To add one, create a document named \
+         and a `description`. An entry with no `problem` is being served; otherwise `problem` \
+         says what its frontmatter lacks, or which skill already has its name (a built-in, \
+         else the oldest document claiming it). To add one, create a document named \
          `<name>.skill.md` in any folder, opening with that frontmatter; to read one, \
          `get_document` its `path`."
     }
@@ -32,7 +33,6 @@ impl Procedure for ListSkills {
                 name: skill.name().to_string(),
                 description: skill.description().to_string(),
                 source: SkillSource::BuiltIn,
-                status: SkillStatus::Live,
                 problem: None,
                 path: None,
             })

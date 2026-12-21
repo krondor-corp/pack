@@ -2,7 +2,7 @@
 //! backlinks, history) and the tag editor.
 
 use pack_api::documents::{DocumentRef, GetDocument, GetDocumentOutput, Mv, UpdateDocument};
-use pack_api::skills::{self, ListSkills, SetSkill, SkillEntry, SkillStatus};
+use pack_api::skills::{self, ListSkills, SetSkill, SkillEntry};
 use pack_api::workspace::{
     Backlink, ChunkRow, ListDocumentBacklinks, ListDocumentChunks, ListDocumentVersions,
     RestoreDocumentVersion, VersionRow,
@@ -331,10 +331,9 @@ fn skill_fields(props: &SkillFieldsProps) -> Html {
     let name_ok = skills::is_valid_name(&name);
     let description_ok = !description.trim().is_empty()
         && description.trim().chars().count() <= skills::MAX_DESCRIPTION_CHARS;
-    let name_taken = skill.status == SkillStatus::NameTaken && *name == skill.name;
-    // Something the two fields do not show, such as frontmatter that is
-    // not YAML.
-    let other_problem = (skill.status == SkillStatus::Incomplete && name_ok && description_ok)
+    // What the two fields do not show for themselves: another skill holding
+    // the name, or frontmatter that is not YAML.
+    let other_problem = (name_ok && description_ok)
         .then(|| skill.problem.clone())
         .flatten();
 
@@ -395,7 +394,7 @@ fn skill_fields(props: &SkillFieldsProps) -> Html {
             <input id="skill-name" class="skill__input skill__input--name" type="text"
                    autocomplete="off" spellcheck="false" placeholder="trip-note"
                    value={(*name).clone()} disabled={props.locked}
-                   aria-invalid={(!name_ok || name_taken).to_string()}
+                   aria-invalid={(!name_ok).to_string()}
                    oninput={on_name_input} onchange={on_name_change} />
             <label class="skill__label skill__label--top" for="skill-description">
                 { "Description" }
@@ -405,9 +404,6 @@ fn skill_fields(props: &SkillFieldsProps) -> Html {
                       value={(*description).clone()} disabled={props.locked}
                       aria-invalid={(!description_ok).to_string()}
                       oninput={on_description_input} onchange={on_description_change} />
-            if name_taken {
-                <p class="skill__problem">{ "Another skill has this name" }</p>
-            }
             if let Some(problem) = other_problem {
                 <p class="skill__problem">{ problem }</p>
             }
