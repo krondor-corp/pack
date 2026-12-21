@@ -17,15 +17,13 @@ fn user_entry(skill: &UserSkill) -> SkillEntry {
             SkillStatus::NameTaken,
             Some("another skill has this name".to_string()),
         ),
-        Ok(_) if skill.fields.published => (SkillStatus::Published, None),
-        Ok(_) => (SkillStatus::Draft, None),
+        Ok(_) => (SkillStatus::Live, None),
     };
     SkillEntry {
         name: skill.fields.name.clone().unwrap_or_default(),
         description: skill.fields.description.clone().unwrap_or_default(),
         source: SkillSource::User,
         status,
-        published: skill.fields.published,
         problem,
         path: Some(skill.path.clone()),
     }

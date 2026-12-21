@@ -70,12 +70,13 @@ instructions. `crates/app/src/skills/` owns them. There are two kinds:
   compiled into the binary (add the folder and a line in `BUILTIN_FILES`).
 - **User** — a document in the user's pack named `<name>.skill.md`, in any
   folder. The extension is reserved: a document with it is a skill. It is
-  served once its frontmatter has a `name`, a `description` and
-  `published: true`. `list_skills` gives each skill document's state
-  (`published`, `draft`, `incomplete`, `name_taken`) and `set_skill` sets
-  the three fields without touching the text. In the app the file tree
-  gives a skill its own icon, its document pane shows the fields with a Published
-  switch, and the editor shows the text after the frontmatter.
+  served once its frontmatter has a `name` and a `description`: there is
+  no separate publish step, so an agent adds a skill by writing the
+  document. `list_skills` gives each skill document's state (`live`,
+  `incomplete`, `name_taken`) and `set_skill` sets the two fields without
+  touching the text. In the app the file tree gives a skill its own icon,
+  its document pane shows the two fields, and the editor shows the text
+  after the frontmatter.
 
 `/mcp` serves both as **prompts** (`prompts/list`, `prompts/get`), which
 clients show as slash commands (`/mcp__pack__<name>` in Claude Code). A

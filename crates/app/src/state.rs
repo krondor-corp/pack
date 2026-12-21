@@ -79,7 +79,7 @@ impl AppState {
                 pack_api::documents::insert::NAME,
                 pack_api::documents::section::NAME,
                 // list_skills tells an agent what skills exist and whether
-                // each is served; set_skill publishes one.
+                // each is served; set_skill names and describes one.
                 pack_api::skills::list::NAME,
                 pack_api::skills::set::NAME,
                 pack_api::tags::list::NAME,

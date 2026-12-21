@@ -2016,39 +2016,30 @@ async fn workspace_versions_restore_and_backlinks() {
 
 // --- Skills: MCP prompts and the discovery index ---
 
-const USER_SKILL: &str = "---\nname: itest-picker\ndescription: Build a picker. Use when asked for one.\npublished: true\n---\n\n# itest-picker\n\nPick the thing.\n";
+const USER_SKILL: &str = "---\nname: itest-picker\ndescription: Build a picker. Use when asked for one.\n---\n\n# itest-picker\n\nPick the thing.\n";
 
 /// Every skill document `seed_skills` writes, by path: one served, and the
-/// rest not (unpublished ones, no frontmatter, no description, a name a
-/// published one has first, one named like the built-in `pack`, and one
-/// whose file name is the extension alone).
+/// rest not (no frontmatter, no description, a name another one has first,
+/// one named like the built-in `pack`, and one whose file name is the
+/// extension alone).
 fn skill_files() -> Vec<(&'static str, String)> {
-    let skill = |name: &str, published: bool| {
-        format!("---\nname: {name}\ndescription: Does {name}.\npublished: {published}\n---\n\nBODY OF {name}\n")
+    let skill = |name: &str| {
+        format!("---\nname: {name}\ndescription: Does {name}.\n---\n\nBODY OF {name}\n")
     };
     vec![
-        // Earlier by path than the published one of the same name.
-        (
-            "/mcp-itest/skills/a-draft-picker.skill.md",
-            USER_SKILL.replace("published: true", "published: false"),
-        ),
         ("/mcp-itest/skills/picker.skill.md", USER_SKILL.to_string()),
         // The extension with nothing before it is not a skill.
-        ("/mcp-itest/skills/.skill.md", skill("itest-nameless", true)),
-        (
-            "/mcp-itest/skills/draft.skill.md",
-            skill("itest-draft", false),
-        ),
+        ("/mcp-itest/skills/.skill.md", skill("itest-nameless")),
         (
             "/mcp-itest/skills/plain.skill.md",
             "# no frontmatter\n".to_string(),
         ),
         (
             "/mcp-itest/skills/nodesc.skill.md",
-            "---\nname: itest-nodesc\npublished: true\n---\n\nbody\n".to_string(),
+            "---\nname: itest-nodesc\n---\n\nbody\n".to_string(),
         ),
         ("/mcp-itest/skills/zz-copy.skill.md", USER_SKILL.to_string()),
-        ("/mcp-itest/skills/pack.skill.md", skill("pack", true)),
+        ("/mcp-itest/skills/pack.skill.md", skill("pack")),
     ]
 }
 
@@ -2127,7 +2118,7 @@ async fn prompts_list_has_builtin_and_user_skills() {
         1,
         "a name is one skill: {names:?}"
     );
-    for hidden in ["itest-draft", "itest-nodesc"] {
+    for hidden in ["itest-nameless", "itest-nodesc"] {
         assert!(!names.contains(&hidden), "{hidden} listed: {names:?}");
     }
 
@@ -2184,7 +2175,7 @@ async fn prompts_get_returns_the_instructions() {
     // Unknown, invalid and path-shaped names are all unknown prompts.
     for name in [
         "itest-nope",
-        "itest-draft",
+        "itest-nameless",
         "itest-nodesc",
         "../itest-picker",
     ] {
@@ -2310,7 +2301,7 @@ async fn dev_login_is_not_served_unless_asked_for() {
 
 #[tokio::test]
 #[ignore]
-async fn list_skills_gives_each_skills_publish_state() {
+async fn list_skills_gives_each_skills_state() {
     let (addr, secret) = spawn_app().await;
     seed_skills(&seeded_db().await).await;
     let jwt = forge_jwt(&secret, TEST_EMAIL);
@@ -2329,40 +2320,29 @@ async fn list_skills_gives_each_skills_publish_state() {
         .iter()
         .find(|s| s["name"] == "pack" && s["source"] == "built_in")
         .expect("built-in pack");
-    assert_eq!(builtin["status"], "published");
+    assert_eq!(builtin["status"], "live");
     assert!(builtin["path"].is_null());
 
-    for (path, status, published, needle) in [
-        (
-            "/mcp-itest/skills/a-draft-picker.skill.md",
-            "draft",
-            false,
-            None,
-        ),
-        ("/mcp-itest/skills/picker.skill.md", "published", true, None),
-        ("/mcp-itest/skills/draft.skill.md", "draft", false, None),
+    for (path, status, needle) in [
+        ("/mcp-itest/skills/picker.skill.md", "live", None),
         (
             "/mcp-itest/skills/plain.skill.md",
             "incomplete",
-            false,
             Some("no frontmatter"),
         ),
         (
             "/mcp-itest/skills/nodesc.skill.md",
             "incomplete",
-            true,
             Some("no description"),
         ),
         (
             "/mcp-itest/skills/zz-copy.skill.md",
             "name_taken",
-            true,
             Some("name"),
         ),
         (
             "/mcp-itest/skills/pack.skill.md",
             "name_taken",
-            true,
             Some("name"),
         ),
     ] {
@@ -2372,7 +2352,6 @@ async fn list_skills_gives_each_skills_publish_state() {
             .unwrap_or_else(|| panic!("{path} missing: {out}"));
         assert_eq!(entry["source"], "user", "{path}");
         assert_eq!(entry["status"], status, "{path}");
-        assert_eq!(entry["published"], published, "{path}");
         match needle {
             Some(needle) => {
                 let problem = entry["problem"].as_str().expect("problem");
@@ -2385,7 +2364,7 @@ async fn list_skills_gives_each_skills_publish_state() {
 
 #[tokio::test]
 #[ignore]
-async fn set_skill_turns_a_document_into_a_published_skill() {
+async fn a_named_and_described_skill_document_is_served() {
     let (addr, secret) = spawn_app().await;
     let jwt = forge_jwt(&secret, TEST_EMAIL);
     let client = reqwest::Client::new();
@@ -2425,7 +2404,12 @@ async fn set_skill_turns_a_document_into_a_published_skill() {
     .await;
     assert_ne!(body["result"]["isError"], true, "{body}");
 
-    // Naming and describing it makes it a draft, not a prompt.
+    // With no frontmatter it is not served.
+    assert!(!prompt_names()
+        .await
+        .contains(&"itest-from-notes".to_string()));
+
+    // Naming and describing it serves it, with the text it had.
     let body = call_tool(
         &client,
         addr,
@@ -2435,22 +2419,8 @@ async fn set_skill_turns_a_document_into_a_published_skill() {
     )
     .await;
     let entry = tool_text(&body);
-    assert_eq!(entry["status"], "draft", "{body}");
+    assert_eq!(entry["status"], "live", "{body}");
     assert_eq!(entry["description"], "Use when: asked.");
-    assert!(!prompt_names()
-        .await
-        .contains(&"itest-from-notes".to_string()));
-
-    // Publishing serves it, with the text it had.
-    let body = call_tool(
-        &client,
-        addr,
-        &jwt,
-        "set_skill",
-        json!({"path": path, "published": true}),
-    )
-    .await;
-    assert_eq!(tool_text(&body)["status"], "published", "{body}");
     assert!(prompt_names()
         .await
         .contains(&"itest-from-notes".to_string()));
@@ -2466,23 +2436,31 @@ async fn set_skill_turns_a_document_into_a_published_skill() {
         "# Notes\n\nDo this, then that."
     );
 
-    // Unpublishing takes it back.
+    // An agent writing the whole document, frontmatter and all, is enough.
+    let written = "/mcp-itest/skills/written.skill.md";
     call_tool(
         &client,
         addr,
         &jwt,
-        "set_skill",
-        json!({"path": path, "published": false}),
+        "rm",
+        json!({"document": {"path": written}}),
     )
     .await;
-    assert!(!prompt_names()
-        .await
-        .contains(&"itest-from-notes".to_string()));
+    let body = call_tool(
+        &client,
+        addr,
+        &jwt,
+        "create_document",
+        json!({"path": written, "content": "---\nname: itest-written\ndescription: Written whole.\n---\n\nSteps.\n"}),
+    )
+    .await;
+    assert_ne!(body["result"]["isError"], true, "{body}");
+    assert!(prompt_names().await.contains(&"itest-written".to_string()));
 
     // Refused: a name that is not one, and a document that is not a skill.
     for args in [
         json!({"path": path, "name": "Not A Name"}),
-        json!({"path": "/mcp-itest/elsewhere.md", "published": true}),
+        json!({"path": "/mcp-itest/elsewhere.md", "name": "itest-elsewhere"}),
     ] {
         let body = call_tool(&client, addr, &jwt, "set_skill", args).await;
         assert!(

@@ -26,14 +26,12 @@ pub enum SkillSource {
 #[serde(rename_all = "snake_case")]
 pub enum SkillStatus {
     /// Served to the caller's agents.
-    Published,
-    /// Has what a skill requires, and is not published.
-    Draft,
-    /// Lacks something a skill requires, so it cannot be served: `problem`
+    Live,
+    /// Lacks something a skill requires, so it is not served: `problem`
     /// says what.
     Incomplete,
-    /// It is switched on, but a built-in skill or an earlier published one
-    /// of the caller's already has its name, so it is not served.
+    /// A built-in skill or an earlier one of the caller's already has its
+    /// name, so it is not served.
     NameTaken,
 }
 
@@ -45,9 +43,6 @@ pub struct SkillEntry {
     pub description: String,
     pub source: SkillSource,
     pub status: SkillStatus,
-    /// Whether the skill is switched on (`published: true` in its
-    /// frontmatter). It is served only when its status is `published`.
-    pub published: bool,
     /// What keeps the skill from being served. `None` when nothing does.
     pub problem: Option<String>,
     /// A user skill's document in their pack. `None` for a built-in.

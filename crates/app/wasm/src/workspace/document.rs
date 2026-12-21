@@ -261,7 +261,7 @@ struct SkillFieldsProps {
 }
 
 /// Over a skill's document: the name and description its
-/// frontmatter holds, and whether it is published. The editor below shows
+/// frontmatter holds. The editor below shows
 /// the rest of the document.
 #[function_component(SkillFields)]
 fn skill_fields(props: &SkillFieldsProps) -> Html {
@@ -337,8 +337,6 @@ fn skill_fields(props: &SkillFieldsProps) -> Html {
     let other_problem = (skill.status == SkillStatus::Incomplete && name_ok && description_ok)
         .then(|| skill.problem.clone())
         .flatten();
-    let can_publish =
-        matches!(skill.status, SkillStatus::Published | SkillStatus::Draft) || skill.published;
 
     let on_name_input = {
         let (name, typed) = (name.clone(), name_typed.clone());
@@ -391,16 +389,6 @@ fn skill_fields(props: &SkillFieldsProps) -> Html {
             }
         })
     };
-    let on_publish = {
-        let (set, published) = (set.clone(), skill.published);
-        Callback::from(move |_: Event| {
-            set.emit(SetSkill {
-                published: Some(!published),
-                ..Default::default()
-            });
-        })
-    };
-
     html! {
         <section class="skill" aria-label="Skill">
             <label class="skill__label" for="skill-name">{ "Name" }</label>
@@ -409,11 +397,6 @@ fn skill_fields(props: &SkillFieldsProps) -> Html {
                    value={(*name).clone()} disabled={props.locked}
                    aria-invalid={(!name_ok || name_taken).to_string()}
                    oninput={on_name_input} onchange={on_name_change} />
-            <label class="skill__publish">
-                <input type="checkbox" role="switch" checked={skill.published}
-                       disabled={props.locked || !can_publish} onchange={on_publish} />
-                { "Published" }
-            </label>
             <label class="skill__label skill__label--top" for="skill-description">
                 { "Description" }
             </label>

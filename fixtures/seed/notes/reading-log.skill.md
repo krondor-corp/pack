@@ -1,7 +1,6 @@
 ---
 name: reading-log
 description: Add a finished book or essay to the reading log. Use when the user says they finished reading something, or asks to log a book.
-published: true
 ---
 
 # reading-log

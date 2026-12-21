@@ -4,8 +4,8 @@ use super::SkillEntry;
 
 pub const NAME: &str = "set_skill";
 
-/// Set what a skill's frontmatter holds: its name, its description, whether
-/// it is published. A field left out is left alone, and a document with no
+/// Set what a skill's frontmatter holds: its name and its description. A
+/// field left out is left alone, and a document with no
 /// frontmatter gets one.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
 pub struct SetSkill {
@@ -15,8 +15,6 @@ pub struct SetSkill {
     pub name: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub published: Option<bool>,
 }
 
 impl crate::Method for SetSkill {

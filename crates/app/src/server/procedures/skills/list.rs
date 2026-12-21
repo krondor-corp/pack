@@ -13,11 +13,11 @@ pub use pack_api::skills::list::ListSkills;
 impl Procedure for ListSkills {
     fn description() -> &'static str {
         "List the caller's skills: Pack's built-in ones, then every document in their pack \
-         named `*.skill.md`. A skill is such a document whose frontmatter holds `name` \
-         (lowercase letters, digits, hyphens) and `description`; it is served to agents as a \
-         prompt (a slash command) once its frontmatter also has `published: true`. Each entry's \
-         `status` is `published`, `draft`, `incomplete` (`problem` says what it lacks) or \
-         `name_taken`. To add one, create a document named `<name>.skill.md` in any folder; to read one, \
+         named `*.skill.md`. Such a document is a skill, served to agents as a prompt (a slash \
+         command), once its frontmatter holds a `name` (lowercase letters, digits, hyphens) \
+         and a `description`. Each entry's `status` is `live`, `incomplete` (`problem` says \
+         what it lacks) or `name_taken`. To add one, create a document named \
+         `<name>.skill.md` in any folder, opening with that frontmatter; to read one, \
          `get_document` its `path`."
     }
 
@@ -32,8 +32,7 @@ impl Procedure for ListSkills {
                 name: skill.name().to_string(),
                 description: skill.description().to_string(),
                 source: SkillSource::BuiltIn,
-                status: SkillStatus::Published,
-                published: true,
+                status: SkillStatus::Live,
                 problem: None,
                 path: None,
             })

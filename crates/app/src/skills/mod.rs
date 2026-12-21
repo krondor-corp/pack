@@ -8,8 +8,7 @@
 //!     compiled into the binary.
 //!   - **User** skills are the documents in the user's pack named with the
 //!     reserved `.skill.md` extension, wherever they sit. One is served
-//!     once its frontmatter holds a `name`, a `description` and
-//!     `published: true`.
+//!     once its frontmatter holds a `name` and a `description`.
 //!
 //! Delivery (`server/`) hands them out: both kinds as MCP prompts, which
 //! clients show as slash commands, and the built-ins on the public
@@ -85,8 +84,6 @@ pub struct Frontmatter {
     pub name: Option<String>,
     #[serde(default)]
     pub description: Option<String>,
-    #[serde(default)]
-    pub published: bool,
 }
 
 impl Frontmatter {
@@ -215,9 +212,7 @@ impl Skill {
         )
         .await?;
 
-        // A name means one skill: a built-in's, else the first published
-        // one by path. A draft holds no name, so it cannot keep a published
-        // skill from being served.
+        // A name means one skill: a built-in's, else the first by path.
         let mut taken: HashSet<String> = Self::builtin()
             .iter()
             .map(|s| s.name().to_string())
@@ -232,8 +227,8 @@ impl Skill {
                 let skill = Skill::parse(raw, SkillSource::User);
                 let fields = Frontmatter::read(raw).unwrap_or_default();
                 let name_taken = match &skill {
-                    Ok(skill) if fields.published => !taken.insert(skill.name().to_string()),
-                    _ => false,
+                    Ok(skill) => !taken.insert(skill.name().to_string()),
+                    Err(_) => false,
                 };
                 UserSkill {
                     path: doc.path().as_str().to_string(),
@@ -246,7 +241,7 @@ impl Skill {
     }
 
     /// Every skill this user's agents get: the built-ins, then the user's
-    /// own published ones.
+    /// own.
     pub async fn for_user(db: &Database, user_id: Uuid) -> Result<Vec<Skill>, FsError> {
         let mut skills = Self::builtin().to_vec();
         skills.extend(
@@ -282,16 +277,14 @@ pub struct UserSkill {
     pub fields: Frontmatter,
     /// The skill it is, or what it lacks to be one.
     pub skill: Result<Skill, SkillError>,
-    /// It is published, and a built-in skill or a published one earlier by
-    /// path already has its name.
+    /// A built-in skill, or one earlier by path, already has its name.
     pub name_taken: bool,
 }
 
 impl UserSkill {
-    /// Do the user's agents get it: complete, published, and its name its
-    /// own?
+    /// Do the user's agents get it: complete, and its name its own?
     pub fn is_served(&self) -> bool {
-        self.skill.is_ok() && self.fields.published && !self.name_taken
+        self.skill.is_ok() && !self.name_taken
     }
 }
 
@@ -300,7 +293,6 @@ impl UserSkill {
 pub struct FrontmatterChange {
     pub name: Option<String>,
     pub description: Option<String>,
-    pub published: Option<bool>,
 }
 
 /// `raw` with its frontmatter changed. Keys it does not know are kept, and
@@ -325,9 +317,6 @@ pub fn with_frontmatter(raw: &str, change: &FrontmatterChange) -> Result<String,
             "description".into(),
             Yaml::String(description.trim().to_string()),
         );
-    }
-    if let Some(published) = change.published {
-        fields.insert("published".into(), Yaml::Bool(published));
     }
     let yaml =
         serde_yaml::to_string(&fields).map_err(|e| SkillError::Frontmatter(e.to_string()))?;
@@ -368,7 +357,6 @@ mod tests {
         assert_eq!(skill.markdown(), VALID);
         assert_eq!(skill.body(), "# fzf-picker\n\nDo the thing.");
         assert_eq!(skill.source(), SkillSource::User);
-        assert!(!Frontmatter::read(VALID).unwrap().published);
     }
 
     #[test]
@@ -416,17 +404,17 @@ mod tests {
     fn frontmatter_is_changed_in_place() {
         let change = |raw: &str, change: FrontmatterChange| with_frontmatter(raw, &change).unwrap();
 
-        // Publishing keeps what was there, body included.
-        let published = change(
+        // Changing one field keeps the rest, body included.
+        let described = change(
             VALID,
             FrontmatterChange {
-                published: Some(true),
+                description: Some("Pick things.".into()),
                 ..Default::default()
             },
         );
-        assert!(Frontmatter::read(&published).unwrap().published);
-        let skill = Skill::parse(&published, SkillSource::User).unwrap();
+        let skill = Skill::parse(&described, SkillSource::User).unwrap();
         assert_eq!(skill.name(), "fzf-picker");
+        assert_eq!(skill.description(), "Pick things.");
         assert_eq!(skill.body(), "# fzf-picker\n\nDo the thing.");
 
         // A plain document becomes a skill, and a description with YAML in
@@ -436,7 +424,6 @@ mod tests {
             FrontmatterChange {
                 name: Some("notes".into()),
                 description: Some("Use when: asked. It's \"quoted\" #too".into()),
-                published: None,
             },
         );
         let skill = Skill::parse(&made, SkillSource::User).unwrap();
@@ -456,13 +443,13 @@ mod tests {
 
         // Changing it twice does not grow the document.
         let again = change(
-            &published,
+            &described,
             FrontmatterChange {
-                published: Some(true),
+                description: Some("Pick things.".into()),
                 ..Default::default()
             },
         );
-        assert_eq!(again, published);
+        assert_eq!(again, described);
 
         assert!(with_frontmatter("---\nname: [x\n---\n", &FrontmatterChange::default()).is_err());
     }

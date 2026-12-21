@@ -3,8 +3,8 @@
 //!
 //! A user's skill is a markdown document named `<something>.skill.md`,
 //! anywhere in their pack. The extension is reserved: a document with it is
-//! a skill, and its frontmatter holds the skill's `name`, `description` and
-//! whether it is `published`. The `<name>/SKILL.md` package an agent
+//! a skill, and one whose frontmatter holds a `name` and a `description` is
+//! served. The `<name>/SKILL.md` package an agent
 //! expects is made when the skill is served.
 
 pub mod list;
@@ -73,11 +73,10 @@ pub fn place(typed: &str) -> Result<(String, String), String> {
 }
 
 /// A new skill's document: its frontmatter, then a heading to write under.
-/// It starts unpublished.
 pub fn template(name: &str, description: &str) -> String {
     // A JSON string is a YAML double-quoted scalar: any description is safe.
     let description = serde_json::Value::String(description.trim().to_string());
-    format!("---\nname: {name}\ndescription: {description}\npublished: false\n---\n\n# {name}\n\n")
+    format!("---\nname: {name}\ndescription: {description}\n---\n\n# {name}\n\n")
 }
 
 /// Split a document that opens with a `---` block into that block, fences
@@ -177,7 +176,7 @@ mod tests {
 
         let made = template("trip-note", "Has: a colon, and \"quotes\"");
         let (front, body) = split_frontmatter(&made).unwrap();
-        assert!(front.contains("published: false"));
+        assert!(front.contains("name: trip-note\n"));
         assert_eq!(body, "\n# trip-note\n\n");
     }
 }

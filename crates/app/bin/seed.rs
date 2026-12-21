@@ -94,7 +94,7 @@ struct DocSeed {
 /// Cross-references are encoded in the source as `{{REF:/path/to/doc.md}}`
 /// sentinels and substituted with `ref:doc:<uuid>` after first-pass writes.
 const CORPUS: &[DocSeed] = &[
-    // A published user skill: the app serves it to agents as an MCP prompt.
+    // A user skill: the app serves it to agents as an MCP prompt.
     DocSeed {
         path: "/reading-log.skill.md",
         content: include_str!("../../../fixtures/seed/notes/reading-log.skill.md"),

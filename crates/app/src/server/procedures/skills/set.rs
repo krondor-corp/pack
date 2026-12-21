@@ -16,10 +16,10 @@ pub use pack_api::skills::set::SetSkill;
 #[async_trait]
 impl Procedure for SetSkill {
     fn description() -> &'static str {
-        "Set what a skill's frontmatter holds: its `name`, its `description`, and whether it \
-         is `published` (served to the caller's agents as a prompt). The skill is a document \
-         named `*.skill.md`; a field left out is left alone, the document's text is untouched, \
-         and a document with no frontmatter gets one. Returns the skill with its new status."
+        "Set what a skill's frontmatter holds: its `name` and its `description`. The skill is \
+         a document named `*.skill.md`; a field left out is left alone, the document's text is \
+         untouched, and a document with no frontmatter gets one. Returns the skill with its \
+         new status."
     }
 
     fn input_schema() -> Value {
@@ -28,8 +28,7 @@ impl Procedure for SetSkill {
             "properties": {
                 "path": { "type": "string", "description": "The skill's document, e.g. `/travel/trip-note.skill.md`." },
                 "name": { "type": "string", "description": "Lowercase letters, digits and single hyphens, at most 64 characters." },
-                "description": { "type": "string", "description": "What the skill does and when to use it, at most 1024 characters." },
-                "published": { "type": "boolean" }
+                "description": { "type": "string", "description": "What the skill does and when to use it, at most 1024 characters." }
             },
             "required": ["path"],
             "additionalProperties": false,
@@ -66,7 +65,6 @@ impl Procedure for SetSkill {
         let change = FrontmatterChange {
             name: self.name,
             description: self.description,
-            published: self.published,
         };
         let target = DocumentRef::path(path.as_str().to_string());
         change_content(ctx, &target, |current| {

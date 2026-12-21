@@ -917,7 +917,7 @@
 /* Over a skill's document: what its frontmatter holds. */
 .skill {
     display: grid;
-    grid-template-columns: auto 1fr auto;
+    grid-template-columns: auto 1fr;
     align-items: center;
     gap: 0.4rem 0.6rem;
     margin: 0.25rem 0 0.75rem;
@@ -946,15 +946,6 @@
     min-height: 3.2rem;
     line-height: 1.4;
 }
-.skill__publish {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.4rem;
-    cursor: pointer;
-    white-space: nowrap;
-}
-.skill__publish input { accent-color: hsl(var(--primary)); cursor: inherit; }
-.skill__publish:has(input:disabled) { cursor: not-allowed; opacity: 0.55; }
 .skill__problem {
     grid-column: 2 / -1;
     margin: 0;
