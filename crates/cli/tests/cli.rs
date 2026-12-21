@@ -284,3 +284,25 @@ fn prompt_hook_gives_up_on_a_slow_server() {
     );
     let _ = server.join();
 }
+
+/// `--help` names `PACK_API_KEY` but never prints its value — agents read
+/// help, and their transcripts are logged.
+#[test]
+fn help_hides_env_values() {
+    for args in [
+        &["--help"][..],
+        &["agent", "--help"],
+        &["agent", "install", "--help"],
+        &["doc", "get", "--help"],
+    ] {
+        pack()
+            .args(args)
+            .env("PACK_API_KEY", "pk_test_secret")
+            .env("PACK_ENDPOINT", "https://endpoint.invalid")
+            .assert()
+            .success()
+            .stdout(predicate::str::contains("[env: PACK_API_KEY]"))
+            .stdout(predicate::str::contains("pk_test_secret").not())
+            .stdout(predicate::str::contains("endpoint.invalid").not());
+    }
+}

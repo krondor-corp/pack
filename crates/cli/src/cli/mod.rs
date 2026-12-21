@@ -18,11 +18,11 @@ use op::command_enum;
 )]
 pub struct Cli {
     /// Server base URL (overrides config + PACK_ENDPOINT)
-    #[arg(long, global = true, env = "PACK_ENDPOINT")]
+    #[arg(long, global = true, env = "PACK_ENDPOINT", hide_env_values = true)]
     pub endpoint: Option<String>,
 
     /// API key bearer token (overrides config + PACK_API_KEY)
-    #[arg(long, global = true, env = "PACK_API_KEY")]
+    #[arg(long, global = true, env = "PACK_API_KEY", hide_env_values = true)]
     pub api_key: Option<String>,
 
     /// Plain output — no color or symbols on status lines (for scripts)
@@ -55,5 +55,35 @@ command_enum! {
         Search(search::Search),
         /// Print version information
         Version(version::Version),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use clap::CommandFactory;
+
+    use super::Cli;
+
+    /// Help must never echo an env var's value (`[env: PACK_API_KEY=pk_…]`):
+    /// agents run `--help` and the key lands in their transcripts. Every arg
+    /// read from the environment, anywhere in the tree, hides its value.
+    #[test]
+    fn env_args_hide_their_values() {
+        fn walk(cmd: &clap::Command, path: &str) {
+            for arg in cmd.get_arguments() {
+                if arg.get_env().is_some() {
+                    assert!(
+                        arg.is_hide_env_values_set(),
+                        "`{path} --{}` reads {:?} but shows its value in help; add hide_env_values = true",
+                        arg.get_id(),
+                        arg.get_env().unwrap(),
+                    );
+                }
+            }
+            for sub in cmd.get_subcommands() {
+                walk(sub, &format!("{path} {}", sub.get_name()));
+            }
+        }
+        walk(&Cli::command(), "pack");
     }
 }
